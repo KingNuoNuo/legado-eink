@@ -20,7 +20,6 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
-import io.legado.app.ui.book.audio.AudioPlayActivity
 import io.legado.app.ui.book.group.GroupEditDialog
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.read.ReadBookActivity
@@ -122,14 +121,14 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         if (groupId == -100L) {
             if (isAdded) {
                 binding.titleBar.title = getString(R.string.bookshelf)
-                binding.refreshLayout.isEnabled = true
+                binding.refreshLayout.isEnabled = false
             }
         } else {
             bookGroups.firstOrNull {
                 groupId == it.groupId
             }?.let {
                 binding.titleBar.title = "${getString(R.string.bookshelf)}(${it.groupName})"
-                binding.refreshLayout.isEnabled = it.enableRefresh
+                binding.refreshLayout.isEnabled = false
             }
         }
         booksFlowJob?.cancel()
@@ -193,14 +192,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
 
     override fun onItemClick(position: Int) {
         when (val item = getItem(position)) {
-            is Book -> when {
-                item.isAudio ->
-                    startActivity<AudioPlayActivity> {
-                        putExtra("bookUrl", item.bookUrl)
-                    }
-                else -> startActivity<ReadBookActivity> {
-                    putExtra("bookUrl", item.bookUrl)
-                }
+            is Book -> startActivity<ReadBookActivity> {
+                putExtra("bookUrl", item.bookUrl)
             }
             is BookGroup -> {
                 groupId = item.groupId

@@ -16,8 +16,22 @@ import java.util.*
 @Suppress("unused")
 object AppContextWrapper {
 
+    /** 桌面体系字号上限：桌面布局按默认字号设计，再大时钟会溢出换行、底部提示被挤出 */
+    const val HOME_MAX_FONT_SCALE = 1.2f
+
     @SuppressLint("ObsoleteSdkInt")
-    fun wrap(context: Context): Context {
+    fun wrap(context: Context): Context = wrap(context, getFontScale(context))
+
+    /** 桌面专用：字号封顶，其余配置（语言等）与全局一致 */
+    @SuppressLint("ObsoleteSdkInt")
+    fun wrapHome(context: Context): Context = wrap(context, getHomeFontScale(context))
+
+    /** 桌面实际生效的字号（全局字号封顶后的值） */
+    fun getHomeFontScale(context: Context): Float =
+        getFontScale(context).coerceAtMost(HOME_MAX_FONT_SCALE)
+
+    @SuppressLint("ObsoleteSdkInt")
+    private fun wrap(context: Context, fontScale: Float): Context {
         val resources: Resources = context.resources
         val configuration: Configuration = resources.configuration
         val targetLocale = getSetLocale(context)
@@ -28,7 +42,7 @@ object AppContextWrapper {
             @Suppress("DEPRECATION")
             configuration.locale = targetLocale
         }
-        configuration.fontScale = getFontScale(context)
+        configuration.fontScale = fontScale
         return context.createConfigurationContext(configuration)
     }
 

@@ -203,18 +203,10 @@ data class Book(
         return config.reSegment
     }
 
-    fun setPageAnim(pageAnim: Int?) {
-        config.pageAnim = pageAnim
-    }
+    // 翻页动画设置已移除，固定无动画
+    fun setPageAnim(pageAnim: Int?) {}
 
-    fun getPageAnim(): Int {
-        var pageAnim = config.pageAnim
-            ?: if (type and BookType.image > 0) PageAnim.scrollPageAnim else ReadBookConfig.pageAnim
-        if (pageAnim < 0) {
-            pageAnim = ReadBookConfig.pageAnim
-        }
-        return pageAnim
-    }
+    fun getPageAnim(): Int = 4
 
     fun setImageStyle(imageStyle: String?) {
         config.imageStyle = imageStyle

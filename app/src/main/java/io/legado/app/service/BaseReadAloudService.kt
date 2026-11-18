@@ -63,7 +63,9 @@ abstract class BaseReadAloudService : BaseService(),
 
     }
 
-    private val useWakeLock = appCtx.getPrefBoolean(PreferKey.readAloudWakeLock, false)
+    // 朗读默认持有唤醒锁：墨水屏设备关屏后 CPU 休眠会直接掐断 TTS，
+    // 这里默认 true，用户仍可在「朗读设置」里关掉。
+    private val useWakeLock = appCtx.getPrefBoolean(PreferKey.readAloudWakeLock, true)
     private val wakeLock by lazy {
         powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "legado:ReadAloudService")
             .apply {
@@ -135,7 +137,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     override fun onDestroy() {
         super.onDestroy()
-        if (useWakeLock) wakeLock.release()
+        releaseWakeLockIfHeld()
         isRun = false
         pause = true
         abandonFocus()
@@ -144,6 +146,14 @@ abstract class BaseReadAloudService : BaseService(),
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_STOPPED)
         mediaSessionCompat.release()
         ReadBook.uploadProgress()
+    }
+
+    /**
+     * 兜底释放唤醒锁：任何"播放终止"路径都可安全调用。
+     * 用 isHeld 守卫，避免重复 release 触发 under-locked；未持锁时为空操作。
+     */
+    protected fun releaseWakeLockIfHeld() {
+        if (useWakeLock && wakeLock.isHeld) wakeLock.release()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -211,7 +221,9 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     open fun play() {
-        if (useWakeLock) wakeLock.acquire(10 * 60 * 1000L /*10 minutes*/)
+        // 不传超时，一直持有到暂停/停止；否则 10 分钟后自动释放，
+        // 关屏长时间朗读会在中途被 CPU 休眠掐断。
+        if (useWakeLock && !wakeLock.isHeld) wakeLock.acquire()
         isRun = true
         pause = false
         needResumeOnAudioFocusGain = false
@@ -223,7 +235,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     @CallSuper
     open fun pauseReadAloud(abandonFocus: Boolean = true) {
-        if (useWakeLock) wakeLock.release()
+        releaseWakeLockIfHeld()
         pause = true
         if (abandonFocus) {
             abandonFocus()
@@ -238,6 +250,8 @@ abstract class BaseReadAloudService : BaseService(),
     @SuppressLint("WakelockTimeout")
     @CallSuper
     open fun resumeReadAloud() {
+        // 恢复播放同样要重新持有唤醒锁（暂停时已释放）
+        if (useWakeLock && !wakeLock.isHeld) wakeLock.acquire()
         pause = false
         upReadAloudNotification()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)

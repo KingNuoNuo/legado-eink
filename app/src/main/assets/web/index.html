@@ -1,72 +1,80 @@
 <!DOCTYPE HTML>
-<!--
-	Forty by HTML5 UP
-	html5up.net | @ajlkn
-	Free for personal and commercial use under the CCA 3.0 license (html5up.net/license)
--->
-<html>
-
+<html lang="zh-CN">
 <head>
-    <title>Legado web 导航</title>
+    <title>Eink阅读 · 传书</title>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"/>
-    <link rel="stylesheet" href="assets/css/main.css"/>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 32px 20px;
+            background: #fff;
+            color: #000;
+            font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+        .wrap { max-width: 520px; margin: 0 auto; }
+        .poem {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            line-height: 1.6;
+            margin-bottom: 6px;
+        }
+        .sub {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 28px;
+        }
+        .rule { border: 0; border-top: 2px solid #000; margin: 0 0 28px; }
+        .menu { display: flex; flex-direction: column; gap: 14px; }
+        .menu a {
+            display: block;
+            border: 2px solid #000;
+            padding: 18px 20px;
+            color: #000;
+            text-decoration: none;
+            font-size: 16px;
+            font-weight: 700;
+        }
+        .menu a .no {
+            display: inline-block;
+            width: 34px;
+            color: #666;
+            font-size: 13px;
+        }
+        .menu a .sub2 {
+            display: block;
+            margin: 6px 0 0 34px;
+            font-size: 12px;
+            font-weight: 400;
+            color: #666;
+        }
+        .menu a:active { background: #000; color: #fff; }
+        .menu a:active .no, .menu a:active .sub2 { color: #fff; }
+        .foot { margin-top: 32px; font-size: 11px; color: #999; text-align: center; }
+    </style>
 </head>
-
-<body class="is-preload">
-
-<!-- Wrapper -->
-<div id="wrapper">
-
-    <!-- Header -->
-    <header id="header" class="alt">
-        <nav>
-            <a href="#menu">Menu</a>
-        </nav>
-    </header>
-
-    <!-- Menu -->
-    <nav id="menu">
-        <ul class="links">
-            <li><a href="https://github.com/gedoor/legado">Github</a></li>
-            <li><a href="https://github.com/zsakvo">zsakvo</a></li>
-            <li><a href="#">Design: HTML5 UP</a></li>
-        </ul>
-    </nav>
-
-    <!-- Banner -->
-    <section id="banner" class="major">
-        <div class="inner">
-            <header class="major">
-                <h1>昨日邻家乞新火，晓窗分与读书灯</h1>
-            </header>
-            <div class="content">
-                <!-- <p>A responsive site template designed by HTML5 UP<br />
-                    and released under the Creative Commons.</p> -->
-                <ul class="actions">
-                    <li><a href="vue/index.html" class="button next scrolly" target="_blank">书架</a>
-                    </li>
-                </ul>
-                <ul class="actions">
-                    <li><a href="vue/index.html#/bookSource" class="button next scrolly"
-                           target="_blank">书源</a></li>
-                </ul>
-                <ul class="actions">
-                    <li><a href="uploadBook/index.html" class="button next scrolly" target="_blank">传书</a>
-                    </li>
-                </ul>
-                <ul class="actions">
-                    <li><a href="vue/index.html#/rssSource" class="button next scrolly"
-                           target="_blank">订阅源</a></li>
-                </ul>
-            </div>
-        </div>
-    </section>
+<body>
+<div class="wrap">
+    <div class="poem">昨日邻家乞新火，晓窗分与读书灯</div>
+    <div class="sub">Eink阅读 · WiFi 传书与管理</div>
+    <hr class="rule"/>
+    <div class="menu">
+        <a href="uploadBook/index.html">
+            <span class="no">01</span>传书
+            <span class="sub2">上传 TXT / EPUB / UMD 图书</span>
+        </a>
+        <a href="uploadFont/index.html">
+            <span class="no">02</span>上传字体
+            <span class="sub2">上传 TTF / OTF 阅读字体</span>
+        </a>
+        <a href="importTts/index.html">
+            <span class="no">03</span>朗读引擎设置
+            <span class="sub2">导入 HTTP 朗读引擎规则（JSON）</span>
+        </a>
+    </div>
+    <div class="foot">Eink阅读 · 本地 Web 服务</div>
 </div>
-
-<!-- Scripts -->
-<script src="assets/js/dist.js"></script>
-
 </body>
-
 </html>

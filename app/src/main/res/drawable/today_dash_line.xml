@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 分区虚线：1dp 浅灰虚线，只做视觉分区，不参与刷新 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="line">
+            <stroke
+                android:width="1dp"
+                android:color="@color/today_rule"
+                android:dashWidth="4dp"
+                android:dashGap="3dp" />
+        </shape>
+    </item>
+</layer-list>

@@ -20,6 +20,7 @@ object DatabaseMigrations {
             migration_31_32, migration_32_33, migration_33_34, migration_34_35,
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
+            migration_71_72,
         )
     }
 
@@ -324,6 +325,18 @@ object DatabaseMigrations {
         }
     }
 
+
+    /**
+     * 魔改版移除 RSS 模块，物理删除订阅源、文章、收藏与阅读记录四张表。
+     */
+    private val migration_71_72 = object : Migration(71, 72) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("DROP TABLE IF EXISTS `rssArticles`")
+            database.execSQL("DROP TABLE IF EXISTS `rssReadRecords`")
+            database.execSQL("DROP TABLE IF EXISTS `rssSources`")
+            database.execSQL("DROP TABLE IF EXISTS `rssStars`")
+        }
+    }
 
     @Suppress("ClassName")
     class Migration_54_55 : AutoMigrationSpec {

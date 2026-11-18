@@ -14,6 +14,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.widget.TextView
 import androidx.appcompat.widget.SearchView
+import androidx.core.content.ContextCompat
 import io.legado.app.R
 import io.legado.app.utils.printOnDebug
 
@@ -39,9 +40,16 @@ class SearchView @JvmOverloads constructor(
                 textView = findViewById(androidx.appcompat.R.id.search_src_text)
                 mSearchHintIcon = this.context.getDrawable(R.drawable.ic_search_hint)
             }
-            // 改变字体
+            // E-Ink：输入文字纯黑、hint 用次级灰阶，光标也转黑
+            val ink = ContextCompat.getColor(context, R.color.today_ink)
+            val ink2 = ContextCompat.getColor(context, R.color.today_ink2)
             textView!!.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             textView!!.gravity = Gravity.CENTER_VERTICAL
+            textView!!.setTextColor(ink)
+            textView!!.setHintTextColor(ink2)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                textView!!.textCursorDrawable?.setTint(ink)
+            }
             updateQueryHint()
         } catch (e: Exception) {
             e.printOnDebug()

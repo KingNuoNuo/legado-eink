@@ -1,75 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 发现 · 书源行：纯文字 + 1dp 分隔线，展开后是纯文字分类，不用圆角胶囊 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center"
-    android:orientation="vertical"
+    android:background="@color/today_paper"
     android:focusable="true"
-    android:background="@drawable/bg_item_focused_on_tv">
+    android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/ll_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingLeft="10dp"
-        android:paddingRight="10dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:background="@drawable/bg_find_book_group"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:paddingStart="20dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="14dp">
 
         <TextView
             android:id="@+id/tv_name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="@color/primaryText"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/today_ink"
+            android:textSize="15sp"
             tools:text="起点中文" />
 
-        <io.legado.app.ui.widget.anima.RotateLoading
-            android:id="@+id/rotate_loading"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:visibility="gone"
-            android:layout_gravity="center"
-            android:layout_marginRight="4dp"
-            app:loading_width="1dp"
-            tools:ignore="RtlHardcoded" />
+        <TextView
+            android:id="@+id/tv_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="分类…"
+            android:textColor="@color/today_ink3"
+            android:textSize="11sp"
+            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/iv_status"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
             android:src="@drawable/ic_arrow_right"
-            app:tint="@color/secondaryText"
+            app:tint="@color/today_ink3"
             tools:ignore="ContentDescription" />
-
     </LinearLayout>
 
-    <FrameLayout
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/today_rule" />
+
+    <com.google.android.flexbox.FlexboxLayout
+        android:id="@+id/flexbox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingLeft="8dp"
-        android:paddingRight="8dp"
-        android:layout_gravity="center">
-
-        <com.google.android.flexbox.FlexboxLayout
-            android:id="@+id/flexbox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:padding="3dp"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"
-            app:dividerDrawable="@drawable/shape_space_divider"
-            app:flexDirection="row"
-            app:flexWrap="wrap"
-            app:showDivider="middle" />
-
-    </FrameLayout>
+        android:overScrollMode="never"
+        android:paddingStart="14dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone"
+        app:flexDirection="row"
+        app:flexWrap="wrap" />
 
 </LinearLayout>

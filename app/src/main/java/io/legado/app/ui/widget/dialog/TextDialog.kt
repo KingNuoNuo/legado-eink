@@ -12,10 +12,6 @@ import io.legado.app.utils.applyTint
 import io.legado.app.utils.setHtml
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.viewbindingdelegate.viewBinding
-import io.noties.markwon.Markwon
-import io.noties.markwon.ext.tables.TablePlugin
-import io.noties.markwon.html.HtmlPlugin
-import io.noties.markwon.image.glide.GlideImagesPlugin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -66,14 +62,7 @@ class TextDialog() : BaseDialogFragment(R.layout.dialog_text_view) {
             binding.toolBar.title = it.getString("title")
             val content = it.getString("content") ?: ""
             when (it.getString("mode")) {
-                Mode.MD.name -> binding.textView.post {
-                    Markwon.builder(requireContext())
-                        .usePlugin(GlideImagesPlugin.create(requireContext()))
-                        .usePlugin(HtmlPlugin.create())
-                        .usePlugin(TablePlugin.create(requireContext()))
-                        .build()
-                        .setMarkdown(binding.textView, content)
-                }
+                Mode.MD.name -> binding.textView.text = content
                 Mode.HTML.name -> binding.textView.setHtml(content)
                 else -> binding.textView.text = content
             }

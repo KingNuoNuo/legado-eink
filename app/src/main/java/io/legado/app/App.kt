@@ -7,9 +7,6 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
-import androidx.multidex.MultiDexApplication
-import com.github.liuyueyi.quick.transfer.ChineseUtils
-import com.github.liuyueyi.quick.transfer.constants.TransType
 import com.jeremyliao.liveeventbus.LiveEventBus
 import io.legado.app.base.AppContextWrapper
 import io.legado.app.constant.AppConst.channelIdDownload
@@ -26,12 +23,11 @@ import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ThemeConfig.applyDayNight
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.help.http.Cronet
 import io.legado.app.help.http.ObsoleteUrlFactory
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.help.storage.Backup
-import io.legado.app.model.BookCover
+import io.legado.app.ui.today.TodayGoMode
 import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.getPrefBoolean
 import kotlinx.coroutines.launch
@@ -40,17 +36,18 @@ import splitties.systemservices.notificationManager
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
-// API19 移植：4.4 需要 MultiDex，MultiDexApplication 会自动调用 MultiDex.install
-class App : MultiDexApplication() {
+// minSdk 24 已原生支持多 dex，不再需要 MultiDexApplication
+class App : Application() {
 
     private lateinit var oldConfig: Configuration
 
     override fun onCreate() {
         super.onCreate()
+        // Android Go / 低 RAM 设备：桌面是常驻 HOME 进程，被回收后每次按 HOME 都会重跑 onCreate，
+        // 所以冷启动的非必要重活一律延后或关闭（详见 TODAY_LAUNCHER.md 的裁剪清单）。
+        val go = TodayGoMode.isGo(this)
         oldConfig = Configuration(resources.configuration)
         CrashHandler(this)
-        //预下载Cronet so
-        Cronet.preDownload()
         createNotificationChannels()
         applyDayNight(this)
         LiveEventBus.config()
@@ -61,28 +58,22 @@ class App : MultiDexApplication() {
         DefaultData.upVersion()
         Coroutine.async {
             URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))
-            launch { installGmsTlsProvider(appCtx) }
-            //初始化封面
-            BookCover.toString()
-            //清除过期数据
-            appDb.cacheDao.clearDeadline(System.currentTimeMillis())
-            if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
-                val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
-                appDb.searchBookDao.clearExpired(clearTime)
-            }
-            RuleBigDataHelp.clearInvalid()
-            BookHelp.clearInvalidCache()
-            Backup.clearCache()
-            //初始化简繁转换引擎
-            when (AppConfig.chineseConverterType) {
-                1 -> ChineseUtils.preLoad(true, TransType.TRADITIONAL_TO_SIMPLE)
-                2 -> ChineseUtils.preLoad(true, TransType.SIMPLE_TO_TRADITIONAL)
-            }
-            //调整排序序号
-            SourceHelp.adjustSortNumber()
-            //同步阅读记录
-            if (AppConfig.syncBookProgress) {
-                AppWebDav.downloadAllBookProgress()
+            if (!go) {
+                // 非 Go 设备才做冷启动清理；低 RAM 设备改为按需/空闲时处理
+                appDb.cacheDao.clearDeadline(System.currentTimeMillis())
+                if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
+                    val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+                    appDb.searchBookDao.clearExpired(clearTime)
+                }
+                RuleBigDataHelp.clearInvalid()
+                BookHelp.clearInvalidCache()
+                Backup.clearCache()
+                // 调整排序序号
+                SourceHelp.adjustSortNumber()
+                // 同步阅读记录（Go 上改为在阅读页进出时同步，不在冷启动全量拉）
+                if (AppConfig.syncBookProgress) {
+                    AppWebDav.downloadAllBookProgress()
+                }
             }
         }
     }

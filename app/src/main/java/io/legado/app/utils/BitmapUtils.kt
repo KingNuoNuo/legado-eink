@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.graphics.Bitmap.Config
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import com.google.android.renderscript.Toolkit
 import java.io.*
 import kotlin.math.*
 
@@ -224,17 +223,10 @@ object BitmapUtils {
  * 获取指定宽高的图片
  */
 fun Bitmap.resizeAndRecycle(newWidth: Int, newHeight: Int): Bitmap {
-    //获取新的bitmap
-    val bitmap = Toolkit.resize(this, newWidth, newHeight)
+    // 魔改版：去掉 renderscript-toolkit 依赖，改用系统缩放（仅用于二维码生成）
+    val bitmap = Bitmap.createScaledBitmap(this, newWidth, newHeight, true)
     recycle()
     return bitmap
-}
-
-/**
- * 高斯模糊
- */
-fun Bitmap.stackBlur(radius: Int = 8): Bitmap {
-    return Toolkit.blur(this, radius)
 }
 
 /**

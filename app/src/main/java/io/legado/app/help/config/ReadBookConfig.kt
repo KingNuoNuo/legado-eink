@@ -209,11 +209,10 @@ object ReadBookConfig {
             config.bgAlpha = value
         }
 
+    // 固化：无翻页动画。翻页 delegate 仍保留（阅读主链路依赖），只是恒走 NoAnimPageDelegate
     var pageAnim: Int
-        get() = config.curPageAnim()
-        set(@PageAnim.Anim value) {
-            config.setCurPageAnim(value)
-        }
+        get() = PageAnim.noAnim
+        set(@PageAnim.Anim value) {}
 
     var textFont: String
         get() = config.textFont
@@ -483,8 +482,8 @@ object ReadBookConfig {
     @Keep
     data class Config(
         var name: String = "",
-        var bgStr: String = "#EEEEEE",//白天背景
-        var bgStrNight: String = "#000000",//夜间背景
+        var bgStr: String = "#FFFFFF",//背景（固化白底）
+        var bgStrNight: String = "#FFFFFF",
         var bgStrEInk: String = "#FFFFFF",//EInk背景
         var bgAlpha: Int = 100,//背景透明度
         var bgType: Int = 0,//白天背景类型 0:颜色, 1:assets图片, 2其它图片
@@ -493,11 +492,11 @@ object ReadBookConfig {
         private var darkStatusIcon: Boolean = true,//白天是否暗色状态栏
         private var darkStatusIconNight: Boolean = false,//晚上是否暗色状态栏
         private var darkStatusIconEInk: Boolean = true,
-        private var textColor: String = "#3E3D3B",//白天文字颜色
-        private var textColorNight: String = "#ADADAD",//夜间文字颜色
+        private var textColor: String = "#000000",
+        private var textColorNight: String = "#000000",
         private var textColorEInk: String = "#000000",
-        private var pageAnim: Int = 0,//翻页动画
-        private var pageAnimEInk: Int = 3,
+        private var pageAnim: Int = 4,//翻页动画（固化无动画）
+        private var pageAnimEInk: Int = 4,
         var textFont: String = "",//字体
         var textBold: Int = 0,//是否粗体字 0:正常, 1:粗体, 2:细体
         var textSize: Int = 20,//文字大小
@@ -536,118 +535,28 @@ object ReadBookConfig {
         var footerMode: Int = 0
     ) {
 
-        fun setCurTextColor(color: Int) {
-            when {
-                AppConfig.isEInkMode -> textColorEInk = "#${color.hexString}"
-                AppConfig.isNightTheme -> textColorNight = "#${color.hexString}"
-                else -> textColor = "#${color.hexString}"
-            }
-            ChapterProvider.upStyle()
-        }
+        // 固化黑字：文字颜色设置已移除，setter 保留空实现以兼容旧调用
+        fun setCurTextColor(color: Int) {}
 
-        fun curTextColor(): Int {
-            return when {
-                AppConfig.isEInkMode -> Color.parseColor(textColorEInk)
-                AppConfig.isNightTheme -> Color.parseColor(textColorNight)
-                else -> Color.parseColor(textColor)
-            }
-        }
+        fun curTextColor(): Int = Color.BLACK
 
-        fun setCurStatusIconDark(isDark: Boolean) {
-            when {
-                AppConfig.isEInkMode -> darkStatusIconEInk = isDark
-                AppConfig.isNightTheme -> darkStatusIconNight = isDark
-                else -> darkStatusIcon = isDark
-            }
-        }
+        fun setCurStatusIconDark(isDark: Boolean) {}
 
-        fun curStatusIconDark(): Boolean {
-            return when {
-                AppConfig.isEInkMode -> darkStatusIconEInk
-                AppConfig.isNightTheme -> darkStatusIconNight
-                else -> darkStatusIcon
-            }
-        }
+        fun curStatusIconDark(): Boolean = true
 
-        fun setCurPageAnim(@PageAnim.Anim anim: Int) {
-            when {
-                AppConfig.isEInkMode -> pageAnimEInk = anim
-                else -> pageAnim = anim
-            }
-        }
+        // 固化无翻页动画
+        fun setCurPageAnim(@PageAnim.Anim anim: Int) {}
 
-        fun curPageAnim(): Int {
-            return when {
-                AppConfig.isEInkMode -> pageAnimEInk
-                else -> pageAnim
-            }
-        }
+        fun curPageAnim(): Int = PageAnim.noAnim
 
-        fun setCurBg(bgType: Int, bg: String) {
-            when {
-                AppConfig.isEInkMode -> {
-                    bgTypeEInk = bgType
-                    bgStrEInk = bg
-                }
+        // 固化白底：背景设置已移除
+        fun setCurBg(bgType: Int, bg: String) {}
 
-                AppConfig.isNightTheme -> {
-                    bgTypeNight = bgType
-                    bgStrNight = bg
-                }
+        fun curBgStr(): String = "#FFFFFF"
 
-                else -> {
-                    this.bgType = bgType
-                    bgStr = bg
-                }
-            }
-        }
+        fun curBgType(): Int = 0
 
-        fun curBgStr(): String {
-            return when {
-                AppConfig.isEInkMode -> bgStrEInk
-                AppConfig.isNightTheme -> bgStrNight
-                else -> bgStr
-            }
-        }
-
-        fun curBgType(): Int {
-            return when {
-                AppConfig.isEInkMode -> bgTypeEInk
-                AppConfig.isNightTheme -> bgTypeNight
-                else -> bgType
-            }
-        }
-
-        fun curBgDrawable(width: Int, height: Int): Drawable {
-            if (width == 0 || height == 0) {
-                return ColorDrawable(appCtx.getCompatColor(R.color.background))
-            }
-            var bgDrawable: Drawable? = null
-            val resources = appCtx.resources
-            try {
-                bgDrawable = when (curBgType()) {
-                    0 -> ColorDrawable(Color.parseColor(curBgStr()))
-                    1 -> {
-                        val path = "bg" + File.separator + curBgStr()
-                        val bitmap = BitmapUtils.decodeAssetsBitmap(appCtx, path, width, height)
-                        BitmapDrawable(resources, bitmap?.resizeAndRecycle(width, height))
-                    }
-
-                    else -> {
-                        val path = curBgStr().let {
-                            if (it.contains(File.separator)) it
-                            else FileUtils.getPath(appCtx.externalFiles, "bg", curBgStr())
-                        }
-                        val bitmap = BitmapUtils.decodeBitmap(path, width, height)
-                        BitmapDrawable(resources, bitmap?.resizeAndRecycle(width, height))
-                    }
-                }
-            } catch (e: OutOfMemoryError) {
-                e.printOnDebug()
-            } catch (e: Exception) {
-                e.printOnDebug()
-            }
-            return bgDrawable ?: ColorDrawable(appCtx.getCompatColor(R.color.background))
-        }
+        /** 固化纯白背景：不再读取 assets/bg、不再解码任何位图 */
+        fun curBgDrawable(width: Int, height: Int): Drawable = ColorDrawable(Color.WHITE)
     }
 }

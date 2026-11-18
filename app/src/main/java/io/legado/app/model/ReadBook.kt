@@ -499,9 +499,8 @@ object ReadBook : CoroutineScope by MainScope() {
         }
     }
 
-    fun pageAnim(): Int {
-        return book?.getPageAnim() ?: ReadBookConfig.pageAnim
-    }
+    /** 固化：恒无翻页动画（PageAnim.noAnim = 4），旧配置里的动画值不再生效 */
+    fun pageAnim(): Int = 4
 
     fun setCharset(charset: String) {
         book?.let {

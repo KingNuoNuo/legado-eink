@@ -1,16 +1,12 @@
 package io.legado.app.ui.config
 
 import android.content.Intent
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
-import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
@@ -18,21 +14,20 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
 import io.legado.app.databinding.DialogFnreaderConfigBinding
+import io.legado.app.databinding.ItemFnButtonBinding
 import io.legado.app.help.book.BookHelp
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
-import io.legado.app.lib.theme.ThemeStore
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.FnReaderRemote
 import io.legado.app.service.FnReaderBridgeService
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.browser.WebViewActivity
+import io.legado.app.ui.today.EinkRefresh
 import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.putPrefString
-import io.legado.app.utils.sendToClip
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -42,7 +37,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
-import splitties.views.onClick
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.ByteArrayInputStream
@@ -137,16 +131,15 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.editServer.setText(getPrefString(KEY_SERVER, ""))
         binding.editToken.setText(getPrefString(KEY_TOKEN, ""))
-        binding.tvSave.onClick {
+        EinkRefresh.attachTap(binding.tvSave) {
             savePrefs()
             toastOnUi("已保存服务器地址与令牌")
         }
-        binding.tvTest.onClick { syncFromServer(silent = false) }
-        binding.tvSync.onClick { syncFromServer(silent = false) }
-        binding.tvCancel.onClick { dismiss() }
+        EinkRefresh.attachTap(binding.tvTest) { syncFromServer(silent = false) }
+        EinkRefresh.attachTap(binding.tvSync) { syncFromServer(silent = false) }
+        EinkRefresh.attachTap(binding.tvCancel) { dismiss() }
         binding.tvStatus.text = if (bridgeOn()) {
             val online = getPrefString(KEY_ONLINE, "").orEmpty()
             if (online.isNotEmpty()) {
@@ -171,51 +164,21 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
 
     private fun buildMethods() {
         binding.listMethods.removeAllViews()
+        addMethod("① 导入书源", "导入后搜索、目录、正文都走飞牛") { importSources() }
+        addMethod("② 同步书架到飞牛", "新书自动建、重名跳过、回传进度与封面") { uploadProgress() }
+        addMethod("③ 打开飞牛阅读网页", "内置浏览器打开网页书架") { openWebShelf() }
+        addMethod("④ 接入手册", "同步接口 / APK / 手机接入 API 三份文档") { showDocs() }
         addMethod(
-            "① 导入书源（推荐的接法）",
-            "下载 /api/m/sources.json（Legado 数组格式）直接导入，导入后搜索、目录、正文都走飞牛"
-        ) { importSources() }
-        addMethod(
-            "② 全部同步到飞牛书架（新书自动建、重名跳过）",
-            "本机书架上每本书都推给飞牛：飞牛没有的书自动建进书架（POST /api/m/books，带封面与简介），"
-                    + "origin 填书源的真实地址（bookSourceUrl）、originName 填源名，服务端靠它取目录和正文；"
-                    + "再把章节与位置回传（POST /api/m/progress/batch）；书名相同的不重复添加，"
-                    + "封面一并回传（本机缓存图转 base64 落到 NAS 的 covers/），飞牛那边缺封面的会顺手补上"
-                    + "（回传字段见 docs《app回传接受规范》）"
-        ) { uploadProgress() }
-        addMethod(
-            "③ 打开飞牛阅读网页",
-            "用 App 内置浏览器打开 FnReader 网页书架"
-        ) { openWebShelf() }
-        addMethod(
-            "④ 接入手册",
-            "同步接口、APK 接入、手机接入 API 三份文档都在这里"
-        ) { showDocs() }
-        addMethod(
-            if (bridgeOn()) "⑤ 手机解析待命：已开启（点此关闭）"
-            else "⑤ 手机解析待命：已关闭（点此开启）",
-            "飞牛跑不了的书源（要 WebView / 加密接口）派给本机解析：开了之后保持后台常驻，"
-                    + "网页搜索命中这类书源时由本机执行 search / toc / content 并回传结果；"
-                    + "领任务时会把本机登记到网页「设置 → 软总线」，可以在那边单独暂停这台"
+            if (bridgeOn()) "⑤ 手机解析待命 · 已开启（点此关闭）"
+            else "⑤ 手机解析待命 · 已关闭（点此开启）",
+            "飞牛跑不了的书源派给本机解析，需后台常驻"
         ) { toggleBridge() }
-        addMethod(
-            "⑥ 接入书源桥（一个「飞牛书库」源读完所有）",
-            "导入服务端自动生成的单品书源：搜索 / 详情 / 目录 / 正文全部走 /api/m/legado/*，"
-                    + "本机不解析、不装书源规则也能看书；换服务器地址后重新导入一次即可"
-                    + "（源规则里带着令牌，公网访问请用 https）"
-        ) { importBridge() }
-        addMethod(
-            "⑦ 查看软总线（哪台设备在代理解析）",
-            "GET /api/bus：列出已报到的手机、在线状态、累计代理解析次数；"
-                    + "要暂停某一台，在飞牛网页「设置 → 软总线」里点一下就行"
-        ) { showBus() }
-        addMethod(
-            "⑧ 传书到飞牛（本机电子书直接推上去）",
-            "选本机一个 pdf / mobi / azw3 / epub / txt 直接推给飞牛（POST /api/m/ebook/upload，裸 body），"
-                    + "不用挂 WebDAV；上传令牌每次现取（GET /api/ebook/upload），"
-                    + "服务端重置过传书令牌也不用改这里，传完飞牛自动入库并派给本机解析"
-        ) { pickEbookFile.launch(UPLOAD_MIMES) }
-        // ⑧ 上传缓存、⑨ 书源同步已改为自动：连上服务端后每 5 分钟由 FnReaderBridgeService 跑一次，
+        addMethod("⑥ 接入书源桥", "一个「飞牛书库」源读完所有书") { importBridge() }
+        addMethod("⑦ 查看软总线", "哪台设备在代理解析、解析了多少次") { showBus() }
+        addMethod("⑧ 传书到飞牛", "选本机 pdf / epub / txt 直接推上去") {
+            pickEbookFile.launch(UPLOAD_MIMES)
+        }
+        // 上传缓存、书源同步已改为自动：连上服务端后每 5 分钟由 FnReaderBridgeService 跑一次，
         // 服务端没这两个接口就自动跳过，这里不再放手动按钮。
     }
 
@@ -250,35 +213,13 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         toastOnUi("已开启，回飞牛网页搜书即可借用本机解析")
     }
 
-    private fun addMethod(title: String, desc: String, action: () -> Unit) {
-        val ctx = requireContext()
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            isClickable = true
-            isFocusable = true
-            setPadding(dp(4), dp(10), dp(4), dp(10))
-            val outValue = TypedValue()
-            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
-            setBackgroundResource(outValue.resourceId)
-        }
-        row.addView(TextView(ctx).apply {
-            text = title
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(ThemeStore.textColorPrimary(ctx))
-        })
-        row.addView(TextView(ctx).apply {
-            text = desc
-            textSize = 12f
-            setTextColor(ThemeStore.textColorSecondary(ctx))
-            setPadding(0, dp(2), 0, 0)
-        })
-        row.setOnClickListener { action() }
-        binding.listMethods.addView(row)
+    private fun addMethod(title: String, sub: String, action: () -> Unit) {
+        val item = ItemFnButtonBinding.inflate(layoutInflater, binding.listMethods, false)
+        item.tvTitle.text = title
+        item.tvSub.text = sub
+        EinkRefresh.attachTap(item.root) { action() }
+        binding.listMethods.addView(item.root)
     }
-
-    private fun dp(value: Int): Int =
-        (value * requireContext().resources.displayMetrics.density).toInt()
 
     // ---------------- 地址与令牌 ----------------
 

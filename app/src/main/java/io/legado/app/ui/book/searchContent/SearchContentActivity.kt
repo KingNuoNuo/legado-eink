@@ -25,6 +25,7 @@ import io.legado.app.help.book.isLocal
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.ui.today.EinkSearch
 import io.legado.app.ui.widget.recycler.UpLinearLayoutManager
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.*
@@ -54,12 +55,13 @@ class SearchContentActivity :
     private var initJob: Deferred<*>? = null
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        val bbg = bottomBackground
-        val btc = getPrimaryTextColor(ColorUtils.isColorLight(bbg))
-        binding.llSearchBaseInfo.setBackgroundColor(bbg)
-        binding.tvCurrentSearchInfo.setTextColor(btc)
-        binding.ivSearchContentTop.setColorFilter(btc)
-        binding.ivSearchContentBottom.setColorFilter(btc)
+        // E-Ink：标题栏纯白无投影；底部信息栏纸白底 + 墨色文字/箭头
+        EinkSearch.paperTitleBar(binding.titleBar)
+        val ink = getCompatColor(R.color.today_ink)
+        binding.llSearchBaseInfo.setBackgroundColor(getCompatColor(R.color.today_paper))
+        binding.tvCurrentSearchInfo.setTextColor(ink)
+        binding.ivSearchContentTop.setColorFilter(ink)
+        binding.ivSearchContentBottom.setColorFilter(ink)
         val searchResultList = IntentData.get<List<SearchResult>>("searchResultList")
         val position = intent.getIntExtra("searchResultIndex", 0)
         val noSearchResult = searchResultList == null
@@ -113,9 +115,9 @@ class SearchContentActivity :
     }
 
     private fun initSearchView(clearFocus: Boolean) {
-        searchView.applyTint(primaryTextColor)
+        searchView.applyTint(getCompatColor(R.color.today_ink))
         searchView.onActionViewExpanded()
-        searchView.isSubmitButtonEnabled = true
+        searchView.isSubmitButtonEnabled = false
         searchView.queryHint = getString(R.string.search)
         if (clearFocus) searchView.clearFocus()
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
@@ -132,6 +134,7 @@ class SearchContentActivity :
     }
 
     private fun initRecyclerView() {
+        EinkSearch.paperList(binding.recyclerView, this)
         binding.recyclerView.layoutManager = mLayoutManager
         binding.recyclerView.addItemDecoration(VerticalDivider(this))
         binding.recyclerView.adapter = adapter

@@ -29,10 +29,12 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.ui.about.AppLogDialog
+import io.legado.app.ui.today.EinkSearch
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.source.manage.BookSourceActivity
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.applyTint
+import io.legado.app.utils.getCompatColor
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.gone
 import io.legado.app.utils.invisible
@@ -80,7 +82,9 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     private var isManualStopSearch = false
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.llInputHelp.setBackgroundColor(backgroundColor)
+        // E-Ink：标题栏纯白无投影，输入帮助区纸白底
+        EinkSearch.paperTitleBar(binding.titleBar)
+        binding.llInputHelp.setBackgroundColor(getCompatColor(R.color.today_paper))
         initRecyclerView()
         initSearchView()
         initOtherView()
@@ -168,9 +172,9 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun initSearchView() {
-        searchView.applyTint(primaryTextColor)
+        searchView.applyTint(getCompatColor(R.color.today_ink))
         searchView.onActionViewExpanded()
-        searchView.isSubmitButtonEnabled = true
+        searchView.isSubmitButtonEnabled = false
         searchView.queryHint = getString(R.string.search_book_key)
         searchView.clearFocus()
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
@@ -203,9 +207,10 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun initRecyclerView() {
-        binding.recyclerView.setEdgeEffectColor(primaryColor)
-        binding.rvBookshelfSearch.setEdgeEffectColor(primaryColor)
-        binding.rvHistoryKey.setEdgeEffectColor(primaryColor)
+        // E-Ink：边缘光晕透明，不用主题色
+        EinkSearch.paperList(binding.recyclerView, this)
+        EinkSearch.paperList(binding.rvBookshelfSearch, this)
+        EinkSearch.paperList(binding.rvHistoryKey, this)
         binding.rvBookshelfSearch.layoutManager = FlexboxLayoutManager(this)
         binding.rvBookshelfSearch.adapter = bookAdapter
         binding.rvHistoryKey.layoutManager = FlexboxLayoutManager(this)
@@ -239,11 +244,10 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun initOtherView() {
+        // E-Ink：停止键改纯墨黑底，去掉 accent 色与按压变色
         binding.fbStop.backgroundTintList =
-            Selector.colorBuild()
-                .setDefaultColor(accentColor)
-                .setPressedColor(ColorUtils.darkenColor(accentColor))
-                .create()
+            android.content.res.ColorStateList.valueOf(getCompatColor(R.color.today_ink))
+        binding.fbStop.setColorFilter(getCompatColor(R.color.today_paper))
         binding.fbStop.setOnClickListener {
             isManualStopSearch = true
             viewModel.stop()

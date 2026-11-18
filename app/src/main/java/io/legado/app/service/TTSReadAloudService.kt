@@ -125,6 +125,8 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
         textToSpeech?.runCatching {
             stop()
         }
+        // 兜底：停止引擎即释放唤醒锁；若是段落切换，后续 play() 会重新获取
+        releaseWakeLockIfHeld()
     }
 
     /**

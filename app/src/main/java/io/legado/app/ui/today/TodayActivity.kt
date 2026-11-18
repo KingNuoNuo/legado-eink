@@ -1,0 +1,489 @@
+package io.legado.app.ui.today
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.ColorStateList
+import android.graphics.drawable.ColorDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.telephony.TelephonyManager
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import io.legado.app.R
+import io.legado.app.base.AppContextWrapper
+import io.legado.app.constant.EventBus
+import io.legado.app.constant.PreferKey
+import io.legado.app.data.appDb
+import io.legado.app.data.entities.Book
+import io.legado.app.databinding.ActivityTodayBinding
+import io.legado.app.service.WebService
+import io.legado.app.ui.book.bookmark.AllBookmarkActivity
+import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.main.MainActivity
+import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.getPrefInt
+import io.legado.app.utils.observeEvent
+import io.legado.app.utils.startActivity
+import io.legado.app.utils.NetworkUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 今日 · 阅读：桌面(HOME) 与阅读器二合一的主屏。
+ *
+ * 刻意不继承工程的 BaseActivity：
+ *  - BaseActivity.initTheme() 会 setTheme 覆盖纯黑白主题
+ *  - upBackgroundImage() 会加载用户自定义背景图（墨水屏大面积位图 = 残影）
+ *  - 它的模板 onCreate 会做一堆与桌面无关的初始化
+ *
+ * 刷新分区（对应设计稿 05）：
+ *  - 分钟级：tvDateBig / tvWeek / tvTime / 电量块 / WiFi 状态
+ *  - 事件级：「正在读」只在 onResume / onNewIntent（合上书回到桌面）时更新
+ *  - 常驻静态：快捷入口、留白、底部状态，永不定时重绘
+ */
+class TodayActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityTodayBinding
+    private val progressBlocks = ArrayList<View>()
+    private val batteryBlocks = ArrayList<View>()
+    private var lastBatteryBucket = -1
+    private var downY = 0f
+    private var downX = 0f
+    private var swipeConsumed = false
+    private var fromBottom = false
+    private var lastWifiOnline: Boolean? = null
+    private var lastSendRunning: Boolean? = null
+    private var appliedFontScale = -1f
+    private var fullscreenOn = false
+
+    companion object {
+        private const val KEY_FULLSCREEN = "todayFullscreen"
+        private const val KEY_WEB_ADDR = "todayWebAddr"
+    }
+
+    private val tickReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_TIME_TICK,
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_DATE_CHANGED -> upClock()
+
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                    if (level >= 0 && scale > 0) upBattery(level * 100 / scale)
+                }
+            }
+        }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        // 与 BaseActivity 一致地应用全局配置（fontScale / 语言），但不碰主题，
+        // 保持桌面纯黑白。字号封顶 1.2 倍，避免时钟溢出；其余页面仍是完整全局字号。
+        appliedFontScale = AppContextWrapper.getHomeFontScale(newBase)
+        super.attachBaseContext(AppContextWrapper.wrapHome(newBase))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityTodayBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        overridePendingTransition(0, 0)
+
+        buildBlocks()
+        bindQuickEntries()
+        bindGestures()
+
+        // 桌面按返回不退出，避免误触把 HOME 关掉
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {}
+        })
+
+        applyFullscreen()
+        upClock()
+        upWifi()
+        upSendState()
+        refreshBook()
+
+        // 全局字号变化后重建，让 sp 文字按新 fontScale 重新测量
+        observeEvent<String>(EventBus.RECREATE) { recreate() }
+        // 传书服务启动/停止由服务进程广播，桌面据此更新按钮与 IP 端口
+        observeEvent<String>(EventBus.WEB_SERVICE) { upSendState(it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 兜底：从「全部应用」返回时清掉手势标志，确保桌面触摸立刻恢复可用
+        swipeConsumed = false
+        fromBottom = false
+        // 桌面常驻后台，字号变化时可能收不到 RECREATE 事件；
+        // 回到前台时比对一次，确保 sp 文字按最新字号重新测量（桌面封顶值）。
+        val currentScale = AppContextWrapper.getHomeFontScale(this)
+        if (currentScale != appliedFontScale) {
+            recreate()
+            return
+        }
+        registerReceiver(tickReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        })
+        upClock()
+        upWifi()
+        applyFullscreen()
+        upSendState()
+        refreshBook()
+    }
+
+    override fun onPause() {
+        runCatching { unregisterReceiver(tickReceiver) }
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        upClock()
+        upWifi()
+        applyFullscreen()
+        upSendState()
+        refreshBook()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun buildBlocks() {
+        repeat(10) { i ->
+            val v = View(this)
+            // 十段紧贴 = 一条连续细线，无格间距（高度 3dp，对齐参考图的细进度线）
+            v.layoutParams = LinearLayout.LayoutParams(0, dp(3), 1f)
+            v.background = ContextCompat.getDrawable(this, R.drawable.today_progress_empty)
+            binding.llProgress.addView(v)
+            progressBlocks.add(v)
+        }
+        repeat(5) { i ->
+            val v = View(this)
+            v.layoutParams = LinearLayout.LayoutParams(dp(6), dp(10)).apply {
+                if (i < 4) marginEnd = dp(3)
+            }
+            v.background = ContextCompat.getDrawable(this, R.drawable.today_block_empty)
+            binding.llBattery.addView(v)
+            batteryBlocks.add(v)
+        }
+    }
+
+    private fun bindQuickEntries() {
+        // 继续读：不传 bookUrl，ReadBookViewModel 会回退到 appDb.bookDao.lastReadBook
+        EinkRefresh.attachTap(binding.qRead) { startActivity<ReadBookActivity>() }
+        EinkRefresh.attachTap(binding.qShelf) { openMain(MainActivity.TAB_SHELF) }
+        EinkRefresh.attachTap(binding.qExplore) { openMain(MainActivity.TAB_EXPLORE) }
+        EinkRefresh.attachTap(binding.qMark) { startActivity<AllBookmarkActivity>() }
+        EinkRefresh.attachTap(binding.qSend) { toggleWebService() }
+        EinkRefresh.attachTap(binding.qSetting) {
+            startActivity(Intent(this, TodaySettingsActivity::class.java))
+            overridePendingTransition(0, 0)
+        }
+        EinkRefresh.attachTap(binding.tvSwipeHint) { openDrawer() }
+    }
+
+    private fun bindGestures() {
+        // 桌上的长按全刷只绑留白区；上滑「全部应用」改为 Activity 级 dispatchTouchEvent，
+        // 这样在桌面任意位置竖直上滑都能打开，不再依赖恰好按在留白区。
+        binding.llIdle.setOnLongClickListener {
+            EinkRefresh.manualFull(this)
+            true
+        }
+    }
+
+    /**
+     * 底部上滑进入「全部应用」：只有从屏幕底部区域（最下方约 18%）起滑才触发，
+     * 避免在书架/发现/设置按钮附近上滑误开全部应用。其余位置上滑不拦截，
+     * 按钮点击与留白长按全照常工作。
+     *
+     * 注意：swipeConsumed 必须在每次 ACTION_DOWN 重置。
+     * 之前在方法开头「if (swipeConsumed) return true」做永久拦截，
+     * 会导致触发一次上滑后，桌面再也收不到新触摸（ACTION_DOWN 也被吞），
+     * 表现为整个桌面假死。
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // 新手势开始，恢复可响应状态（防假死的关键）
+                swipeConsumed = false
+                downY = ev.y
+                downX = ev.x
+                fromBottom = ev.y >= resources.displayMetrics.heightPixels * 0.82f
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!swipeConsumed &&
+                    fromBottom &&
+                    downY - ev.y > dp(56) &&
+                    kotlin.math.abs(downX - ev.x) < dp(120)
+                ) {
+                    swipeConsumed = true
+                    // 让按住的子 View 复原，避免残留按下高亮或误触发点击
+                    val cancel = MotionEvent.obtain(ev)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    openDrawer()
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                swipeConsumed = false
+                fromBottom = false
+            }
+        }
+        // 仅吃掉「同一次上滑手势」判定后的残余事件
+        if (swipeConsumed) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** 从桌面直达书架 / 发现，不再经过带底部导航的旧主界面 */
+    private fun openMain(tab: Int) {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_START_TAB, tab)
+        )
+        overridePendingTransition(0, 0)
+    }
+
+    private fun openDrawer() {
+        startActivity(Intent(this, AppDrawerActivity::class.java))
+        overridePendingTransition(0, 0)
+    }
+
+    /** 传书开关：Android Go(8.1+) 后台服务受限，用 startForegroundService 启动才稳 */
+    private fun toggleWebService() {
+        if (WebService.isRun) {
+            WebService.stop(this)
+        } else {
+            runCatching {
+                val i = Intent(this, WebService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(i)
+                } else {
+                    startService(i)
+                }
+            }
+        }
+        // 服务进程的 WEB_SERVICE 事件会回调 upSendState 更新按钮与地址；
+        // 这里立即刷一次，避免服务启动广播延迟造成按下后无反馈。
+        upSendState()
+    }
+
+    /**
+     * 传书按钮状态 + 留白区地址。
+     * 服务运行时按钮反色（黑底白字）、留白区显示「IP:端口」；关闭时复原、留白清空。
+     */
+    private fun upSendState(host: String? = null) {
+        val running = WebService.isRun
+        // 按钮外观只在运行状态真正切换时重设，避免同一状态重复回调触发局刷
+        if (lastSendRunning != running) {
+            val ink = ContextCompat.getColor(this, R.color.today_ink)
+            val paper = ContextCompat.getColor(this, R.color.today_paper)
+            binding.qSend.background = if (running) {
+                ColorDrawable(ink)
+            } else {
+                ContextCompat.getDrawable(this, R.drawable.today_cell_line)
+            }
+            binding.tvQuickSend.setTextColor(if (running) paper else ink)
+            binding.ivQuickSend.imageTintList = ColorStateList.valueOf(if (running) paper else ink)
+            lastSendRunning = running
+            EinkRefresh.partial(binding.qSend)
+        }
+
+        if (running) {
+            // 优先用服务广播里的完整地址，其次实时取本机 IP + 端口
+            val addr = host?.takeIf { it.isNotBlank() && it != "null" }
+                ?: buildWebAddress()
+            if (binding.tvIdleHint.text.toString() != addr) {
+                binding.tvIdleHint.text = addr
+                EinkRefresh.partial(binding.tvIdleHint)
+            }
+        } else if (binding.tvIdleHint.text.isNotEmpty()) {
+            binding.tvIdleHint.text = ""
+            EinkRefresh.partial(binding.tvIdleHint)
+        }
+    }
+
+    /** 本机局域网 IP + 传书端口，格式「192.168.1.5:1122」 */
+    private fun buildWebAddress(): String {
+        val address = NetworkUtils.getLocalIPAddress()
+            ?: return getString(R.string.today_web_no_ip)
+        val port = getPrefInt(PreferKey.webPort, 1122)
+            .let { if (it in 1024..65530) it else 1122 }
+        return getString(R.string.today_web_addr, address.hostAddress, port)
+    }
+
+    // ---------- 分钟级刷新区 ----------
+
+    private fun upClock() {
+        val c = Calendar.getInstance()
+        val dateText = String.format(
+            Locale.CHINA, "%d年%d月%d日",
+            c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+        )
+        val week = "日一二三四五六"[c.get(Calendar.DAY_OF_WEEK) - 1]
+        val weekText = " · 星期$week"
+        val timeText = String.format(
+            Locale.CHINA, "%02d:%02d",
+            c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)
+        )
+        // 值没变就不 setText：墨水屏上每次 setText 都会触发一次重绘/局刷，
+        // onResume 与分钟广播可能在一分钟内重复回调，这里做幂等守卫。
+        if (binding.tvDateBig.text.toString() != dateText) binding.tvDateBig.text = dateText
+        if (binding.tvWeek.text.toString() != weekText) binding.tvWeek.text = weekText
+        if (binding.tvTime.text.toString() != timeText) {
+            binding.tvTime.text = timeText
+            EinkRefresh.partial(binding.tvTime)
+        }
+    }
+
+    /** 电量按 20% 档位重绘方块，百分比数字变化时才更新，避免无谓局刷 */
+    private fun upBattery(percent: Int) {
+        val percentText = "$percent%"
+        if (binding.tvBattery.text.toString() != percentText) {
+            binding.tvBattery.text = percentText
+        }
+        val bucket = (percent / 20).coerceIn(0, 4)
+        if (bucket == lastBatteryBucket) return
+        lastBatteryBucket = bucket
+        val filled = bucket + 1
+        batteryBlocks.forEachIndexed { i, v ->
+            val res = if (i < filled) R.drawable.today_block_fill else R.drawable.today_block_empty
+            if (v.tag != res) {
+                v.background = ContextCompat.getDrawable(this, res)
+                v.tag = res
+            }
+        }
+        EinkRefresh.partial(binding.llBattery)
+    }
+
+    /** 网络状态：复用右侧槽位，按当前实际网络显示 WiFi / 移动网络 / 未连接 */
+    private fun upWifi() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        val online = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+
+        val labelRes = when {
+            wifi -> R.string.today_wifi_on
+            online && cellular -> {
+                // 4G/5G 尽力而为：取不到精确代际就退化为「移动网络」
+                val tm = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+                when (runCatching { tm?.networkType }.getOrNull()) {
+                    TelephonyManager.NETWORK_TYPE_NR -> R.string.today_net_mobile_5g
+                    TelephonyManager.NETWORK_TYPE_LTE -> R.string.today_net_mobile_4g
+                    else -> R.string.today_net_mobile
+                }
+            }
+            else -> R.string.today_wifi_off
+        }
+        val labelText = getString(labelRes)
+        if (binding.tvWifiState.text.toString() != labelText) {
+            binding.tvWifiState.setText(labelRes)
+            EinkRefresh.partial(binding.tvWifiState)
+        }
+        // 图标着色只在联网状态变化时改，避免每次都触发图标重绘
+        if (lastWifiOnline != online) {
+            lastWifiOnline = online
+            binding.ivWifi.imageTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(
+                    this,
+                    if (online) R.color.today_ink else R.color.today_ink3
+                )
+            )
+        }
+    }
+
+    /**
+     * 桌面全屏：隐藏状态栏，让桌面占满整块墨水屏。
+     * API 27 上 FLAG_FULLSCREEN 是同步可靠的写法；兼容层的 hide() 在冷启动
+     * window 未就绪时会被系统忽略，导致 prefs=true 但状态栏仍在。
+     */
+    private fun applyFullscreen() {
+        val on = getPrefBoolean(KEY_FULLSCREEN, false)
+        fullscreenOn = on
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
+    }
+
+    // ---------- 事件级刷新区 ----------
+
+    private fun refreshBook() {
+        lifecycleScope.launch {
+            val book = runCatching {
+                withContext(Dispatchers.IO) { appDb.bookDao.lastReadBook }
+            }.getOrNull()
+            showBook(book)
+        }
+    }
+
+    private fun showBook(book: Book?) {
+        if (book == null) {
+            binding.tvBookTitle.setText(R.string.today_no_book_title)
+            binding.tvBookMeta.setText(R.string.today_no_book)
+            binding.tvReadFoot.text = ""
+            setReadingProgress(0)
+            return
+        }
+        binding.tvBookTitle.text = "《${book.name}》"
+        val total = book.totalChapterNum.coerceAtLeast(1)
+        val percent = ((book.durChapterIndex + 1) * 100 / total).coerceIn(0, 100)
+        val chapter = book.durChapterTitle?.trim()?.take(14)?.takeIf { it.isNotEmpty() }
+            ?: "第 ${book.durChapterIndex + 1} 章"
+        binding.tvBookMeta.text = chapter
+        binding.tvReadFoot.text = "已读 $percent%　·　上次 ${formatLastRead(book.durChapterTime)}"
+        setReadingProgress((percent / 10).coerceIn(0, 10))
+        EinkRefresh.partial(binding.llProgress)
+    }
+
+    private fun setReadingProgress(filled: Int) {
+        progressBlocks.forEachIndexed { i, v ->
+            val res = if (i < filled) R.drawable.today_progress_fill else R.drawable.today_progress_empty
+            if (v.tag != res) {
+                v.background = ContextCompat.getDrawable(this, res)
+                v.tag = res
+            }
+        }
+    }
+
+    private fun formatLastRead(time: Long): String {
+        if (time <= 0L) return "未知"
+        val now = Calendar.getInstance()
+        val then = Calendar.getInstance().apply { timeInMillis = time }
+        val hm = SimpleDateFormat("HH:mm", Locale.CHINA).format(Date(time))
+        return when {
+            now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+                now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR) -> "今天 $hm"
+            now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+                now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR) == 1 -> "昨天 $hm"
+            else -> SimpleDateFormat("MM/dd HH:mm", Locale.CHINA).format(Date(time))
+        }
+    }
+}

@@ -240,13 +240,6 @@
     public static ** valueOf(java.lang.String);
 }
 
-## ExoPlayer 反射设置ua 保证该私有变量不被混淆
--keepclassmembers class androidx.media3.datasource.cache.CacheDataSource$Factory {
-    *** upstreamDataSourceFactory;
-}
-## ExoPlayer 如果还不能播放就取消注释这个
-# -keep class com.google.android.exoplayer2.** {*;}
-
 ## 对外提供api
 -keep class io.legado.app.api.ReturnData{*;}
 
@@ -408,3 +401,7 @@
 -keep class * extends java.lang.Error
 -keep class **Exception
 
+
+# 魔改版：只裁剪未用代码，保留类名，避免 JS 引擎 / Gson / Room 反射失效
+-dontobfuscate
+-dontoptimize

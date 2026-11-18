@@ -3,14 +3,12 @@ package io.legado.app.ui.book.explore
 import android.content.Context
 import android.os.Bundle
 import android.view.ViewGroup
-import androidx.core.view.isVisible
 import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.ItemSearchBinding
-import io.legado.app.help.config.AppConfig
 import io.legado.app.utils.gone
 import io.legado.app.utils.visible
 
@@ -41,7 +39,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
         binding.run {
             tvName.text = item.name
             tvAuthor.text = context.getString(R.string.author_show, item.author)
-            ivInBookshelf.isVisible = callBack.isInBookshelf(item.name, item.author)
+            tvSourceCount.text = context.getString(R.string.search_source_count, item.origins.size)
             if (item.latestChapterTitle.isNullOrEmpty()) {
                 tvLasted.gone()
             } else {
@@ -49,20 +47,6 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
                 tvLasted.visible()
             }
             tvIntroduce.text = item.trimIntro(context)
-            val kinds = item.getKindList()
-            if (kinds.isEmpty()) {
-                llKind.gone()
-            } else {
-                llKind.visible()
-                llKind.setLabels(kinds)
-            }
-            ivCover.load(
-                item.coverUrl,
-                item.name,
-                item.author,
-                AppConfig.loadCoverOnlyWifi,
-                item.origin
-            )
         }
     }
 
@@ -70,8 +54,8 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
         binding.run {
             bundle.keySet().forEach {
                 when (it) {
-                    "isInBookshelf" -> ivInBookshelf.isVisible =
-                        callBack.isInBookshelf(item.name, item.author)
+                    "origins" -> tvSourceCount.text =
+                        context.getString(R.string.search_source_count, item.origins.size)
                 }
             }
         }

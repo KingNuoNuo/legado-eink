@@ -6,18 +6,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.util.AttributeSet
-import com.bumptech.glide.load.DataSource
-import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.request.RequestOptions
-import com.bumptech.glide.request.target.Target
 import io.legado.app.constant.AppPattern
-import io.legado.app.help.config.AppConfig
-import io.legado.app.help.glide.ImageLoader
-import io.legado.app.help.glide.OkHttpModelLoader
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.model.BookCover
 import io.legado.app.utils.textHeight
@@ -148,33 +139,6 @@ class CoverImageView @JvmOverloads constructor(
         minimumWidth = width
     }
 
-    private val glideListener by lazy {
-        object : RequestListener<Drawable> {
-
-            override fun onLoadFailed(
-                e: GlideException?,
-                model: Any?,
-                target: Target<Drawable>,
-                isFirstResource: Boolean
-            ): Boolean {
-                defaultCover = true
-                return false
-            }
-
-            override fun onResourceReady(
-                resource: Drawable,
-                model: Any,
-                target: Target<Drawable>?,
-                dataSource: DataSource,
-                isFirstResource: Boolean
-            ): Boolean {
-                defaultCover = false
-                return false
-            }
-
-        }
-    }
-
     fun load(
         path: String? = null,
         name: String? = null,
@@ -182,27 +146,15 @@ class CoverImageView @JvmOverloads constructor(
         loadOnlyWifi: Boolean = false,
         sourceOrigin: String? = null
     ) {
-        this.bitmapPath = path
+        // 魔改版：封面功能已移除。
+        // 不再发起任何 Glide / 网络 / 位图解码请求，只保留书名文字占位，
+        // 由 onDraw() 以纯黑白文字绘制，避免墨水屏大面积位图造成的残影与内存开销。
+        this.bitmapPath = null
         this.name = name?.replace(AppPattern.bdRegex, "")?.trim()
         this.author = author?.replace(AppPattern.bdRegex, "")?.trim()
-        if (AppConfig.useDefaultCover) {
-            defaultCover = true
-            ImageLoader.load(context, BookCover.defaultDrawable)
-                .centerCrop()
-                .into(this)
-        } else {
-            var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
-            if (sourceOrigin != null) {
-                options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
-            }
-            ImageLoader.load(context, path)//Glide自动识别http://,content://和file://
-                .apply(options)
-                .placeholder(BookCover.defaultDrawable)
-                .error(BookCover.defaultDrawable)
-                .listener(glideListener)
-                .centerCrop()
-                .into(this)
-        }
+        defaultCover = true
+        setImageDrawable(null)
+        invalidate()
     }
 
 }

@@ -3,7 +3,6 @@ package io.legado.app.ui.book.read.config
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
-import com.jaredrummler.android.colorpicker.ColorPickerDialog
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.EventBus
@@ -17,11 +16,6 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 class TipConfigDialog : BaseDialogFragment(R.layout.dialog_tip_config) {
 
-    companion object {
-        const val TIP_COLOR = 7897
-        const val TIP_DIVIDER_COLOR = 7898
-    }
-
     private val binding by viewBinding(DialogTipConfigBinding::bind)
 
     override fun onStart() {
@@ -32,10 +26,6 @@ class TipConfigDialog : BaseDialogFragment(R.layout.dialog_tip_config) {
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         initView()
         initEvent()
-        observeEvent<String>(EventBus.TIP_COLOR) {
-            upTvTipColor()
-            upTvTipDividerColor()
-        }
     }
 
     private fun initView() {
@@ -64,25 +54,6 @@ class TipConfigDialog : BaseDialogFragment(R.layout.dialog_tip_config) {
                 binding.tvFooterRight.text =
                     tipNames.getOrElse(tipValues.indexOf(tipFooterRight)) { tipNames[none] }
             }
-        }
-        upTvTipColor()
-        upTvTipDividerColor()
-    }
-
-    private fun upTvTipColor() {
-        binding.tvTipColor.text =
-            if (ReadTipConfig.tipColor == 0) {
-                "跟随正文"
-            } else {
-                "#${ReadTipConfig.tipColor.hexString}"
-            }
-    }
-
-    private fun upTvTipDividerColor() {
-        binding.tvTipDividerColor.text = when (ReadTipConfig.tipDividerColor) {
-            -1 -> "默认"
-            0 -> "跟随文字颜色"
-            else -> "#${ReadTipConfig.tipDividerColor.hexString}"
         }
     }
 
@@ -171,38 +142,6 @@ class TipConfigDialog : BaseDialogFragment(R.layout.dialog_tip_config) {
                 ReadTipConfig.tipFooterRight = tipValue
                 tvFooterRight.text = ReadTipConfig.tipNames[i]
                 postEvent(EventBus.UP_CONFIG, true)
-            }
-        }
-        llTipColor.setOnClickListener {
-            context?.selector(items = arrayListOf("跟随正文", "自定义")) { _, i ->
-                when (i) {
-                    0 -> {
-                        ReadTipConfig.tipColor = 0
-                        upTvTipColor()
-                        postEvent(EventBus.UP_CONFIG, true)
-                    }
-                    1 -> ColorPickerDialog.newBuilder()
-                        .setShowAlphaSlider(false)
-                        .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
-                        .setDialogId(TIP_COLOR)
-                        .show(requireActivity())
-                }
-            }
-        }
-        llTipDividerColor.setOnClickListener {
-            context?.selector(items = arrayListOf("默认", "跟随文字颜色", "自定义")) { _, i ->
-                when (i) {
-                    0, 1 -> {
-                        ReadTipConfig.tipDividerColor = i - 1
-                        upTvTipDividerColor()
-                        postEvent(EventBus.UP_CONFIG, true)
-                    }
-                    2 -> ColorPickerDialog.newBuilder()
-                        .setShowAlphaSlider(false)
-                        .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
-                        .setDialogId(TIP_DIVIDER_COLOR)
-                        .show(requireActivity())
-                }
             }
         }
     }

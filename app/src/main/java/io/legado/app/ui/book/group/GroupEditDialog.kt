@@ -12,10 +12,11 @@ import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.utils.*
 import io.legado.app.utils.viewbindingdelegate.viewBinding
-import splitties.init.appCtx
 import splitties.views.onClick
-import java.io.FileOutputStream
 
+/**
+ * 分组编辑。魔改版：分组封面选择已移除，只保留名称、排序、自动刷新。
+ */
 class GroupEditDialog() : BaseDialogFragment(R.layout.dialog_book_group_edit) {
 
     constructor(bookGroup: BookGroup? = null) : this() {
@@ -27,26 +28,6 @@ class GroupEditDialog() : BaseDialogFragment(R.layout.dialog_book_group_edit) {
     private val binding by viewBinding(DialogBookGroupEditBinding::bind)
     private val viewModel by viewModels<GroupViewModel>()
     private var bookGroup: BookGroup? = null
-    private val selectImage = registerForActivityResult(SelectImageContract()) {
-        it ?: return@registerForActivityResult
-        it.uri ?: return@registerForActivityResult
-        readUri(it.uri) { fileDoc, inputStream ->
-            try {
-                var file = requireContext().externalFiles
-                val suffix = fileDoc.name.substringAfterLast(".")
-                val fileName = it.uri.inputStream(requireContext()).getOrThrow().use { tmp ->
-                    MD5Utils.md5Encode(tmp) + ".$suffix"
-                }
-                file = FileUtils.createFileIfNotExist(file, "covers", fileName)
-                FileOutputStream(file).use { outputStream ->
-                    inputStream.copyTo(outputStream)
-                }
-                binding.ivCover.load(file.absolutePath)
-            } catch (e: Exception) {
-                appCtx.toastOnUi(e.localizedMessage)
-            }
-        }
-    }
 
     override fun onStart() {
         super.onStart()
@@ -60,18 +41,13 @@ class GroupEditDialog() : BaseDialogFragment(R.layout.dialog_book_group_edit) {
         bookGroup?.let {
             binding.btnDelete.visible(it.groupId > 0 || it.groupId == Long.MIN_VALUE)
             binding.tieGroupName.setText(it.groupName)
-            binding.ivCover.load(it.cover)
             binding.spSort.setSelection(it.bookSort + 1)
             binding.cbEnableRefresh.isChecked = it.enableRefresh
         } ?: let {
             binding.toolBar.title = getString(R.string.add_group)
             binding.btnDelete.gone()
-            binding.ivCover.load()
         }
         binding.run {
-            ivCover.onClick {
-                selectImage.launch()
-            }
             btnCancel.onClick {
                 dismiss()
             }
@@ -81,11 +57,10 @@ class GroupEditDialog() : BaseDialogFragment(R.layout.dialog_book_group_edit) {
                     toastOnUi("分组名称不能为空")
                 } else {
                     val bookSort = binding.spSort.selectedItemPosition - 1
-                    val coverPath = binding.ivCover.bitmapPath
                     val enableRefresh = binding.cbEnableRefresh.isChecked
                     bookGroup?.let {
                         it.groupName = groupName
-                        it.cover = coverPath
+                        it.cover = null
                         it.bookSort = bookSort
                         it.enableRefresh = enableRefresh
                         viewModel.upGroup(it) {
@@ -95,8 +70,7 @@ class GroupEditDialog() : BaseDialogFragment(R.layout.dialog_book_group_edit) {
                         viewModel.addGroup(
                             groupName,
                             bookSort,
-                            enableRefresh,
-                            coverPath
+                            enableRefresh
                         ) {
                             dismiss()
                         }

@@ -1,7 +1,6 @@
 package io.legado.app.ui.book.info.edit
 
 import android.app.Activity
-import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -15,21 +14,14 @@ import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
 import io.legado.app.help.book.isLocal
-import io.legado.app.ui.book.changecover.ChangeCoverDialog
-import io.legado.app.utils.*
 import io.legado.app.utils.viewbindingdelegate.viewBinding
-import splitties.init.appCtx
-import java.io.FileOutputStream
 
+/**
+ * 书籍信息编辑。
+ * 魔改版：封面功能已整体移除，这里只保留书名、作者、类型、简介。
+ */
 class BookInfoEditActivity :
-    VMBaseActivity<ActivityBookInfoEditBinding, BookInfoEditViewModel>(fullScreen = false),
-    ChangeCoverDialog.CallBack {
-
-    private val selectCover = registerForActivityResult(SelectImageContract()) {
-        it.uri?.let { uri ->
-            coverChangeTo(uri)
-        }
-    }
+    VMBaseActivity<ActivityBookInfoEditBinding, BookInfoEditViewModel>(fullScreen = false) {
 
     override val binding by viewBinding(ActivityBookInfoEditBinding::inflate)
     override val viewModel by viewModels<BookInfoEditViewModel>()
@@ -41,7 +33,6 @@ class BookInfoEditActivity :
                 viewModel.loadBook(it)
             }
         }
-        initEvent()
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -56,23 +47,6 @@ class BookInfoEditActivity :
         return super.onCompatOptionsItemSelected(item)
     }
 
-    private fun initEvent() = binding.run {
-        tvChangeCover.setOnClickListener {
-            viewModel.bookData.value?.let {
-                showDialogFragment(
-                    ChangeCoverDialog(it.name, it.author)
-                )
-            }
-        }
-        tvSelectCover.setOnClickListener {
-            selectCover.launch()
-        }
-        tvRefreshCover.setOnClickListener {
-            viewModel.book?.customCoverUrl = tieCoverUrl.text?.toString()
-            upCover()
-        }
-    }
-
     private fun upView(book: Book) = binding.run {
         tieBookName.setText(book.name)
         tieBookAuthor.setText(book.author)
@@ -83,15 +57,7 @@ class BookInfoEditActivity :
                 else -> 0
             }
         )
-        tieCoverUrl.setText(book.getDisplayCover())
         tieBookIntro.setText(book.getDisplayIntro())
-        upCover()
-    }
-
-    private fun upCover() {
-        viewModel.book.let {
-            binding.ivCover.load(it?.getDisplayCover(), it?.name, it?.author)
-        }
     }
 
     private fun saveData() = binding.run {
@@ -105,40 +71,11 @@ class BookInfoEditActivity :
             1 -> BookType.audio or local
             else -> BookType.text or local
         }
-        val customCoverUrl = tieCoverUrl.text?.toString()
-        book.customCoverUrl = if (customCoverUrl == book.coverUrl) null else customCoverUrl
         book.customIntro = tieBookIntro.text?.toString()
         BookHelp.updateCacheFolder(oldBook, book)
         viewModel.saveBook(book) {
             setResult(Activity.RESULT_OK)
             finish()
-        }
-    }
-
-    override fun coverChangeTo(coverUrl: String) {
-        viewModel.book?.customCoverUrl = coverUrl
-        binding.tieCoverUrl.setText(coverUrl)
-        upCover()
-    }
-
-    private fun coverChangeTo(uri: Uri) {
-        readUri(uri) { fileDoc, inputStream ->
-            runCatching {
-                inputStream.use {
-                    var file = this.externalFiles
-                    val suffix = fileDoc.name.substringAfterLast(".")
-                    val fileName = uri.inputStream(this).getOrThrow().use {
-                        MD5Utils.md5Encode(it) + ".$suffix"
-                    }
-                    file = FileUtils.createFileIfNotExist(file, "covers", fileName)
-                    FileOutputStream(file).use { outputStream ->
-                        inputStream.copyTo(outputStream)
-                    }
-                    coverChangeTo(file.absolutePath)
-                }
-            }.onFailure {
-                appCtx.toastOnUi(it.localizedMessage)
-            }
         }
     }
 

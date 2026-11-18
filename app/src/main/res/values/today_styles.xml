@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    桌面专用主题：不继承工程的 Base.AppTheme，避免：
+    1) BaseActivity.initTheme() 用 setTheme 覆盖本主题；
+    2) upBackgroundImage() 加载用户自定义背景图（墨水屏大面积图片 = 残影）；
+    3) 彩色 accent / Ripple / 窗口转场动画。
+-->
+<resources>
+    <style name="TodayTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/today_paper</item>
+        <item name="android:colorBackground">@color/today_paper</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@color/today_paper</item>
+        <item name="android:navigationBarColor">@color/today_paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColorPrimary">@color/today_ink</item>
+        <item name="android:textColorSecondary">@color/today_ink2</item>
+        <item name="colorAccent">@color/today_ink</item>
+        <item name="colorControlNormal">@color/today_ink</item>
+        <item name="colorControlHighlight">@android:color/transparent</item>
+        <item name="android:listSelector">@android:color/transparent</item>
+        <item name="android:selectableItemBackground">@android:color/transparent</item>
+    </style>
+</resources>

@@ -19,7 +19,6 @@ class GroupViewModel(application: Application) : BaseViewModel(application) {
         groupName: String,
         bookSort: Int,
         enableRefresh: Boolean,
-        cover: String?,
         finally: () -> Unit
     ) {
         execute {
@@ -27,7 +26,7 @@ class GroupViewModel(application: Application) : BaseViewModel(application) {
             val bookGroup = BookGroup(
                 groupId = groupId,
                 groupName = groupName,
-                cover = cover,
+                cover = null,
                 bookSort = bookSort,
                 enableRefresh = enableRefresh,
                 order = appDb.bookGroupDao.maxOrder.plus(1)

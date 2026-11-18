@@ -1,9 +1,9 @@
-# 阅读Pro
+# Eink阅读
 
 > 交流群：778213624 / 339426057 / 1063542188
 
 [Legado（阅读）](https://github.com/LegadoTeam/legado) 源码编译的 **Android 7.0+（API 24+）** 版本，
-分 **armv7 / arm64** 两个产物，应用名「阅读Pro」，包名 `io.legado.pro`（可与官方「阅读」共存安装）。
+分 **armv7 / arm64** 两个产物，应用名「Eink阅读」，包名 `com.eink.yuedu`（可与官方「阅读」共存安装）。
 
 同时提供「接入飞牛服务器」能力：把 [FnReader](https://github.com/TZYLXS/FnReader) 的书架 / 书源 / 正文直接读进来，
 手机上不用再重复导入一堆书源。
@@ -26,7 +26,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 包名 / 应用名 | `io.legado.pro` / 阅读Pro |
+| 包名 / 应用名 | `com.eink.yuedu` / Eink阅读 |
 | minSdk / targetSdk | 24 / 33 |
 | versionCode | 2061802（2.6.18.2） |
 | 签名 | v1 (JAR) + v2 都在包里。`jarsigner -verify` 对 v1 报「jar 已验证」；`apksigner` 在 minSdk ≥ 24 时只校验 v2，会把 v1 显示成 false |
@@ -113,9 +113,9 @@
 
 令牌在「设置 → 手机接入」里；重置令牌后书源要重新导入。
 
-### 3. 在阅读Pro里导入
+### 3. 在Eink阅读里导入
 
-阅读Pro → 我的 → 书源管理 → 右上角菜单 → **网络导入** → 粘贴上面的链接。
+Eink阅读 → 我的 → 书源管理 → 右上角菜单 → **网络导入** → 粘贴上面的链接。
 成功后书源列表会出现分组「飞牛」的书源「飞牛书库」。
 
 ### 4. 搜书与阅读
@@ -125,7 +125,7 @@
 
 ### 接口对应（排障用）
 
-| 阅读Pro的动作 | 实际请求 |
+| Eink阅读的动作 | 实际请求 |
 | --- | --- |
 | 搜索 | `GET /api/m/legado/search?token=…&key=…&page=…` |
 | 详情 | `GET /api/m/legado/book?token=…&u=<b64url(bookUrl)>&s=<b64url(源)>&n=<书名>` |
@@ -174,10 +174,10 @@
 
 ## 与「阅读（API19 版）」的区别
 
-| 项 | 阅读Pro | 阅读（yuedu-android4） |
+| 项 | Eink阅读 | 阅读（yuedu-android4） |
 | --- | --- | --- |
 | 最低系统 | Android 7.0 / API 24 | Android 4.4 / API 19 |
-| 包名 | `io.legado.pro` | `io.legado.api19` |
+| 包名 | `com.eink.yuedu` | `io.legado.api19` |
 | ABI | arm64-v8a、armeabi-v7a 各一包 | 仅 armeabi-v7a |
 | targetSdk | 33 | 30 |
 | 4.4 兼容补丁 | 保留但不再触发（TLS1.2 兜底、TTS 三参、PFD 回退等） | 全局生效 |
@@ -201,8 +201,8 @@ export ANDROID_HOME=/path/to/android-sdk
 
 ## 已验证 / 未验证
 
-已验证：两个包编译通过；`aapt2 dump badging` 显示 `sdkVersion 24`、`targetSdkVersion 33`、包名 `io.legado.pro`、
-标签「阅读Pro」、ABI 正确；`apksigner verify` v2 通过，`jarsigner -verify` v1 通过。
+已验证：两个包编译通过；`aapt2 dump badging` 显示 `sdkVersion 24`、`targetSdkVersion 33`、包名 `com.eink.yuedu`、
+标签「Eink阅读」、ABI 正确；`apksigner verify` v2 通过，`jarsigner -verify` v1 通过。
 
 未验证：**真机运行**。测试机 adb 掉线，接上 USB 后可跑 `scripts/verify_device.bat`。
 

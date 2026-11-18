@@ -21,7 +21,6 @@ import io.legado.app.help.book.isAudio
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
-import io.legado.app.ui.book.audio.AudioPlayActivity
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.main.MainViewModel
@@ -76,7 +75,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
             position = it.getInt("position", 0)
             groupId = it.getLong("groupId", -1)
             bookSort = it.getInt("bookSort", 0)
-            binding.refreshLayout.isEnabled = it.getBoolean("enableRefresh", true)
+            binding.refreshLayout.isEnabled = false
         }
         initRecyclerView()
         upRecyclerData()
@@ -136,7 +135,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     }
 
     fun setEnableRefresh(enableRefresh: Boolean) {
-        binding.refreshLayout.isEnabled = enableRefresh
+        // 墨水屏不启用下拉刷新（转圈动画会拖影），改用标题栏菜单手动刷新
+        binding.refreshLayout.isEnabled = false
     }
 
     /**
@@ -255,15 +255,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     }
 
     override fun open(book: Book) {
-        when {
-            book.isAudio ->
-                startActivity<AudioPlayActivity> {
-                    putExtra("bookUrl", book.bookUrl)
-                }
-
-            else -> startActivity<ReadBookActivity> {
-                putExtra("bookUrl", book.bookUrl)
-            }
+        startActivity<ReadBookActivity> {
+            putExtra("bookUrl", book.bookUrl)
         }
     }
 

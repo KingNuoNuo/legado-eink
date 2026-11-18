@@ -79,7 +79,7 @@
                 android:id="@+id/tv_clear_history"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackground"
+                android:background="@null"
                 android:padding="6dp"
                 android:text="@string/clear" />
 

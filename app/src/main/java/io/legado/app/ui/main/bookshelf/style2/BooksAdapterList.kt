@@ -11,11 +11,14 @@ import io.legado.app.databinding.ItemBookshelfListBinding
 import io.legado.app.databinding.ItemBookshelfListGroupBinding
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
-import io.legado.app.utils.gone
-import io.legado.app.utils.invisible
-import io.legado.app.utils.visible
 import splitties.views.onLongClick
 
+/**
+ * 分组书架列表 · 墨水屏版
+ * 与 style1 共用 item_bookshelf_list.xml：
+ * 第一行「书名 + 未读数/百分比」，第二行「当前章节名」。
+ * 网文看未读章数，本地导入书才显示百分比。
+ */
 @Suppress("UNUSED_PARAMETER")
 class BooksAdapterList(context: Context, callBack: CallBack) :
     BaseBooksAdapter<RecyclerView.ViewHolder>(context, callBack) {
@@ -62,17 +65,9 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
     inner class BookViewHolder(val binding: ItemBookshelfListBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun onBind(item: Book, position: Int) = binding.run{
+        fun onBind(item: Book, position: Int) = binding.run {
             tvName.text = item.name
-            tvAuthor.text = item.author
-            tvRead.text = item.durChapterTitle
-            tvLast.text = item.latestChapterTitle
-            ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)
-            flHasNew.visible()
-            ivAuthor.visible()
-            ivLast.visible()
-            ivRead.visible()
-            upRefresh(this, item)
+            upProgress(binding, item)
             root.setOnClickListener {
                 callBack.onItemClick(position)
             }
@@ -82,29 +77,30 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
         }
 
         fun onBind(item: Book, bundle: Bundle) = binding.run {
-            tvRead.text = item.durChapterTitle
-            tvLast.text = item.latestChapterTitle
-            bundle.keySet().forEach {
-                when (it) {
-                    "name" -> tvName.text = item.name
-                    "author" -> tvAuthor.text = item.author
-                    "cover" -> ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)
-                    "refresh" -> upRefresh(this, item)
-                }
+            if (bundle.containsKey("name")) {
+                tvName.text = item.name
             }
+            upProgress(binding, item)
         }
 
-        private fun upRefresh(binding: ItemBookshelfListBinding, item: Book) {
-            if (!item.isLocal && callBack.isUpdate(item.bookUrl)) {
-                binding.bvUnread.invisible()
-                binding.rlLoading.visible()
+        private fun upProgress(binding: ItemBookshelfListBinding, item: Book) {
+            // 第二行：当前章节名
+            binding.tvRead.text = item.durChapterTitle?.trim()?.takeIf { it.isNotEmpty() }
+                ?: "第 ${item.durChapterIndex + 1} 章"
+
+            // 右侧：本地书显示百分比；网文看未读章数，不显示百分比
+            binding.tvPercent.text = if (item.isLocal) {
+                val total = item.totalChapterNum.coerceAtLeast(1)
+                val percent = ((item.durChapterIndex + 1) * 100 / total).coerceIn(0, 100)
+                "$percent%"
+            } else if (callBack.isUpdate(item.bookUrl)) {
+                "更新中"
             } else {
-                binding.rlLoading.gone()
-                if (AppConfig.showUnread) {
-                    binding.bvUnread.setHighlight(item.lastCheckCount > 0)
-                    binding.bvUnread.setBadgeCount(item.getUnreadChapterNum())
+                val unread = item.getUnreadChapterNum()
+                if (AppConfig.showUnread && unread > 0) {
+                    "新 ${if (unread > 999) "999+" else unread}"
                 } else {
-                    binding.bvUnread.invisible()
+                    ""
                 }
             }
         }
@@ -114,16 +110,8 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
     inner class GroupViewHolder(val binding: ItemBookshelfListGroupBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun onBind(item: BookGroup, position: Int) = binding.run{
+        fun onBind(item: BookGroup, position: Int) = binding.run {
             tvName.text = item.groupName
-            ivCover.load(item.cover)
-            flHasNew.gone()
-            ivAuthor.gone()
-            ivLast.gone()
-            ivRead.gone()
-            tvAuthor.gone()
-            tvLast.gone()
-            tvRead.gone()
             root.setOnClickListener {
                 callBack.onItemClick(position)
             }
@@ -134,7 +122,6 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
 
         fun onBind(item: BookGroup, bundle: Bundle) = binding.run {
             tvName.text = item.groupName
-            ivCover.load(item.cover)
         }
 
     }

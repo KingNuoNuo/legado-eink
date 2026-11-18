@@ -1,12 +1,10 @@
 package io.legado.app.service
 
 import android.app.PendingIntent
-import android.net.Uri
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import androidx.lifecycle.lifecycleScope
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import com.script.ScriptException
 import io.legado.app.R
 import io.legado.app.constant.AppLog
@@ -25,10 +23,10 @@ import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.servicePendingIntent
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,33 +39,58 @@ import java.net.SocketTimeoutException
 import kotlin.coroutines.coroutineContext
 
 /**
- * 在线朗读
+ * 在线朗读（微软 / 阿里 / 百度等 HTTP TTS）
+ *
+ * 播放层使用系统 [MediaPlayer]，零外部依赖。
+ * 缓冲由自有逻辑承担：
+ * 1. 整段合成结果落盘，文件名按「章节 + TTS 地址 + 语速 + 文本」做 MD5 内容寻址，重复朗读直接复用；
+ * 2. 播放第 N 段时，第 N+1 段已在后台向 TTS 服务请求，形成顺序预取；
+ * 3. 长段落按句切分，首句更早返回，降低首字延迟。
  */
-class HttpReadAloudService : BaseReadAloudService(),
-    Player.Listener {
+class HttpReadAloudService : BaseReadAloudService() {
 
-    private val exoPlayer: ExoPlayer by lazy {
-        ExoPlayer.Builder(this).build()
+    companion object {
+        /** 片段最小字数，避免切得过碎导致请求数暴涨 */
+        private const val MIN_PIECE_LENGTH = 40
+
+        /** 片段最大字数，超过则尝试按句切分 */
+        private const val MAX_PIECE_LENGTH = 160
+
+        private const val SENTENCE_END = "。！？!?；;…\n"
     }
+
+    private data class SpeakSegment(
+        val file: File,
+        /** 片段文本在所属段落内的起始偏移 */
+        val textOffset: Int,
+        /** 片段文本长度 */
+        val textLength: Int,
+        /** 是否为所属段落的最后一片 */
+        val isParagraphEnd: Boolean
+    )
+
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val segmentQueue = ArrayDeque<SpeakSegment>()
+    private val queueLock = Any()
+    private var currentSegment: SpeakSegment? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var released = false
+
     private val ttsFolderPath: String by lazy {
         cacheDir.absolutePath + File.separator + "httpTTS" + File.separator
     }
     private var speechRate: Int = AppConfig.speechRatePlay + 5
     private var downloadTask: Coroutine<*>? = null
-    private var playIndexJob: Job? = null
+    private var progressJob: Job? = null
     private var downloadErrorNo: Int = 0
     private var playErrorNo = 0
     private val downloadTaskActiveLock = Mutex()
 
-    override fun onCreate() {
-        super.onCreate()
-        exoPlayer.addListener(this)
-    }
-
     override fun onDestroy() {
         super.onDestroy()
         downloadTask?.cancel()
-        exoPlayer.release()
+        stopPlayback()
+        released = true
         Coroutine.async {
             removeCacheFile()
         }
@@ -75,7 +98,7 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     override fun play() {
         pageChanged = false
-        exoPlayer.stop()
+        stopPlayback()
         if (!requestFocus()) return
         if (contentList.isEmpty()) {
             AppLog.putDebug("朗读列表为空")
@@ -87,8 +110,10 @@ class HttpReadAloudService : BaseReadAloudService(),
     }
 
     override fun playStop() {
-        exoPlayer.stop()
-        playIndexJob?.cancel()
+        stopPlayback()
+        downloadTask?.cancel()
+        // 兜底：停止播放即释放唤醒锁；若是段落切换，后续 play() 会重新获取
+        releaseWakeLockIfHeld()
     }
 
     private fun playNext() {
@@ -101,8 +126,11 @@ class HttpReadAloudService : BaseReadAloudService(),
         }
     }
 
+    /**
+     * 顺序合成整页文本，每完成一片就入队；播放器空闲时立即开始播。
+     */
     private fun downloadAndPlayAudios() {
-        exoPlayer.clearMediaItems()
+        stopPlayback()
         downloadTask?.cancel()
         downloadTask = execute {
             downloadTaskActiveLock.withLock {
@@ -112,48 +140,149 @@ class HttpReadAloudService : BaseReadAloudService(),
                     ensureActive()
                     if (index < nowSpeak) return@forEachIndexed
                     var text = content
+                    var offset = 0
                     if (paragraphStartPos > 0 && index == nowSpeak) {
                         text = text.substring(paragraphStartPos)
+                        offset = paragraphStartPos
                     }
-                    val fileName = md5SpeakFileName(text)
-                    val speakText = text.replace(AppPattern.notReadAloudRegex, "")
-                    if (speakText.isEmpty()) {
-                        AppLog.put("阅读段落内容为空，使用无声音频代替。\n朗读文本：$text")
-                        createSilentSound(fileName)
-                    } else if (!hasSpeakFile(fileName)) {
-                        runCatching {
-                            val inputStream = getSpeakStream(httpTts, speakText)
-                            if (inputStream != null) {
-                                createSpeakFile(fileName, inputStream)
-                            } else {
-                                createSilentSound(fileName)
+                    val pieces = splitToPieces(text)
+                    pieces.forEachIndexed { pieceIndex, piece ->
+                        ensureActive()
+                        val speakText = piece.replace(AppPattern.notReadAloudRegex, "")
+                        val fileName = md5SpeakFileName(piece)
+                        if (speakText.isEmpty()) {
+                            AppLog.put("阅读段落内容为空，使用无声音频代替。\n朗读文本：$piece")
+                            createSilentSound(fileName)
+                        } else if (!hasSpeakFile(fileName)) {
+                            runCatching {
+                                val inputStream = getSpeakStream(httpTts, speakText)
+                                if (inputStream != null) {
+                                    createSpeakFile(fileName, inputStream)
+                                } else {
+                                    createSilentSound(fileName)
+                                }
+                            }.onFailure {
+                                when (it) {
+                                    is CancellationException -> Unit
+                                    else -> pauseReadAloud()
+                                }
+                                return@execute
                             }
-                        }.onFailure {
-                            when (it) {
-                                is CancellationException -> Unit
-                                else -> pauseReadAloud()
-                            }
-                            return@execute
                         }
-                    }
-                    val file = getSpeakFileAsMd5(fileName)
-                    val mediaItem = MediaItem.fromUri(Uri.fromFile(file))
-                    launch(Main) {
-                        if (exoPlayer.playbackState == Player.STATE_ENDED) {
-                            exoPlayer.stop()
-                            exoPlayer.clearMediaItems()
-                        }
-                        exoPlayer.addMediaItem(mediaItem)
-                        if (!exoPlayer.isPlaying) {
-                            exoPlayer.playWhenReady = !pause
-                            exoPlayer.prepare()
-                        }
+                        enqueue(
+                            SpeakSegment(
+                                file = getSpeakFileAsMd5(fileName),
+                                textOffset = offset,
+                                textLength = piece.length,
+                                isParagraphEnd = pieceIndex == pieces.lastIndex
+                            )
+                        )
+                        offset += piece.length
                     }
                 }
             }
         }.onError {
             AppLog.put("朗读下载出错\n${it.localizedMessage}", it, true)
         }
+    }
+
+    /**
+     * 长段落按句末标点切分，让第一句更快合成出声。
+     */
+    private fun splitToPieces(text: String): List<String> {
+        if (text.length <= MAX_PIECE_LENGTH) return listOf(text)
+        val pieces = ArrayList<String>()
+        val builder = StringBuilder()
+        for (ch in text) {
+            builder.append(ch)
+            if (ch in SENTENCE_END && builder.length >= MIN_PIECE_LENGTH) {
+                pieces.add(builder.toString())
+                builder.clear()
+            }
+        }
+        if (builder.isNotEmpty()) pieces.add(builder.toString())
+        return pieces.ifEmpty { listOf(text) }
+    }
+
+    private fun enqueue(segment: SpeakSegment) {
+        synchronized(queueLock) {
+            segmentQueue.addLast(segment)
+        }
+        mainHandler.post { playQueued() }
+    }
+
+    private fun playQueued() {
+        if (released || pause || currentSegment != null) return
+        val next = synchronized(queueLock) { segmentQueue.removeFirstOrNull() } ?: return
+        currentSegment = next
+        playSegment(next)
+    }
+
+    private fun playSegment(segment: SpeakSegment) {
+        val player = MediaPlayer()
+        mediaPlayer = player
+        try {
+            player.setDataSource(segment.file.absolutePath)
+            player.setOnPreparedListener { mp ->
+                playErrorNo = 0
+                if (pause) return@setOnPreparedListener
+                mp.start()
+                upPlayPos(segment)
+            }
+            player.setOnCompletionListener {
+                currentSegment = null
+                progressJob?.cancel()
+                releasePlayer()
+                if (segment.isParagraphEnd) {
+                    playNext()
+                }
+                playQueued()
+            }
+            player.setOnErrorListener { _, what, extra ->
+                AppLog.put("朗读错误 what=$what extra=$extra\n${segment.file.name}")
+                currentSegment = null
+                progressJob?.cancel()
+                releasePlayer()
+                playErrorNo++
+                if (playErrorNo >= 5) {
+                    toastOnUi("朗读连续5次错误, 最后一次错误代码($what/$extra)")
+                    AppLog.put("朗读连续5次错误, 最后一次错误代码($what/$extra)", null, true)
+                    ReadAloud.pause(this)
+                } else {
+                    if (segment.isParagraphEnd) {
+                        playNext()
+                    }
+                    playQueued()
+                }
+                true
+            }
+            player.prepareAsync()
+        } catch (e: Exception) {
+            AppLog.put("朗读播放出错\n${e.localizedMessage}", e)
+            currentSegment = null
+            releasePlayer()
+            playErrorNo++
+            if (segment.isParagraphEnd) {
+                playNext()
+            }
+            playQueued()
+        }
+    }
+
+    private fun releasePlayer() {
+        val player = mediaPlayer ?: return
+        mediaPlayer = null
+        runCatching { player.reset() }
+        runCatching { player.release() }
+    }
+
+    private fun stopPlayback() {
+        progressJob?.cancel()
+        synchronized(queueLock) {
+            segmentQueue.clear()
+        }
+        currentSegment = null
+        releasePlayer()
     }
 
     private suspend fun getSpeakStream(
@@ -275,49 +404,50 @@ class HttpReadAloudService : BaseReadAloudService(),
         }
     }
 
-
     override fun pauseReadAloud(abandonFocus: Boolean) {
         super.pauseReadAloud(abandonFocus)
-        kotlin.runCatching {
-            playIndexJob?.cancel()
-            exoPlayer.pause()
-        }
+        progressJob?.cancel()
+        runCatching { mediaPlayer?.pause() }
     }
 
     override fun resumeReadAloud() {
         super.resumeReadAloud()
-        kotlin.runCatching {
-            if (pageChanged) {
-                play()
+        if (pageChanged) {
+            play()
+        } else {
+            val player = mediaPlayer
+            if (player != null) {
+                runCatching { player.start() }
+                currentSegment?.let { upPlayPos(it) }
             } else {
-                exoPlayer.play()
-                upPlayPos()
+                mainHandler.post { playQueued() }
             }
         }
     }
 
-    private fun upPlayPos() {
-        playIndexJob?.cancel()
-        val textChapter = textChapter ?: return
-        playIndexJob = lifecycleScope.launch {
-            upTtsProgress(readAloudNumber + 1)
-            if (exoPlayer.duration <= 0) {
-                return@launch
-            }
-            val speakTextLength = contentList[nowSpeak].length
-            if (speakTextLength <= 0) {
-                return@launch
-            }
-            val sleep = exoPlayer.duration / speakTextLength
-            val start = speakTextLength * exoPlayer.currentPosition / exoPlayer.duration
-            for (i in start..contentList[nowSpeak].length) {
-                if (readAloudNumber + i > textChapter.getReadLength(pageIndex + 1)) {
+    private fun upPlayPos(segment: SpeakSegment) {
+        progressJob?.cancel()
+        val chapter = textChapter ?: return
+        val player = mediaPlayer ?: return
+        val duration = runCatching { player.duration }.getOrDefault(0)
+        if (duration <= 0 || segment.textLength <= 0) {
+            upTtsProgress(readAloudNumber + segment.textOffset + 1)
+            return
+        }
+        val startPos = runCatching { player.currentPosition }.getOrDefault(0)
+        progressJob = lifecycleScope.launch {
+            val sleep = (duration.toLong() / segment.textLength).coerceAtLeast(1L)
+            var i = segment.textLength * startPos / duration
+            while (isActive && i <= segment.textLength) {
+                val absolute = readAloudNumber + segment.textOffset + i
+                if (absolute > chapter.getReadLength(pageIndex + 1)) {
                     pageIndex++
-                    if (pageIndex < textChapter.pageSize) {
+                    if (pageIndex < chapter.pageSize) {
                         ReadBook.moveToNextPage()
                     }
-                    upTtsProgress(readAloudNumber + i.toInt())
                 }
+                upTtsProgress(absolute)
+                i++
                 delay(sleep)
             }
         }
@@ -328,54 +458,9 @@ class HttpReadAloudService : BaseReadAloudService(),
      */
     override fun upSpeechRate(reset: Boolean) {
         downloadTask?.cancel()
-        exoPlayer.stop()
+        stopPlayback()
         speechRate = AppConfig.speechRatePlay + 5
         downloadAndPlayAudios()
-    }
-
-    override fun onPlaybackStateChanged(playbackState: Int) {
-        super.onPlaybackStateChanged(playbackState)
-        when (playbackState) {
-            Player.STATE_IDLE -> {
-                // 空闲
-            }
-
-            Player.STATE_BUFFERING -> {
-                // 缓冲中
-            }
-
-            Player.STATE_READY -> {
-                // 准备好
-                if (pause) return
-                exoPlayer.play()
-                upPlayPos()
-            }
-
-            Player.STATE_ENDED -> {
-                // 结束
-                playErrorNo = 0
-                playNext()
-            }
-        }
-    }
-
-    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
-        playNext()
-        upPlayPos()
-    }
-
-    override fun onPlayerError(error: PlaybackException) {
-        super.onPlayerError(error)
-        AppLog.put("朗读错误\n${contentList[nowSpeak]}", error)
-        playErrorNo++
-        if (playErrorNo >= 5) {
-            toastOnUi("朗读连续5次错误, 最后一次错误代码(${error.localizedMessage})")
-            AppLog.put("朗读连续5次错误, 最后一次错误代码(${error.localizedMessage})", error)
-            ReadAloud.pause(this)
-        } else {
-            playNext()
-        }
     }
 
     override fun aloudServicePendingIntent(actionStr: String): PendingIntent? {

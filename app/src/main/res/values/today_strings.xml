@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 搜索结果来源数（墨水屏纯文字列表） -->
+    <string name="search_source_count">%d 源</string>
+
+    <!-- 桌面与阅读二合一后的应用名，HOME 选择器里显示这个 -->
+    <string name="today_app_label">Eink阅读</string>
+
+    <string name="today_reading">正 在 读</string>
+    <string name="today_no_book">书架空空 · 点「书架」添加第一本书</string>
+    <string name="today_no_book_title">还没有在读的书</string>
+    <string name="today_idle_hint">长按空白 · 手动全刷</string>
+    <string name="today_swipe_hint">↑ 上滑 · 全部应用</string>
+
+    <string name="today_q_read">继续阅读</string>
+    <string name="today_q_shelf">书架</string>
+    <string name="today_q_explore">发现</string>
+    <string name="today_q_mark">书签</string>
+    <string name="today_q_send">传书</string>
+    <string name="today_q_setting">设置</string>
+    <string name="today_q_all">全部</string>
+
+    <string name="today_section_desktop">桌面</string>
+    <string name="today_section_read">阅读</string>
+    <string name="today_section_content">内容</string>
+    <string name="today_section_sync">同步与数据</string>
+    <string name="today_section_about">关于</string>
+    <string name="today_manual_full">立即全刷</string>
+    <string name="today_other_settings">其他设置</string>
+    <string name="today_book_source">书源管理</string>
+    <string name="today_replace_rule">替换规则</string>
+    <string name="today_dict_rule">字典规则</string>
+    <string name="today_txt_toc">TXT 目录规则</string>
+    <string name="today_bookmark">书签</string>
+    <string name="today_read_record">阅读记录</string>
+    <string name="today_fn_sync">飞牛同步</string>
+    <string name="today_backup">备份与恢复</string>
+    <string name="today_web_service">传书服务</string>
+    <string name="today_file_manage">文件管理</string>
+    <string name="today_about">关于</string>
+    <string name="today_help">帮助</string>
+
+    <string name="today_drawer_title">全部应用</string>
+    <string name="today_settings_title">设置</string>
+    <string name="today_back">返回今日</string>
+
+    <string name="today_battery_low">电量低</string>
+    <string name="today_battery_ok">电量充足</string>
+    <string name="today_wifi_on">WiFi 已连接</string>
+    <string name="today_wifi_off">未连接</string>
+    <string name="today_net_mobile">移动网络已连接</string>
+    <string name="today_net_mobile_4g">4G 已连接</string>
+    <string name="today_net_mobile_5g">5G 已连接</string>
+
+    <!-- 传书运行态：留白区显示 IP 与端口 -->
+    <string name="today_web_addr">%1$s:%2$d</string>
+    <string name="today_web_no_ip">无可用 IP</string>
+
+    <!-- 桌面全屏开关 -->
+    <string name="today_fullscreen">桌面全屏</string>
+
+    <string name="today_web_on">传书服务已开</string>
+    <string name="today_web_off">传书服务已关</string>
+    <string name="today_set_default_home">设为默认桌面</string>
+    <string name="today_read_settings">阅读设置</string>
+    <string name="today_font_size">字体大小</string>
+    <string name="today_full_threshold">全刷阈值</string>
+</resources>

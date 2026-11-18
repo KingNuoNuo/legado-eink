@@ -6,7 +6,6 @@ import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.databinding.ItemSearchListBinding
-import io.legado.app.lib.theme.accentColor
 import io.legado.app.utils.getCompatColor
 import io.legado.app.utils.hexString
 
@@ -14,8 +13,9 @@ import io.legado.app.utils.hexString
 class SearchContentAdapter(context: Context, val callback: Callback) :
     RecyclerAdapter<SearchResult, ItemSearchListBinding>(context) {
 
-    val textColor = context.getCompatColor(R.color.primaryText).hexString.substring(2)
-    val accentColor = context.accentColor.hexString.substring(2)
+    // E-Ink：命中文字用同色（纯黑），靠 HTML 加粗区分，不用 accent 彩色
+    val textColor = context.getCompatColor(R.color.today_ink).hexString.substring(2)
+    val accentColor = textColor
 
     override fun getViewBinding(parent: ViewGroup): ItemSearchListBinding {
         return ItemSearchListBinding.inflate(inflater, parent, false)

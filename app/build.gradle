@@ -10,11 +10,15 @@ static def releaseTime() {
     return new Date().format("yy.MMddHH", TimeZone.getTimeZone("GMT+8"))
 }
 
-// 阅读Pro：面向 Android 7.0+（API 24+），分 armv7 / arm64 两个产物
-def appName = "yuedu_pro"
+// Eink阅读：面向 Android 7.0+（API 24+），分 armv7 / arm64 两个产物
+def appName = "EinkReader"
 def version = "2.6.18.2"
 // 通过 -PtargetAbi=armv7 / arm64 切换产物；不传则两个 ABI 都打（约 2 倍体积）
 def targetAbi = (project.findProperty("targetAbi") ?: "all").toString()
+// Android Go / 低内存 32 位设备专用轻量产物：-PgoMode=true
+// 只保留中文资源、强制走轻量初始化路径，输出文件名加 -go 后缀
+def goMode = (project.findProperty("goMode") ?: "false").toString().toBoolean()
+def goSuffix = goMode ? "-go" : ""
 def abiFilterList
 def abiSuffix
 switch (targetAbi) {
@@ -54,8 +58,8 @@ android {
         }
     }
     defaultConfig {
-        // 独立包名：可与「阅读（API19 版）」共存安装
-        applicationId "io.legado.pro"
+        // 独立包名 com.eink.yuedu：可与官方「阅读」共存安装
+        applicationId "com.eink.yuedu"
         minSdk 24
         targetSdk 33
         versionCode 2061802
@@ -70,6 +74,12 @@ android {
 
         buildConfigField "String", "Cronet_Version", "\"$CronetVersion\""
         buildConfigField "String", "Cronet_Main_Version", "\"$CronetMainVersion\""
+        // TodayGoMode 读它决定是否强制走轻量路径（也可由 isLowRamDevice 自动判定）
+        buildConfigField "boolean", "GO_MODE", goMode ? "true" : "false"
+        if (goMode) {
+            // Go 设备不需要 7 套语言资源，省约 470KB 资源表
+            resConfigs "zh"
+        }
 
         javaCompileOptions {
             annotationProcessorOptions {
@@ -85,16 +95,21 @@ android {
         buildConfig true
         viewBinding true
     }
+    // 本地没有 keystore/yuedu.jks 时回退 debug 签名，保证 armv7 产物能直接安装
+    // 仓库 README 已说明 keystore 不入库；这里让「魔改版」开箱即可编译
+    def releaseKeystore = rootProject.file("keystore/yuedu.jks")
+    // 可选 R8 裁剪：-Pr8=true 时开启（只裁未用代码，不混淆类名，降低反射风险）
+    def r8Enabled = (project.findProperty("r8") ?: "false").toString().toBoolean()
+    def r8Suffix = r8Enabled ? "-r8" : ""
     buildTypes {
         release {
-            signingConfig signingConfigs.yuedu
-            // API19 移植版：先不做混淆/资源压缩，降低 4.4 上的运行时风险
-            minifyEnabled false
-            shrinkResources false
+            signingConfig releaseKeystore.exists() ? signingConfigs.yuedu : signingConfigs.getByName("debug")
+            // API19 移植版：默认不做混淆/资源压缩；需要更小体积时加 -Pr8=true
+            minifyEnabled r8Enabled
+            shrinkResources r8Enabled
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
-            signingConfig signingConfigs.yuedu
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -111,7 +126,7 @@ android {
     android.applicationVariants.configureEach { variant ->
         variant.outputs.configureEach {
             def flavor = variant.productFlavors[0].name
-            outputFileName = "${appName}_${flavor}_${defaultConfig.versionName}${abiSuffix}.apk"
+            outputFileName = "${appName}_${flavor}_${defaultConfig.versionName}${abiSuffix}${goSuffix}${r8Suffix}.apk"
         }
     }
 
@@ -132,6 +147,16 @@ android {
     }
     packaging {
         resources.excludes.add('META-INF/*')
+        // Rhino 自带 8 种语言的异常提示，只留中英文
+        resources.excludes.add('org/mozilla/javascript/resources/Messages_*.properties')
+        resources.excludes.add('org/mozilla/javascript/resources/Messages.properties')
+        resources.excludes.add('log4j.properties')
+        resources.excludes.add('kotlin-tooling-metadata.json')
+        jniLibs {
+            // 32 位（armeabi-v7a）老设备需要从 APK 解出 .so，不走直接映射
+            // 与 AndroidManifest 的 android:extractNativeLibs="true" 保持一致
+            useLegacyPackaging = true
+        }
     }
 
     sourceSets {
@@ -170,8 +195,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutines_version")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutines_version")
 
-    //图像处理库Toolkit
-    implementation('com.github.android:renderscript-intrinsics-replacement-toolkit:b6363490c3')
+    //图像处理库 Toolkit（魔改版：封面模糊/缩放已改用系统 API，去掉 251KB 的 .so）
+    //implementation('com.github.android:renderscript-intrinsics-replacement-toolkit:b6363490c3')
 
     //androidX
     implementation('androidx.core:core-ktx:1.12.0')
@@ -194,14 +219,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-common-java8:$lifecycle_version")
     implementation("androidx.lifecycle:lifecycle-service:$lifecycle_version")
 
-    //media
+    //media（仅用 MediaStyle 通知与 AudioFocus，播放走系统 MediaPlayer）
     implementation("androidx.media:media:1.6.0")
-    // For media playback using ExoPlayer
-    implementation "androidx.media3:media3-exoplayer:$media3_version"
-    // For loading data using the OkHttp network stack
-    implementation "androidx.media3:media3-datasource-okhttp:$media3_version"
-    // For exposing and controlling media sessions
-    //implementation "androidx.media3:media3-session:$media3_version"
 
     //Splitties
     implementation("com.louiscad.splitties:splitties-appctx:$splitties_version")
@@ -232,8 +251,7 @@ dependencies {
     // API19 移植版：Cronet 需要 API21+，整包移除，全部回退 OkHttp
     //implementation(fileTree(dir: 'cronetlib', include: ['*.jar', '*.aar']))
     //implementation 'com.google.protobuf:protobuf-javalite:3.24.3'
-    // API19 移植版：4.4 需要 multidex 支持库
-    implementation('androidx.multidex:multidex:2.0.1')
+    // minSdk 24 已原生支持多 dex，multidex 依赖已移除
 
     //Glide
     def glideVersion = "4.16.0"
@@ -255,21 +273,19 @@ dependencies {
     //noinspection GradleDependency
     implementation('com.github.jenly1314:zxing-lite:3.0.1')
 
-    //颜色选择
-    implementation('com.jaredrummler:colorpicker:1.1.0')
+    //颜色选择（魔改版已移除配色设置，依赖一并去掉）
 
     //压缩解压
-    implementation 'me.zhanghai.android.libarchive:library:1.0.3'
 
     //apache
     implementation('org.apache.commons:commons-text:1.11.0')
 
-    //MarkDown
-    def markwonVersion = "4.6.2"
-    implementation("io.noties.markwon:core:$markwonVersion")
-    implementation("io.noties.markwon:image-glide:$markwonVersion")
-    implementation("io.noties.markwon:ext-tables:$markwonVersion")
-    implementation("io.noties.markwon:html:$markwonVersion")
+    //MarkDown（魔改版：帮助/更新日志改纯文本渲染，去掉 4 个 markwon 库）
+    //def markwonVersion = "4.6.2"
+    //implementation("io.noties.markwon:core:$markwonVersion")
+    //implementation("io.noties.markwon:image-glide:$markwonVersion")
+    //implementation("io.noties.markwon:ext-tables:$markwonVersion")
+    //implementation("io.noties.markwon:html:$markwonVersion")
 
     //转换繁体
     implementation('com.github.liuyueyi.quick-chinese-transfer:quick-transfer-core:0.2.13')

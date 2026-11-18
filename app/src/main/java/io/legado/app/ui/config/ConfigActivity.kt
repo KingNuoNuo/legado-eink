@@ -20,8 +20,6 @@ class ConfigActivity : VMBaseActivity<ActivityConfigBinding, ConfigViewModel>() 
             ConfigTag.OTHER_CONFIG -> replaceFragment<OtherConfigFragment>(configTag)
             ConfigTag.THEME_CONFIG -> replaceFragment<ThemeConfigFragment>(configTag)
             ConfigTag.BACKUP_CONFIG -> replaceFragment<BackupConfigFragment>(configTag)
-            ConfigTag.COVER_CONFIG -> replaceFragment<CoverConfigFragment>(configTag)
-            ConfigTag.WELCOME_CONFIG -> replaceFragment<WelcomeConfigFragment>(configTag)
             else -> finish()
         }
     }
@@ -45,16 +43,6 @@ class ConfigActivity : VMBaseActivity<ActivityConfigBinding, ConfigViewModel>() 
         super.observeLiveBus()
         observeEvent<String>(EventBus.RECREATE) {
             recreate()
-        }
-    }
-
-    override fun finish() {
-        if (supportFragmentManager.findFragmentByTag(ConfigTag.COVER_CONFIG) != null
-            || supportFragmentManager.findFragmentByTag(ConfigTag.WELCOME_CONFIG) != null
-        ) {
-            replaceFragment<ThemeConfigFragment>(ConfigTag.THEME_CONFIG)
-        } else {
-            super.finish()
         }
     }
 

@@ -8,10 +8,15 @@ import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ItemBookshelfListBinding
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
-import io.legado.app.utils.invisible
-import io.legado.app.utils.toTimeAgo
 import splitties.views.onLongClick
 
+/**
+ * 书架列表 · 墨水屏版
+ *
+ * 第一行「书名 + 右侧信息」，第二行「当前章节名」。
+ * 网文（在线书源）右侧显示未读章数，本地导入书才显示百分比；
+ * 不再显示十格进度条，因为追更书的总章数一直在涨，百分比没有意义。
+ */
 class BooksAdapterList(context: Context, private val callBack: CallBack) :
     BaseBooksAdapter<ItemBookshelfListBinding>(context) {
 
@@ -26,49 +31,31 @@ class BooksAdapterList(context: Context, private val callBack: CallBack) :
         payloads: MutableList<Any>
     ) = binding.run {
         val bundle = payloads.getOrNull(0) as? Bundle
-        if (bundle == null) {
+        if (bundle == null || bundle.containsKey("name")) {
             tvName.text = item.name
-            tvAuthor.text = item.author
-            tvRead.text = item.durChapterTitle
-            tvLast.text = item.latestChapterTitle
-            ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)
-            upRefresh(binding, item)
-            upLastUpdateTime(binding, item)
-        } else {
-            tvRead.text = item.durChapterTitle
-            tvLast.text = item.latestChapterTitle
-            bundle.keySet().forEach {
-                when (it) {
-                    "name" -> tvName.text = item.name
-                    "author" -> tvAuthor.text = item.author
-                    "cover" -> ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)
-                    "refresh" -> upRefresh(binding, item)
-                    "lastUpdateTime" -> upLastUpdateTime(binding, item)
-                }
-            }
         }
+        upProgress(binding, item)
     }
 
-    private fun upRefresh(binding: ItemBookshelfListBinding, item: Book) {
-        if (!item.isLocal && callBack.isUpdate(item.bookUrl)) {
-            binding.bvUnread.invisible()
-            binding.rlLoading.visible()
+    private fun upProgress(binding: ItemBookshelfListBinding, item: Book) {
+        // 第二行：当前章节名（追更时章名会变，payloads 会带 "dur" 增量刷新）
+        binding.tvRead.text = item.durChapterTitle?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "第 ${item.durChapterIndex + 1} 章"
+
+        // 右侧：本地书显示百分比；网文看未读章数，不显示百分比
+        binding.tvPercent.text = if (item.isLocal) {
+            val total = item.totalChapterNum.coerceAtLeast(1)
+            val percent = ((item.durChapterIndex + 1) * 100 / total).coerceIn(0, 100)
+            "$percent%"
+        } else if (callBack.isUpdate(item.bookUrl)) {
+            "更新中"
         } else {
-            binding.rlLoading.gone()
-            if (AppConfig.showUnread) {
-                binding.bvUnread.setHighlight(item.lastCheckCount > 0)
-                binding.bvUnread.setBadgeCount(item.getUnreadChapterNum())
+            val unread = item.getUnreadChapterNum()
+            if (AppConfig.showUnread && unread > 0) {
+                "新 ${if (unread > 999) "999+" else unread}"
             } else {
-                binding.bvUnread.invisible()
+                ""
             }
-        }
-    }
-
-    private fun upLastUpdateTime(binding: ItemBookshelfListBinding, item: Book) {
-        if (AppConfig.showLastUpdateTime && !item.isLocal) {
-            binding.tvLastUpdateTime.text = item.latestChapterTime.toTimeAgo()
-        } else {
-            binding.tvLastUpdateTime.text = ""
         }
     }
 

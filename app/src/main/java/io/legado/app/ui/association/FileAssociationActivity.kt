@@ -69,10 +69,6 @@ class FileAssociationActivity :
                     ImportBookSourceDialog(it.second, true)
                 )
 
-                "rssSource" -> showDialogFragment(
-                    ImportRssSourceDialog(it.second, true)
-                )
-
                 "replaceRule" -> showDialogFragment(
                     ImportReplaceRuleDialog(it.second, true)
                 )

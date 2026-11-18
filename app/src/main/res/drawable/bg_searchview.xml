@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" >
-    <!-- 角度 -->
-    <corners android:radius="35dp"/>
-    <!-- 填充色 -->
-    <solid android:color="@color/transparent10" />
-    <!-- 描边 设置线宽及颜色 -->
+<!-- 搜索框 · 墨水屏版：直角纸白底 + 2dp 墨框，无圆角、无阴影、无填充色块 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/today_paper" />
     <stroke
-        android:color="@color/transparent10"
-        android:width="0.5dp" />
+        android:color="@color/today_ink"
+        android:width="2dp" />
 </shape>

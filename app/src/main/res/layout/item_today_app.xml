@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 纯文字行：序号 + 名称 + 次要信息。按下时整行瞬时反色，无波纹 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/itemRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/today_row_line"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingTop="13dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="13dp">
+
+    <TextView
+        android:id="@+id/tvIdx"
+        android:layout_width="26dp"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:textColor="@color/today_ink3"
+        android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/tvName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/today_ink"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvSub"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:ellipsize="start"
+        android:maxWidth="110dp"
+        android:maxLines="1"
+        android:textColor="@color/today_ink3"
+        android:textSize="10sp" />
+
+</LinearLayout>

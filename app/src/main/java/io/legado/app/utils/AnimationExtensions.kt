@@ -4,12 +4,10 @@ import android.content.Context
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
 import androidx.annotation.AnimRes
-import io.legado.app.help.config.AppConfig
 
+/** 固化：墨水屏上所有 View 动画时长归零，不再有 isEInkMode 分支 */
 fun loadAnimation(context: Context, @AnimRes id: Int): Animation {
     val animation = AnimationUtils.loadAnimation(context, id)
-    if (AppConfig.isEInkMode) {
-        animation.duration = 0
-    }
+    animation.duration = 0
     return animation
 }

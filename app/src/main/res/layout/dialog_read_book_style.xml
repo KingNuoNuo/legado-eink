@@ -170,99 +170,6 @@
         android:layout_marginVertical="8dp"
         android:background="@color/btn_bg_press" />
 
-    <TextView
-        android:id="@+id/tv_page_anim"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="4dp"
-        android:alpha="0.75"
-        android:text="@string/page_anim"
-        android:textSize="12sp" />
-
-    <RadioGroup
-        android:id="@+id/rg_page_anim"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="11dp"
-        android:gravity="center"
-        android:orientation="horizontal">
-
-        <io.legado.app.lib.theme.view.ThemeRadioNoButton
-            android:id="@+id/rb_anim0"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_margin="4dp"
-            android:layout_weight="1"
-            android:button="@null"
-            android:gravity="center"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="@string/page_anim_cover"
-            app:isBottomBackground="true" />
-
-        <io.legado.app.lib.theme.view.ThemeRadioNoButton
-            android:id="@+id/rb_anim1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_margin="4dp"
-            android:layout_weight="1"
-            android:button="@null"
-            android:gravity="center"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="@string/page_anim_slide"
-            app:isBottomBackground="true" />
-
-        <io.legado.app.lib.theme.view.ThemeRadioNoButton
-            android:id="@+id/rb_simulation_anim"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_margin="4dp"
-            android:layout_weight="1"
-            android:button="@null"
-            android:gravity="center"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="@string/page_anim_simulation"
-            app:isBottomBackground="true" />
-
-        <io.legado.app.lib.theme.view.ThemeRadioNoButton
-            android:id="@+id/rb_scroll_anim"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_margin="4dp"
-            android:layout_weight="1"
-            android:button="@null"
-            android:gravity="center"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="@string/page_anim_scroll"
-            app:isBottomBackground="true" />
-
-        <io.legado.app.lib.theme.view.ThemeRadioNoButton
-            android:id="@+id/rb_no_anim"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_margin="4dp"
-            android:layout_weight="1"
-            android:button="@null"
-            android:gravity="center"
-            android:padding="5dp"
-            android:singleLine="true"
-            android:text="@string/page_anim_none"
-            app:isBottomBackground="true" />
-
-    </RadioGroup>
-
-    <View
-        android:id="@+id/vw_bg_fg1"
-        android:layout_width="match_parent"
-        android:layout_height="0.8dp"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginVertical="8dp"
-        android:background="@color/btn_bg_press" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -270,19 +177,11 @@
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/tv_bg_ts"
+            android:id="@+id/tv_share_layout"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:layout_weight="1"
-            android:alpha="0.75"
-            android:text="@string/text_bg_style"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/tv_share_layout"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
             android:text="@string/share_layout" />
 
         <io.legado.app.ui.widget.checkbox.SmoothCheckBox
@@ -293,17 +192,5 @@
             android:layout_marginEnd="16dp" />
 
     </LinearLayout>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_style"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="16dp"
-        android:clipToPadding="false"
-        android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        tool:listitem="@layout/item_read_style" />
 
 </LinearLayout>

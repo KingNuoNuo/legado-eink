@@ -22,3 +22,6 @@ keystore/
 /app/build/
 /modules/*/build/
 /app/cronetlib/*.jar
+
+# 构建产物（APK 分发目录）
+/dist/
