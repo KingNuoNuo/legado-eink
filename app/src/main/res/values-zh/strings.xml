@@ -508,6 +508,8 @@
     <string name="import_bookshelf">导入书单</string>
     <string name="pre_download">预下载</string>
     <string name="pre_download_s">预先下载 %s 章正文</string>
+    <string name="pre_download_min_remain">最少剩余章数</string>
+    <string name="pre_download_min_remain_s">当前章后剩余 ≥ %s 章才预下载（0 = 不限制）</string>
     <string name="is_enabled">是否启用</string>
     <string name="export_folder">导出文件夹</string>
     <string name="export_charset">导出编码</string>

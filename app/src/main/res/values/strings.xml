@@ -507,6 +507,8 @@
     <string name="import_bookshelf">Import the list of books</string>
     <string name="pre_download">Download in advance</string>
     <string name="pre_download_s">Download %s chapters in advance</string>
+    <string name="pre_download_min_remain">Min remaining chapters</string>
+    <string name="pre_download_min_remain_s">Prefetch only when at least %s chapters remain after current (0 = no limit)</string>
     <string name="is_enabled">Is enabled</string>
     <string name="copy_book_url">Copy book URL</string>
     <string name="copy_toc_url">Copy chapters URL</string>

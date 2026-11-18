@@ -419,6 +419,16 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.preDownloadNum, value)
         }
 
+    /**
+     * 预下载触发阈值：当前章之后剩余未读章数 ≥ 此值时才预下载。
+     * 0 = 不限制（沿用旧行为）。接近书末时不再无谓预取。
+     */
+    var preDownloadMinRemain
+        get() = appCtx.getPrefInt(PreferKey.preDownloadMinRemain, 0)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.preDownloadMinRemain, value)
+        }
+
     // 阅读进度云同步改为「纯手动」：默认关闭，不再在打开书/冷启动时自动联网，
     // 用户可在「备份与恢复」里点「拉取/上传阅读进度」手动执行。
     val syncBookProgress get() = appCtx.getPrefBoolean(PreferKey.syncBookProgress, false)

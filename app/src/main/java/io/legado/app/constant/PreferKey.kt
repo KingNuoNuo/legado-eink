@@ -81,6 +81,7 @@ object PreferKey {
     const val antiAlias = "antiAlias"
     const val bitmapCacheSize = "bitmapCacheSize"
     const val preDownloadNum = "preDownloadNum"
+    const val preDownloadMinRemain = "preDownloadMinRemain"
     const val autoRefresh = "auto_refresh"
     const val exportCharset = "exportCharset"
     const val exportUseReplace = "exportUseReplace"

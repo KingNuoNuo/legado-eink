@@ -101,6 +101,11 @@
             android:summary="@string/pre_download_s"
             android:title="@string/pre_download" />
 
+        <io.legado.app.lib.prefs.Preference
+            android:key="preDownloadMinRemain"
+            android:summary="@string/pre_download_min_remain_s"
+            android:title="@string/pre_download_min_remain" />
+
         <io.legado.app.lib.prefs.SwitchPreference
             android:defaultValue="true"
             android:key="replaceEnableDefault"

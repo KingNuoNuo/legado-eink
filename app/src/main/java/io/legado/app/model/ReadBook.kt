@@ -550,6 +550,12 @@ object ReadBook : CoroutineScope by MainScope() {
         if (AppConfig.preDownloadNum < 2) {
             return
         }
+        // 只有当前章之后还剩足够多未读章时才预下载；接近书末就不做无谓预取（0=不限制）
+        val minRemain = AppConfig.preDownloadMinRemain
+        if (minRemain > 0) {
+            val remain = (chapterSize - durChapterIndex - 1).coerceAtLeast(0)
+            if (remain < minRemain) return
+        }
         preDownloadTask?.cancel()
         preDownloadTask = Coroutine.async(executeContext = IO) {
             //预下载

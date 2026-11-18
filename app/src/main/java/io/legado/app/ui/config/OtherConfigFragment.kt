@@ -51,6 +51,10 @@ class OtherConfigFragment : PreferenceFragment(),
         addPreferencesFromResource(R.xml.pref_config_other)
         upPreferenceSummary(PreferKey.userAgent, AppConfig.userAgent)
         upPreferenceSummary(PreferKey.preDownloadNum, AppConfig.preDownloadNum.toString())
+        upPreferenceSummary(
+            PreferKey.preDownloadMinRemain,
+            AppConfig.preDownloadMinRemain.toString()
+        )
         upPreferenceSummary(PreferKey.threadCount, AppConfig.threadCount.toString())
         upPreferenceSummary(PreferKey.webPort, AppConfig.webPort.toString())
         AppConfig.defaultBookTreeUri?.let {
@@ -87,6 +91,14 @@ class OtherConfigFragment : PreferenceFragment(),
                 .setValue(AppConfig.preDownloadNum)
                 .show {
                     AppConfig.preDownloadNum = it
+                }
+            PreferKey.preDownloadMinRemain -> NumberPickerDialog(requireContext())
+                .setTitle(getString(R.string.pre_download_min_remain))
+                .setMaxValue(999)
+                .setMinValue(0)
+                .setValue(AppConfig.preDownloadMinRemain)
+                .show {
+                    AppConfig.preDownloadMinRemain = it
                 }
             PreferKey.threadCount -> NumberPickerDialog(requireContext())
                 .setTitle(getString(R.string.threads_num_title))
@@ -141,6 +153,9 @@ class OtherConfigFragment : PreferenceFragment(),
             PreferKey.preDownloadNum -> {
                 upPreferenceSummary(key, AppConfig.preDownloadNum.toString())
             }
+            PreferKey.preDownloadMinRemain -> {
+                upPreferenceSummary(key, AppConfig.preDownloadMinRemain.toString())
+            }
             PreferKey.threadCount -> {
                 upPreferenceSummary(key, AppConfig.threadCount.toString())
                 postEvent(PreferKey.threadCount, "")
@@ -183,6 +198,8 @@ class OtherConfigFragment : PreferenceFragment(),
         when (preferenceKey) {
             PreferKey.preDownloadNum -> preference.summary =
                 getString(R.string.pre_download_s, value)
+            PreferKey.preDownloadMinRemain -> preference.summary =
+                getString(R.string.pre_download_min_remain_s, value)
             PreferKey.threadCount -> preference.summary = getString(R.string.threads_num, value)
             PreferKey.webPort -> preference.summary = getString(R.string.web_port_summary, value)
             PreferKey.bitmapCacheSize -> preference.summary =
