@@ -76,6 +76,9 @@ object Backup {
     }
 
     fun autoBack(context: Context) {
+        // 自动备份改为纯手动：默认不跑，只有在设置里显式开启「自动备份」时才执行。
+        // 需要备份时到「备份与恢复 → 备份」手动点一次即可。
+        if (!AppConfig.webDavAutoBackup) return
         val lastBackup = LocalConfig.lastBackup
         if (lastBackup + TimeUnit.DAYS.toMillis(1) < System.currentTimeMillis()) {
             Coroutine.async {

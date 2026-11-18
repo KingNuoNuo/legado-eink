@@ -43,9 +43,34 @@
 
         <io.legado.app.lib.prefs.SwitchPreference
             android:key="syncBookProgress"
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:title="@string/sync_book_progress_t"
             android:summary="@string/sync_book_progress_s"
+            app:allowDividerAbove="false"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="web_dav_upload_progress"
+            android:title="@string/web_dav_upload_progress_t"
+            android:summary="@string/web_dav_upload_progress_s"
+            app:allowDividerAbove="false"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="web_dav_download_progress"
+            android:title="@string/web_dav_download_progress_t"
+            android:summary="@string/web_dav_download_progress_s"
+            app:allowDividerAbove="false"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:key="webDavAutoBackup"
+            android:defaultValue="false"
+            android:title="@string/web_dav_auto_backup_t"
+            android:summary="@string/web_dav_auto_backup_s"
             app:allowDividerAbove="false"
             app:allowDividerBelow="false"
             app:iconSpaceReserved="false" />

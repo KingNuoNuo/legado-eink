@@ -116,9 +116,9 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
         if (ReadBook.chapterChanged) {
             // 有章节跳转不同步阅读进度
             ReadBook.chapterChanged = false
-        } else if (!isSameBook || !BaseReadAloudService.isRun) {
-            syncBookProgress(book)
         }
+        // 阅读进度云同步已改为纯手动：打开书不再自动拉取云端进度，
+        // 需要时从菜单「从云端获取进度」手动触发。
         if (!book.isLocal && ReadBook.bookSource == null) {
             autoChangeSource(book.name, book.author)
             return

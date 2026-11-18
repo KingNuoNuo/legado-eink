@@ -18,6 +18,7 @@ import androidx.preference.Preference
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
+import io.legado.app.data.appDb
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.config.AppConfig
@@ -243,9 +244,57 @@ class BackupConfigFragment : PreferenceFragment(),
             PreferKey.restoreIgnore -> backupIgnore()
             "web_dav_backup" -> backup()
             "web_dav_restore" -> restore()
+            "web_dav_upload_progress" -> uploadAllProgress()
+            "web_dav_download_progress" -> downloadProgress()
             "import_old" -> restoreOld.launch()
         }
         return super.onPreferenceTreeClick(preference)
+    }
+
+    /**
+     * 手动上传本机所有书的阅读进度（纯手动同步）
+     */
+    private fun uploadAllProgress() {
+        if (!AppConfig.syncBookProgress) {
+            toastOnUi("请先开启「允许阅读进度云同步」")
+            return
+        }
+        waitDialog.setText("上传进度中…")
+        waitDialog.show()
+        Coroutine.async {
+            var ok = 0
+            appDb.bookDao.all.forEach { book ->
+                runCatching { AppWebDav.uploadBookProgress(book) }.onSuccess { ok++ }
+            }
+            ok
+        }.onSuccess { n ->
+            waitDialog.dismiss()
+            toastOnUi("已上传 $n 本书的进度")
+        }.onError {
+            waitDialog.dismiss()
+            toastOnUi("上传进度失败：${it.localizedMessage}")
+        }
+    }
+
+    /**
+     * 手动从 WebDAV 拉取所有书的阅读进度（纯手动同步）
+     */
+    private fun downloadProgress() {
+        if (!AppConfig.syncBookProgress) {
+            toastOnUi("请先开启「允许阅读进度云同步」")
+            return
+        }
+        waitDialog.setText("拉取进度中…")
+        waitDialog.show()
+        Coroutine.async {
+            AppWebDav.downloadAllBookProgress()
+        }.onSuccess {
+            waitDialog.dismiss()
+            toastOnUi("已从云端拉取阅读进度")
+        }.onError {
+            waitDialog.dismiss()
+            toastOnUi("拉取进度失败：${it.localizedMessage}")
+        }
     }
 
     /**

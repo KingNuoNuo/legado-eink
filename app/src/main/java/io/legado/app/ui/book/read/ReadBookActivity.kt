@@ -1300,6 +1300,8 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     private fun startBackupJob() {
+        // 自动备份改为纯手动：未开启自动备份时不做 5 分钟延时上传，避免阅读中后台联网
+        if (!AppConfig.webDavAutoBackup) return
         backupJob?.cancel()
         backupJob = lifecycleScope.launch(IO) {
             delay(300000)

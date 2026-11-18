@@ -419,7 +419,12 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.preDownloadNum, value)
         }
 
-    val syncBookProgress get() = appCtx.getPrefBoolean(PreferKey.syncBookProgress, true)
+    // 阅读进度云同步改为「纯手动」：默认关闭，不再在打开书/冷启动时自动联网，
+    // 用户可在「备份与恢复」里点「拉取/上传阅读进度」手动执行。
+    val syncBookProgress get() = appCtx.getPrefBoolean(PreferKey.syncBookProgress, false)
+
+    // 自动备份改为「纯手动」：默认关闭，不再在读中/进出阅读时自动上传整库备份。
+    val webDavAutoBackup get() = appCtx.getPrefBoolean(PreferKey.webDavAutoBackup, false)
 
     val mediaButtonOnExit get() = appCtx.getPrefBoolean("mediaButtonOnExit", true)
 

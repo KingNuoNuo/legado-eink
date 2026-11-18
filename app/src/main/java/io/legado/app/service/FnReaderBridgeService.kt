@@ -10,7 +10,6 @@ import io.legado.app.base.BaseService
 import io.legado.app.constant.AppConst
 import io.legado.app.constant.IntentAction
 import io.legado.app.constant.NotificationId
-import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.FnReaderEbook
 import io.legado.app.model.FnReaderRemote
 import io.legado.app.ui.config.FnReaderConfigDialog
@@ -77,9 +76,6 @@ class FnReaderBridgeService : BaseService() {
 
         /** 封面 / 简介专用线程数：单独一条池，永远不跟检索任务抢线程 */
         private val infoConcurrency: Int by lazy { if (cpuCores >= 8) 2 else 1 }
-
-        /** 书源同步 / 缓存上传的自动节拍：5 分钟一轮，连上就跑 */
-        private const val AUTO_SYNC_INTERVAL = 5 * 60 * 1000L
 
         @Volatile
         var isRun = false
@@ -204,7 +200,6 @@ class FnReaderBridgeService : BaseService() {
             var lastError = ""
             var onlineText = ""
             var lastInfoAt = 0L
-            var lastAutoSyncAt = 0L
             // 服务端把本机判成调试设备时只提示一次，别每秒刷通知
             var debugWarned = false
             // 三条常驻工作者：检索按核数开 N 条真线程并行，简介/封面独占自己的线程，电子书独占一条
@@ -256,19 +251,8 @@ class FnReaderBridgeService : BaseService() {
                         upNotification()
                     }
                 }
-                // ⑧⑨ 不再让人手点：连上服务端后每 5 分钟自动跑一次书源同步 + 缓存上传；
-                // 服务端没这两个接口时各自跳过，不会一直报错。
-                if (System.currentTimeMillis() - lastAutoSyncAt > AUTO_SYNC_INTERVAL) {
-                    lastAutoSyncAt = System.currentTimeMillis()
-                    launch {
-                        val r = runCatching { FnReaderAutoSync.run(base, token) }.getOrNull()
-                        val summary = r?.summary().orEmpty()
-                        if (summary.isNotEmpty()) {
-                            notificationContent = summary
-                            upNotification()
-                        }
-                    }
-                }
+                // 书源同步 / 缓存上传已改为「纯手动」：不再每 5 分钟自动跑，
+                // 需要时在「接入 FnReader 服务器」里点「⑨ 立即同步书源与缓存」。
                 val pending = try {
                     FnReaderRemote.poll(
                         base = base,

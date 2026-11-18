@@ -14,7 +14,6 @@ import io.legado.app.constant.AppConst.channelIdReadAloud
 import io.legado.app.constant.AppConst.channelIdWeb
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
-import io.legado.app.help.AppWebDav
 import io.legado.app.help.CrashHandler
 import io.legado.app.help.DefaultData
 import io.legado.app.help.LifecycleHelp
@@ -70,10 +69,8 @@ class App : Application() {
                 Backup.clearCache()
                 // 调整排序序号
                 SourceHelp.adjustSortNumber()
-                // 同步阅读记录（Go 上改为在阅读页进出时同步，不在冷启动全量拉）
-                if (AppConfig.syncBookProgress) {
-                    AppWebDav.downloadAllBookProgress()
-                }
+                // 阅读进度云同步已改为纯手动：冷启动不再自动全量下载，
+                // 需要时在「备份与恢复 → 拉取阅读进度」手动触发。
             }
         }
     }

@@ -178,11 +178,34 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         addMethod("⑧ 传书到飞牛", "选本机 pdf / epub / txt 直接推上去") {
             pickEbookFile.launch(UPLOAD_MIMES)
         }
-        // 上传缓存、书源同步已改为自动：连上服务端后每 5 分钟由 FnReaderBridgeService 跑一次，
-        // 服务端没这两个接口就自动跳过，这里不再放手动按钮。
+        // 书源同步 + 缓存上传改为「纯手动」：不再后台每 5 分钟自动跑，点这里执行一次。
+        addMethod("⑨ 立即同步书源与缓存", "手动执行一次书源双向同步 + 缓存上传") { syncNow() }
     }
 
     private fun bridgeOn(): Boolean = getPrefString(KEY_BRIDGE, "0") == "1"
+
+    /** 纯手动同步：执行一次书源双向同步 + 缓存上传（后台不再自动跑） */
+    private fun syncNow() {
+        val base = serverBase()
+        if (base == null) {
+            toastOnUi("先填服务器地址")
+            return
+        }
+        if (token().isEmpty()) {
+            toastOnUi("先填访问令牌")
+            return
+        }
+        savePrefs()
+        toastOnUi("正在同步书源与缓存…")
+        io.legado.app.help.coroutine.Coroutine.async {
+            FnReaderAutoSync.run(base, token())
+        }.onSuccess {
+            val s = it.summary()
+            toastOnUi(s.ifEmpty { "同步完成（服务端未开放相关接口）" })
+        }.onError {
+            toastOnUi("同步失败：${it.localizedMessage}")
+        }
+    }
 
     /**
      * 手机解析待命开关。开启前先把可用地址定下来（探一次 /api/m/info 同源探测），

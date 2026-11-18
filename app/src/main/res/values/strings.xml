@@ -494,8 +494,14 @@
     <string name="header_footer">footer <![CDATA[&]]> header</string>
     <string name="get_book_progress">Pull the cloud  progress</string>
     <string name="current_progress_exceeds_cloud">The current progress exceeds the cloud progress. Do you want to synchronize?</string>
-    <string name="sync_book_progress_t">Synchronous reading progress</string>
-    <string name="sync_book_progress_s">Synchronize reading progress when entering / exiting the reading interface</string>
+    <string name="sync_book_progress_t">Allow reading-progress cloud sync</string>
+    <string name="sync_book_progress_s">Master switch: when on, use Upload / Fetch below manually (no automatic sync)</string>
+    <string name="web_dav_upload_progress_t">Upload reading progress</string>
+    <string name="web_dav_upload_progress_s">Push each book\'s reading progress on this device to WebDAV (manual)</string>
+    <string name="web_dav_download_progress_t">Fetch reading progress</string>
+    <string name="web_dav_download_progress_s">Pull each book\'s reading progress from WebDAV (manual)</string>
+    <string name="web_dav_auto_backup_t">Auto backup</string>
+    <string name="web_dav_auto_backup_s">Off by default: only backs up automatically when enabled; otherwise use Backup manually</string>
     <string name="create_bookmark_error">Failed to create bookmark</string>
     <string name="export_bookshelf">Export the list of books</string>
     <string name="import_bookshelf">Import the list of books</string>

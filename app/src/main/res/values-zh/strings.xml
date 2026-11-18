@@ -495,8 +495,14 @@
     <string name="header_footer">页眉<![CDATA[&]]>页脚</string>
     <string name="get_book_progress">拉取云端进度</string>
     <string name="current_progress_exceeds_cloud">当前进度超过云端进度，是否同步？</string>
-    <string name="sync_book_progress_t">同步阅读进度</string>
-    <string name="sync_book_progress_s">进入退出阅读界面时同步阅读进度</string>
+    <string name="sync_book_progress_t">允许阅读进度云同步</string>
+    <string name="sync_book_progress_s">总开关：开启后用下方「上传/拉取阅读进度」手动执行（不再自动同步）</string>
+    <string name="web_dav_upload_progress_t">上传阅读进度</string>
+    <string name="web_dav_upload_progress_s">把本机各书进度推到 WebDAV（手动执行）</string>
+    <string name="web_dav_download_progress_t">拉取阅读进度</string>
+    <string name="web_dav_download_progress_s">从 WebDAV 拉取各书进度（手动执行）</string>
+    <string name="web_dav_auto_backup_t">自动备份</string>
+    <string name="web_dav_auto_backup_s">默认关闭：开启后才会自动备份；否则请手动点「备份」</string>
     <string name="create_bookmark_error">创建书签失败</string>
     <string name="export_bookshelf">导出书单</string>
     <string name="import_bookshelf">导入书单</string>
