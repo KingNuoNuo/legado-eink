@@ -54,6 +54,8 @@ object ReadBook : CoroutineScope by MainScope() {
     var webBookProgress: BookProgress? = null
 
     var preDownloadTask: Coroutine<*>? = null
+    /** 上一轮预下载锚定的章节；只有章节变化才需要重新预取，避免每翻一页都取消重扫 */
+    private var preDownloadChapter = -1
     val downloadedChapters = hashSetOf<Int>()
     val downloadFailChapters = hashMapOf<Int, Int>()
     var contentProcessor: ContentProcessor? = null
@@ -89,8 +91,14 @@ object ReadBook : CoroutineScope by MainScope() {
         lastBookPress = null
         webBookProgress = null
         TextFile.txtBuffer = null
+        // 换书时清掉上一本的预下载状态，否则同号章节会被误判为“已下载”而跳过
+        preDownloadTask?.cancel()
+        preDownloadTask = null
+        preDownloadChapter = -1
         synchronized(this) {
             loadingChapters.clear()
+            downloadedChapters.clear()
+            downloadFailChapters.clear()
         }
     }
 
@@ -274,7 +282,12 @@ object ReadBook : CoroutineScope by MainScope() {
             }
         }
         upReadTime()
-        preDownload()
+        // 预下载只在「章节变化」时重跑：同一章内翻页窗口不变，
+        // 每页都跑会把上一轮未完成的下载反复 cancel()，导致迟迟下不完。
+        if (preDownloadChapter != durChapterIndex) {
+            preDownloadChapter = durChapterIndex
+            preDownload()
+        }
     }
 
     /**
