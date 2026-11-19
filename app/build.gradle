@@ -12,7 +12,7 @@ static def releaseTime() {
 
 // Eink阅读：面向 Android 7.0+（API 24+），分 armv7 / arm64 两个产物
 def appName = "EinkReader"
-def version = "2.6.18.2"
+def version = "0.1"
 // 通过 -PtargetAbi=armv7 / arm64 切换产物；不传则两个 ABI 都打（约 2 倍体积）
 def targetAbi = (project.findProperty("targetAbi") ?: "all").toString()
 // Android Go / 低内存 32 位设备专用轻量产物：-PgoMode=true

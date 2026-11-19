@@ -212,7 +212,7 @@ class TodaySettingsActivity : AppCompatActivity() {
             listOf(
                 SettingRow(
                     getString(R.string.today_about),
-                    { "版本、更新、开源许可" },
+                    { "版本与开源许可" },
                     { startActivity(Intent(this, AboutActivity::class.java)) }
                 )
             )
