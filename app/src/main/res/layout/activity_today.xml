@@ -160,7 +160,7 @@
         android:layout_height="2dp"
         android:background="@drawable/today_dash_line" />
 
-    <!-- ===== 六宫格：2 列 × 3 行 ===== -->
+    <!-- ===== 八宫格：2 列 × 4 行 ===== -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -202,10 +202,45 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/qAloud"
+                android:layout_marginStart="10dp"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:background="@drawable/today_cell_line"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="8dp">
+
+                <ImageView
+                    android:id="@+id/ivQuickAloud"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/today_ic_voice"
+                    android:tint="@color/today_ink" />
+
+                <TextView
+                    android:id="@+id/tvQuickAloud"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="@string/today_q_aloud"
+                    android:textColor="@color/today_ink"
+                    android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
                 android:id="@+id/qShelf"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
-                android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line"
                 android:gravity="center_vertical"
@@ -227,16 +262,10 @@
                     android:textColor="@color/today_ink"
                     android:textSize="15sp" />
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:orientation="horizontal">
 
             <LinearLayout
                 android:id="@+id/qMark"
+                android:layout_marginStart="10dp"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
@@ -257,35 +286,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
                     android:text="@string/today_q_mark"
-                    android:textColor="@color/today_ink"
-                    android:textSize="15sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/qSend"
-                android:layout_width="0dp"
-                android:layout_height="50dp"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/today_cell_line"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingEnd="8dp">
-
-                <ImageView
-                    android:id="@+id/ivQuickSend"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/today_ic_send"
-                    android:tint="@color/today_ink" />
-
-                <TextView
-                    android:id="@+id/tvQuickSend"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:text="@string/today_q_send"
                     android:textColor="@color/today_ink"
                     android:textSize="15sp" />
             </LinearLayout>
@@ -324,10 +324,74 @@
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/qSetting"
+                android:id="@+id/qSend"
+                android:layout_marginStart="10dp"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
+                android:layout_weight="1"
+                android:background="@drawable/today_cell_line"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="8dp">
+
+                <ImageView
+                    android:id="@+id/ivQuickSend"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/today_ic_send"
+                    android:tint="@color/today_ink" />
+
+                <TextView
+                    android:id="@+id/tvQuickSend"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="@string/today_q_send"
+                    android:textColor="@color/today_ink"
+                    android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/qSync"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:background="@drawable/today_cell_line"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="8dp">
+
+                <ImageView
+                    android:id="@+id/ivQuickSync"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/today_ic_sync"
+                    android:tint="@color/today_ink" />
+
+                <TextView
+                    android:id="@+id/tvQuickSync"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="@string/today_q_sync"
+                    android:textColor="@color/today_ink"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/qSetting"
                 android:layout_marginStart="10dp"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line"
                 android:gravity="center_vertical"
@@ -375,68 +439,6 @@
             android:letterSpacing="0.04"
             android:textColor="@color/today_ink"
             android:textSize="13sp" />
-
-        <!-- 听书 / 同步：只占用原本的空白区，不动上方六宫格 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:layout_marginTop="10dp"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:id="@+id/qAloud"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="@drawable/today_cell_line"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <ImageView
-                    android:id="@+id/ivQuickAloud"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:src="@drawable/today_ic_voice"
-                    android:tint="@color/today_ink" />
-
-                <TextView
-                    android:id="@+id/tvQuickAloud"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/today_q_aloud"
-                    android:textColor="@color/today_ink"
-                    android:textSize="14sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/qSync"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/today_cell_line"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <ImageView
-                    android:id="@+id/ivQuickSync"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:src="@drawable/today_ic_sync"
-                    android:tint="@color/today_ink" />
-
-                <TextView
-                    android:id="@+id/tvQuickSync"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/today_q_sync"
-                    android:textColor="@color/today_ink"
-                    android:textSize="14sp" />
-            </LinearLayout>
-        </LinearLayout>
     </LinearLayout>
 
     <!-- ===== 底部提示：左 电量 / 右 上滑全部应用 ===== -->
