@@ -24,6 +24,8 @@
     <string name="today_sync_doing">同步中</string>
     <string name="today_sync_done">已同步</string>
     <string name="today_sync_fail">失败</string>
+    <string name="today_sync_unconfigured_t">同步未配置</string>
+    <string name="today_sync_unconfigured_m">还没有配置同步。\n\n请到「设置 → 同步与数据」里配置一项：\n· 飞牛同步（飞牛 NAS 进度与书源）\n· 备份与恢复（WebDAV / 本地）\n\n配好后再回桌面点「同步」即可手动同步一次。</string>
 
     <string name="today_section_desktop">桌面</string>
     <string name="today_section_read">阅读</string>

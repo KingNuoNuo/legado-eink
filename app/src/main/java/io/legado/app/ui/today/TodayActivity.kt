@@ -29,6 +29,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityTodayBinding
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.lib.dialogs.alert
 import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.ReadAloud
 import io.legado.app.service.BaseReadAloudService
@@ -285,8 +286,13 @@ class TodayActivity : AppCompatActivity() {
         val fnReady = fnBase.isNotEmpty() && fnToken.isNotEmpty()
         val davReady = davUrl.isNotEmpty()
         if (!fnReady && !davReady) {
-            // 什么都没配就直接带去设置，避免“点了没反应”
-            openSyncSettings()
+            // 未配置时不跳设置，只提示去哪儿配置，避免把用户从桌面带走
+            alert(
+                getString(R.string.today_sync_unconfigured_t),
+                getString(R.string.today_sync_unconfigured_m)
+            ) {
+                positiveButton(R.string.ok) {}
+            }
             return
         }
         syncing = true
