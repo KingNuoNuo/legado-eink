@@ -454,17 +454,24 @@
             android:id="@+id/llBattery"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tvBattery"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:fontFamily="monospace"
-            android:text="100%"
-            android:textColor="@color/today_ink"
-            android:textSize="12sp" />
+            <io.legado.app.ui.today.BatteryMeterView
+                android:id="@+id/ivBattery"
+                android:layout_width="25dp"
+                android:layout_height="11dp" />
+
+            <TextView
+                android:id="@+id/tvBattery"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="monospace"
+                android:text="100%"
+                android:textColor="@color/today_ink"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <View
             android:layout_width="0dp"

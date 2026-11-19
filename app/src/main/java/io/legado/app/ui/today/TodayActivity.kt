@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -69,8 +70,7 @@ class TodayActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityTodayBinding
     private val progressBlocks = ArrayList<View>()
-    private val batteryBlocks = ArrayList<View>()
-    private var lastBatteryBucket = -1
+    private var lastBatteryLow: Boolean? = null
     private var downY = 0f
     private var downX = 0f
     private var swipeConsumed = false
@@ -204,15 +204,6 @@ class TodayActivity : AppCompatActivity() {
             v.background = ContextCompat.getDrawable(this, R.drawable.today_progress_empty)
             binding.llProgress.addView(v)
             progressBlocks.add(v)
-        }
-        repeat(5) { i ->
-            val v = View(this)
-            v.layoutParams = LinearLayout.LayoutParams(dp(6), dp(10)).apply {
-                if (i < 4) marginEnd = dp(3)
-            }
-            v.background = ContextCompat.getDrawable(this, R.drawable.today_block_empty)
-            binding.llBattery.addView(v)
-            batteryBlocks.add(v)
         }
     }
 
@@ -518,24 +509,25 @@ class TodayActivity : AppCompatActivity() {
         }
     }
 
-    /** 电量按 20% 档位重绘方块，百分比数字变化时才更新，避免无谓局刷 */
+    /** 电量：胶囊描边 + 按比例填充；≤15% 只留空壳并把数字加粗 */
     private fun upBattery(percent: Int) {
         val percentText = "$percent%"
         if (binding.tvBattery.text.toString() != percentText) {
             binding.tvBattery.text = percentText
         }
-        val bucket = (percent / 20).coerceIn(0, 4)
-        if (bucket == lastBatteryBucket) return
-        lastBatteryBucket = bucket
-        val filled = bucket + 1
-        batteryBlocks.forEachIndexed { i, v ->
-            val res = if (i < filled) R.drawable.today_block_fill else R.drawable.today_block_empty
-            if (v.tag != res) {
-                v.background = ContextCompat.getDrawable(this, res)
-                v.tag = res
+        val low = percent <= 15
+        if (low != lastBatteryLow) {
+            lastBatteryLow = low
+            binding.tvBattery.typeface = if (low) {
+                Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            } else {
+                Typeface.MONOSPACE
             }
         }
-        EinkRefresh.partial(binding.llBattery)
+        if (binding.ivBattery.percent != percent) {
+            binding.ivBattery.percent = percent
+            EinkRefresh.partial(binding.llBattery)
+        }
     }
 
     /** 网络状态：复用右侧槽位，按当前实际网络显示 WiFi / 移动网络 / 未连接 */
