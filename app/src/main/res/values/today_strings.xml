@@ -17,6 +17,13 @@
     <string name="today_q_mark">书签</string>
     <string name="today_q_send">传书</string>
     <string name="today_q_setting">设置</string>
+    <string name="today_q_aloud">听书</string>
+    <string name="today_q_sync">同步</string>
+    <string name="today_aloud_playing">朗读中</string>
+    <string name="today_aloud_paused">已暂停</string>
+    <string name="today_sync_doing">同步中</string>
+    <string name="today_sync_done">已同步</string>
+    <string name="today_sync_fail">失败</string>
 
     <string name="today_section_desktop">桌面</string>
     <string name="today_section_read">阅读</string>

@@ -27,12 +27,19 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityTodayBinding
+import io.legado.app.help.AppWebDav
+import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.model.FnReaderAutoSync
+import io.legado.app.model.ReadAloud
+import io.legado.app.service.BaseReadAloudService
 import io.legado.app.service.WebService
 import io.legado.app.ui.book.bookmark.AllBookmarkActivity
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.config.FnReaderConfigDialog
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
+import io.legado.app.utils.getPrefString
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.NetworkUtils
@@ -69,6 +76,10 @@ class TodayActivity : AppCompatActivity() {
     private var fromBottom = false
     private var lastWifiOnline: Boolean? = null
     private var lastSendRunning: Boolean? = null
+    /** 听书格子当前是否反色（朗读中） */
+    private var aloudActive: Boolean? = null
+    /** 同步进行中，防重复点击 */
+    private var syncing = false
     private var appliedFontScale = -1f
     private var fullscreenOn = false
 
@@ -120,12 +131,15 @@ class TodayActivity : AppCompatActivity() {
         upClock()
         upWifi()
         upSendState()
+        upAloudState()
         refreshBook()
 
         // 全局字号变化后重建，让 sp 文字按新 fontScale 重新测量
         observeEvent<String>(EventBus.RECREATE) { recreate() }
         // 传书服务启动/停止由服务进程广播，桌面据此更新按钮与 IP 端口
         observeEvent<String>(EventBus.WEB_SERVICE) { upSendState(it) }
+        // 朗读状态（播放/暂停/停止）由朗读服务广播，桌面据此更新「听书」格子
+        observeEvent<Int>(EventBus.ALOUD_STATE) { upAloudState() }
     }
 
     override fun onResume() {
@@ -133,6 +147,12 @@ class TodayActivity : AppCompatActivity() {
         // 兜底：从「全部应用」返回时清掉手势标志，确保桌面触摸立刻恢复可用
         swipeConsumed = false
         fromBottom = false
+        // 朗读可能在后台被暂停/停止，回到桌面同步一次格子状态
+        upAloudState()
+        if (!syncing) {
+            binding.tvQuickSync.setText(R.string.today_q_sync)
+            setCellStyle(binding.qSync, binding.tvQuickSync, binding.ivQuickSync, false)
+        }
         // 桌面常驻后台，字号变化时可能收不到 RECREATE 事件；
         // 回到前台时比对一次，确保 sp 文字按最新字号重新测量（桌面封顶值）。
         val currentScale = AppContextWrapper.getHomeFontScale(this)
@@ -202,7 +222,135 @@ class TodayActivity : AppCompatActivity() {
             startActivity(Intent(this, TodaySettingsActivity::class.java))
             overridePendingTransition(0, 0)
         }
+        // 听书 / 同步是有状态的格子，不能走 attachTap（它在抬手时会把背景还原成绑定时的样子，
+        // 会覆盖掉「朗读中」的反色），所以用普通点击/长按监听，靠改背景+局刷给反馈。
+        binding.qAloud.setOnClickListener { toggleAloud() }
+        binding.qAloud.setOnLongClickListener { stopAloud(); true }
+        binding.qSync.setOnClickListener { doSync() }
+        binding.qSync.setOnLongClickListener { openSyncSettings(); true }
         EinkRefresh.attachTap(binding.tvSwipeHint) { openDrawer() }
+    }
+
+    // ---------- 听书 ----------
+
+    /** 听书：未朗读则进阅读页并自动开播；朗读中则暂停；已暂停则继续 */
+    private fun toggleAloud() {
+        if (BaseReadAloudService.isRun) {
+            if (BaseReadAloudService.pause) {
+                ReadAloud.resume(this)
+            } else {
+                ReadAloud.pause(this)
+            }
+            upAloudState()
+        } else {
+            // 首页没有正文上下文，必须先进阅读页；contentLoadFinish 里会据 readAloud 标记自动开播
+            startActivity<ReadBookActivity> { putExtra("readAloud", true) }
+        }
+    }
+
+    private fun stopAloud() {
+        if (BaseReadAloudService.isRun) {
+            ReadAloud.stop(this)
+            upAloudState()
+        }
+    }
+
+    private fun upAloudState() {
+        val running = BaseReadAloudService.isRun
+        val paused = BaseReadAloudService.pause
+        val textRes = when {
+            !running -> R.string.today_q_aloud
+            paused -> R.string.today_aloud_paused
+            else -> R.string.today_aloud_playing
+        }
+        val active = running && !paused
+        if (binding.tvQuickAloud.text.toString() != getString(textRes)) {
+            binding.tvQuickAloud.setText(textRes)
+        }
+        if (aloudActive != active) {
+            aloudActive = active
+            setCellStyle(binding.qAloud, binding.tvQuickAloud, binding.ivQuickAloud, active)
+            EinkRefresh.partial(binding.qAloud)
+        }
+    }
+
+    // ---------- 同步（纯手动） ----------
+
+    /** 一键手动同步：已配置飞牛则同步书源/书架，已配置 WebDAV 则上传本机阅读进度 */
+    private fun doSync() {
+        if (syncing) return
+        val fnBase = getPrefString(FnReaderConfigDialog.KEY_SERVER, "").orEmpty()
+        val fnToken = getPrefString(FnReaderConfigDialog.KEY_TOKEN, "").orEmpty()
+        val davUrl = getPrefString(PreferKey.webDavUrl, "").orEmpty()
+        val fnReady = fnBase.isNotEmpty() && fnToken.isNotEmpty()
+        val davReady = davUrl.isNotEmpty()
+        if (!fnReady && !davReady) {
+            // 什么都没配就直接带去设置，避免“点了没反应”
+            openSyncSettings()
+            return
+        }
+        syncing = true
+        setSyncState(R.string.today_sync_doing, true, autoReset = false)
+        Coroutine.async {
+            var failed = false
+            if (fnReady) {
+                runCatching { FnReaderAutoSync.run(fnBase, fnToken) }.onFailure { failed = true }
+            }
+            if (davReady) {
+                runCatching {
+                    appDb.bookDao.all.forEach { AppWebDav.uploadBookProgress(it) }
+                }.onFailure { failed = true }
+            }
+            failed
+        }.onSuccess { failed ->
+            syncing = false
+            setSyncState(
+                if (failed) R.string.today_sync_fail else R.string.today_sync_done,
+                false,
+                autoReset = true
+            )
+        }.onError {
+            syncing = false
+            setSyncState(R.string.today_sync_fail, false, autoReset = true)
+        }
+    }
+
+    private fun setSyncState(textRes: Int, active: Boolean, autoReset: Boolean) {
+        binding.tvQuickSync.setText(textRes)
+        setCellStyle(binding.qSync, binding.tvQuickSync, binding.ivQuickSync, active)
+        EinkRefresh.partial(binding.qSync)
+        if (autoReset) {
+            binding.qSync.postDelayed({
+                if (!syncing) {
+                    binding.tvQuickSync.setText(R.string.today_q_sync)
+                    setCellStyle(binding.qSync, binding.tvQuickSync, binding.ivQuickSync, false)
+                    EinkRefresh.partial(binding.qSync)
+                }
+            }, 4000)
+        }
+    }
+
+    private fun openSyncSettings() {
+        startActivity(Intent(this, TodaySettingsActivity::class.java))
+        overridePendingTransition(0, 0)
+    }
+
+    /** 统一把一个格子设成「反色=进行中」或「墨框=常态」 */
+    private fun setCellStyle(
+        cell: View,
+        label: android.widget.TextView,
+        icon: android.widget.ImageView,
+        active: Boolean
+    ) {
+        val ink = ContextCompat.getColor(this, R.color.today_ink)
+        val paper = ContextCompat.getColor(this, R.color.today_paper)
+        cell.background = if (active) {
+            ColorDrawable(ink)
+        } else {
+            ContextCompat.getDrawable(this, R.drawable.today_cell_line)
+        }
+        label.setTextColor(if (active) paper else ink)
+        icon.imageTintList = ColorStateList.valueOf(if (active) paper else ink)
     }
 
     private fun bindGestures() {

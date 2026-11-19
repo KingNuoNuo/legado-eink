@@ -165,6 +165,9 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var bookChanged = false
     private var pageChanged = false
     private var reloadContent = false
+    /** 从首页「听书」进入：正文加载完成后自动开播，且返回时不暂停、让朗读继续在后台跑 */
+    private var pendingReadAloud = false
+    private var homeAloudSession = false
     private val autoPageRenderer by lazy { SyncedRenderer { doAutoPage(it) } }
 
     //恢复跳转前进度对话框的交互结果
@@ -192,7 +195,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 restoreLastBookProcess()
                 return@addCallback
             }
-            if (BaseReadAloudService.isPlay()) {
+            if (BaseReadAloudService.isPlay() && !homeAloudSession) {
                 ReadAloud.pause(this@ReadBookActivity)
                 toastOnUi(R.string.read_aloud_pause)
                 return@addCallback
@@ -264,6 +267,16 @@ class ReadBookActivity : BaseReadBookActivity(),
         upSystemUiVisibility()
         registerReceiver(timeBatteryReceiver, timeBatteryReceiver.filter)
         binding.readView.upTime()
+        // 首页「听书」入口：正文已在内存时 onResume 就能开播；否则等 contentLoadFinish
+        if (intent.getBooleanExtra("readAloud", false)) {
+            intent.removeExtra("readAloud")
+            homeAloudSession = true
+            if (ReadBook.curTextChapter != null) {
+                ReadBook.readAloud()
+            } else {
+                pendingReadAloud = true
+            }
+        }
     }
 
     override fun onPause() {
@@ -813,8 +826,8 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 内容加载完成
      */
     override fun contentLoadFinish() {
-        if (intent.getBooleanExtra("readAloud", false)) {
-            intent.removeExtra("readAloud")
+        if (pendingReadAloud) {
+            pendingReadAloud = false
             ReadBook.readAloud()
         }
         if (BaseReadAloudService.isRun) {
