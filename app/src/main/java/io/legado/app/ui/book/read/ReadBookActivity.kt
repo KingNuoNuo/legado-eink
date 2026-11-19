@@ -250,6 +250,11 @@ class ReadBookActivity : BaseReadBookActivity(),
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onResume() {
         super.onResume()
+        // 进入本页时朗读已经在播（多半是从桌面「听书」或上一次阅读延续过来的），
+        // 视为后台会话：返回时不暂停，避免"回桌面→继续阅读→返回"把朗读打断。
+        if (BaseReadAloudService.isPlay()) {
+            homeAloudSession = true
+        }
         ReadBook.readStartTime = System.currentTimeMillis()
         if (bookChanged) {
             bookChanged = false
