@@ -342,6 +342,7 @@
     <string name="help">Help</string>
     <string name="my">Me</string>
     <string name="reading">Read</string>
+    <string name="timer_off">Not set</string>
     <string name="timer_m">%d min</string>
     <string name="brightness_auto">Auto-Brightness %s</string>
     <string name="read_aloud_by_page">Speak by pages</string>

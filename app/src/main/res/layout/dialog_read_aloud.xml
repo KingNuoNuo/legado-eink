@@ -118,35 +118,54 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="6dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
+
+        <TextView
+            android:id="@+id/tv_timer_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/set_timer"
+            android:textColor="@color/primaryText"
+            android:textSize="14sp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/iv_timer"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:id="@+id/iv_timer_reduce"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:tooltipText="@string/set_timer"
-            android:contentDescription="@string/set_timer"
-            android:src="@drawable/ic_time_add_24dp"
+            android:contentDescription="@string/tts_speech_reduce"
+            android:src="@drawable/ic_reduce"
             android:tint="@color/primaryText"
             tools:ignore="UnusedAttribute" />
 
-        <io.legado.app.lib.theme.view.ThemeSeekBar
-            android:id="@+id/seek_timer"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:max="180" />
-
         <TextView
             android:id="@+id/tv_timer"
-            android:layout_width="wrap_content"
+            android:layout_width="82dp"
             android:layout_height="wrap_content"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:text="@string/timer_off"
             android:textColor="@color/primaryText"
-            android:text="@string/timer_m" />
+            android:textSize="14sp" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_timer_add"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/tts_speech_add"
+            android:src="@drawable/ic_add"
+            android:tint="@color/primaryText"
+            tools:ignore="UnusedAttribute" />
 
     </LinearLayout>
 
@@ -172,15 +191,6 @@
                 android:textColor="@color/primaryText"
                 android:textSize="14sp" />
 
-            <TextView
-                android:id="@+id/tv_tts_speed_value"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:paddingHorizontal="3dp"
-                android:textColor="@color/primaryText"
-                android:textSize="14sp" />
-
             <Space
                 android:layout_width="0dp"
                 android:layout_height="1dp"
@@ -201,33 +211,40 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingLeft="6dp"
-            android:paddingRight="6dp"
-            android:gravity="center"
-            android:orientation="horizontal">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="2dp">
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/iv_tts_speech_reduce"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:tooltipText="@string/tts_speech_reduce"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/tts_speech_reduce"
                 android:src="@drawable/ic_reduce"
                 android:tint="@color/primaryText"
                 tools:ignore="UnusedAttribute" />
 
-            <io.legado.app.lib.theme.view.ThemeSeekBar
-                android:id="@+id/seek_tts_speechRate"
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/tv_tts_speed_value"
+                android:layout_width="82dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:max="45" />
+                android:gravity="center"
+                android:textColor="@color/primaryText"
+                android:textSize="14sp" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/iv_tts_speech_add"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:tooltipText="@string/tts_speech_add"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/tts_speech_add"
                 android:src="@drawable/ic_add"
                 android:tint="@color/primaryText"

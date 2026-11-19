@@ -141,6 +141,11 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
         } else {
             val speechRate = (AppConfig.ttsSpeechRate + 5) / 10f
             textToSpeech?.setSpeechRate(speechRate)
+            // 实时生效：正在播的句子已经按旧语速合成好了，setSpeechRate 只影响下一句。
+            // 所以这里主动从当前句位置重新开播一次（play() 会 cancel 旧队列并从 nowSpeak 继续）。
+            if (!pause) {
+                play()
+            }
         }
     }
 

@@ -1,31 +1,38 @@
 package io.legado.app.ui.book.read.config
 
-import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.SeekBar
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.EventBus
 import io.legado.app.databinding.DialogReadAloudBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.book.read.ReadBookActivity
-import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
+import io.legado.app.ui.today.EinkRefresh
 import io.legado.app.utils.*
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import java.util.Locale
 
 
 class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
+
+    private companion object {
+        /** 语速存储沿用旧的整数偏移：实际倍速 = (值 + 5) / 10，故 0.1× = -4，3.0× = 25 */
+        const val RATE_MIN = -4
+        const val RATE_MAX = 25
+        const val TIMER_STEP = 5
+        const val TIMER_MAX = 180
+    }
+
     private val callBack: CallBack? get() = activity as? CallBack
     private val binding by viewBinding(DialogReadAloudBinding::bind)
 
@@ -61,7 +68,8 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
             ivPlayPause.setColorFilter(textColor)
             ivPlayNext.setColorFilter(textColor)
             ivStop.setColorFilter(textColor)
-            ivTimer.setColorFilter(textColor)
+            ivTimerReduce.setColorFilter(textColor)
+            ivTimerAdd.setColorFilter(textColor)
             tvTimer.setTextColor(textColor)
             ivTtsSpeechReduce.setColorFilter(textColor)
             tvTtsSpeed.setTextColor(textColor)
@@ -83,10 +91,9 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
 
     private fun initData() = binding.run {
         upPlayState()
-        upTimerText(BaseReadAloudService.timeMinute)
         cbTtsFollowSys.isChecked = requireContext().getPrefBoolean("ttsFollowSys", true)
         upTtsSpeechRateEnabled(!cbTtsFollowSys.isChecked)
-        upSeekTimer()
+        upTimerValue()
     }
 
     private fun initEvent() = binding.run {
@@ -111,62 +118,72 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
         cbTtsFollowSys.setOnCheckedChangeListener { _, isChecked ->
             AppConfig.ttsFlowSys = isChecked
             upTtsSpeechRateEnabled(!isChecked)
-            upTtsSpeechRate()
+            // 切换“跟随系统”需要重载 TTS 引擎，才能拿到系统语速
+            ReadAloud.upTtsSpeechRate(requireContext())
         }
         ivTtsSpeechReduce.setOnClickListener {
-            seekTtsSpeechRate.progress = AppConfig.ttsSpeechRate - 1
-            AppConfig.ttsSpeechRate = AppConfig.ttsSpeechRate - 1
-            upTtsSpeechRate()
+            setSpeechRate(AppConfig.ttsSpeechRate - 1)
         }
         ivTtsSpeechAdd.setOnClickListener {
-            seekTtsSpeechRate.progress = AppConfig.ttsSpeechRate + 1
-            AppConfig.ttsSpeechRate = AppConfig.ttsSpeechRate + 1
-            upTtsSpeechRate()
+            setSpeechRate(AppConfig.ttsSpeechRate + 1)
         }
-        ivTimer.setOnClickListener {
-            AppConfig.ttsTimer = seekTimer.progress
-            toastOnUi("保存设定时间成功！")
-        }
-        tvTimer.setOnClickListener {
-            val times = intArrayOf(0, 5, 10, 15, 30, 60, 90, 180)
-            val timeKeys = times.map { "$it 分钟" }
-            context?.selector("设定时间", timeKeys) { _, index ->
-                ReadAloud.setTimer(requireContext(), times[index])
-            }
-        }
-        //设置保存的默认值
-        seekTtsSpeechRate.progress = AppConfig.ttsSpeechRate
-        seekTtsSpeechRate.setOnSeekBarChangeListener(object : SeekBarChangeListener {
-
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                super.onProgressChanged(seekBar, progress, fromUser)
-                upTtsSpeechRateText(progress)
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                AppConfig.ttsSpeechRate = seekBar.progress
-                upTtsSpeechRate()
-            }
-        })
-        seekTimer.setOnSeekBarChangeListener(object : SeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                upTimerText(progress)
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                ReadAloud.setTimer(requireContext(), seekTimer.progress)
-            }
-        })
+        ivTimerReduce.setOnClickListener { changeTimer(-TIMER_STEP) }
+        ivTimerAdd.setOnClickListener { changeTimer(TIMER_STEP) }
     }
 
     private fun upTtsSpeechRateEnabled(enabled: Boolean) {
         binding.run {
-            upTtsSpeechRateText(AppConfig.ttsSpeechRate)
             tvTtsSpeedValue.visible(enabled)
-            seekTtsSpeechRate.isEnabled = enabled
-            ivTtsSpeechReduce.isEnabled = enabled
-            ivTtsSpeechAdd.isEnabled = enabled
+            upRateUi()
         }
+    }
+
+    /** 语速：写配置 → 立刻刷新数值 → 通知服务实时生效 */
+    private fun setSpeechRate(value: Int) {
+        val next = value.coerceIn(RATE_MIN, RATE_MAX)
+        if (next != AppConfig.ttsSpeechRate) {
+            AppConfig.ttsSpeechRate = next
+            ReadAloud.upTtsSpeechRate(requireContext())
+        }
+        upRateUi()
+        EinkRefresh.partial(binding.tvTtsSpeedValue)
+    }
+
+    private fun upRateUi() = binding.run {
+        val v = AppConfig.ttsSpeechRate.coerceIn(RATE_MIN, RATE_MAX)
+        tvTtsSpeedValue.text = String.format(Locale.US, "%.1f×", (v + 5) / 10f)
+        val enabled = !cbTtsFollowSys.isChecked
+        ivTtsSpeechReduce.isEnabled = enabled && v > RATE_MIN
+        ivTtsSpeechAdd.isEnabled = enabled && v < RATE_MAX
+    }
+
+    /** 定时：0 = 关闭；运行中按剩余时间加减，否则按已保存的设定值 */
+    private fun changeTimer(delta: Int) {
+        val base = if (BaseReadAloudService.timeMinute > 0) {
+            BaseReadAloudService.timeMinute
+        } else {
+            AppConfig.ttsTimer
+        }
+        val next = (base + delta).coerceIn(0, TIMER_MAX)
+        AppConfig.ttsTimer = next
+        ReadAloud.setTimer(requireContext(), next)
+        upTimerValue()
+        EinkRefresh.partial(binding.tvTimer)
+    }
+
+    private fun upTimerValue() = binding.run {
+        val minute = if (BaseReadAloudService.timeMinute > 0) {
+            BaseReadAloudService.timeMinute
+        } else {
+            AppConfig.ttsTimer
+        }
+        tvTimer.text = if (minute <= 0) {
+            getString(R.string.timer_off)
+        } else {
+            getString(R.string.timer_m, minute)
+        }
+        ivTimerReduce.isEnabled = minute > 0
+        ivTimerAdd.isEnabled = minute < TIMER_MAX
     }
 
     private fun upPlayState() {
@@ -183,40 +200,10 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
         binding.ivPlayPause.setColorFilter(textColor)
     }
 
-    private fun upSeekTimer() {
-        binding.seekTimer.post {
-            if (BaseReadAloudService.timeMinute > 0) {
-                binding.seekTimer.progress = BaseReadAloudService.timeMinute
-            } else {
-                binding.seekTimer.progress = AppConfig.ttsTimer
-            }
-        }
-    }
-
-    private fun upTimerText(timeMinute: Int) {
-        if (timeMinute < 0) {
-            binding.tvTimer.text = requireContext().getString(R.string.timer_m, 0)
-        } else {
-            binding.tvTimer.text = requireContext().getString(R.string.timer_m, timeMinute)
-        }
-    }
-
-    @SuppressLint("SetTextI18n")
-    private fun upTtsSpeechRateText(value: Int) {
-        binding.tvTtsSpeedValue.text = ((value + 5) / 10f).toString()
-    }
-
-    private fun upTtsSpeechRate() {
-        ReadAloud.upTtsSpeechRate(requireContext())
-        if (!BaseReadAloudService.pause) {
-            ReadAloud.pause(requireContext())
-            ReadAloud.resume(requireContext())
-        }
-    }
 
     override fun observeLiveBus() {
         observeEvent<Int>(EventBus.ALOUD_STATE) { upPlayState() }
-        observeEvent<Int>(EventBus.READ_ALOUD_DS) { binding.seekTimer.progress = it }
+        observeEvent<Int>(EventBus.READ_ALOUD_DS) { upTimerValue() }
     }
 
     interface CallBack {

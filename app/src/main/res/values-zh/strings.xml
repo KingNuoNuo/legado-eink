@@ -341,6 +341,7 @@
     <string name="help">帮助</string>
     <string name="my">我的</string>
     <string name="reading">阅读</string>
+    <string name="timer_off">未定时</string>
     <string name="timer_m">%d 分钟</string>
     <string name="brightness_auto">自动亮度 %s</string>
     <string name="read_aloud_by_page">按页朗读</string>
