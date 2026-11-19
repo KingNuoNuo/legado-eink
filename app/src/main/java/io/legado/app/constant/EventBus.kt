@@ -8,6 +8,8 @@ object EventBus {
     const val ALOUD_STATE = "aloud_state"
     const val TTS_PROGRESS = "ttsStart"
     const val READ_ALOUD_DS = "readAloudDs"
+    /** 朗读自动/手动跨章，桌面据此刷新「正在读」卡片 */
+    const val READ_ALOUD_CHAPTER = "readAloudChapter"
     const val BATTERY_CHANGED = "batteryChanged"
     const val TIME_CHANGED = "timeChanged"
     const val UP_CONFIG = "upConfig"

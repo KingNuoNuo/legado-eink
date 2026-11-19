@@ -137,6 +137,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     override fun onDestroy() {
         super.onDestroy()
+        syncReadProgress()
         releaseWakeLockIfHeld()
         isRun = false
         pause = true
@@ -243,8 +244,21 @@ abstract class BaseReadAloudService : BaseService(),
         upReadAloudNotification()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PAUSED)
         postEvent(EventBus.ALOUD_STATE, Status.PAUSE)
+        // 章内偏移只在内存里（readAloudNumber），暂停时写回书籍，避免停止后重进回到章首
+        syncReadProgress()
         ReadBook.uploadProgress()
         doDs()
+    }
+
+    /**
+     * 把当前朗读位置写回 ReadBook（章节内字符偏移）。
+     * 朗读期间 readAloudNumber 只在内存推进，不落盘；暂停/停止时补一次。
+     */
+    protected fun syncReadProgress() {
+        val chapter = ReadBook.curTextChapter ?: return
+        if (readAloudNumber <= 0) return
+        ReadBook.durChapterPos = readAloudNumber.coerceIn(0, chapter.lastReadLength)
+        ReadBook.saveRead()
     }
 
     @SuppressLint("WakelockTimeout")
@@ -529,7 +543,9 @@ abstract class BaseReadAloudService : BaseService(),
     open fun nextChapter() {
         ReadBook.upReadTime()
         AppLog.putDebug("${ReadBook.curTextChapter?.chapter?.title} 朗读结束跳转下一章并朗读")
-        if (!ReadBook.moveToNextChapter(true)) {
+        if (ReadBook.moveToNextChapter(true)) {
+            postEvent(EventBus.READ_ALOUD_CHAPTER, ReadBook.durChapterIndex)
+        } else {
             stopSelf()
         }
     }

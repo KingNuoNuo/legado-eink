@@ -141,6 +141,10 @@ class TodayActivity : AppCompatActivity() {
         observeEvent<String>(EventBus.WEB_SERVICE) { upSendState(it) }
         // 朗读状态（播放/暂停/停止）由朗读服务广播，桌面据此更新「听书」格子
         observeEvent<Int>(EventBus.ALOUD_STATE) { upAloudState() }
+        // 朗读跨章：桌面正在显示时也要把「正在读」卡片换到新章节（saveRead 是异步的，稍等再读库）
+        observeEvent<Int>(EventBus.READ_ALOUD_CHAPTER) {
+            binding.root.postDelayed({ refreshBook() }, 400)
+        }
     }
 
     override fun onResume() {
