@@ -3,6 +3,7 @@ package io.legado.app.ui.today
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
@@ -20,6 +21,7 @@ class BatteryMeterView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private val ink = ContextCompat.getColor(context, R.color.today_ink)
+    private val paper = ContextCompat.getColor(context, R.color.today_paper)
 
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ink
@@ -31,6 +33,15 @@ class BatteryMeterView @JvmOverloads constructor(
         style = Paint.Style.FILL
     }
     private val rect = RectF()
+    private val bolt = Path()
+
+    /** 插电/充满时在电池中间画一道闪电（带纸色描边，压在填充上也看得清） */
+    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = paper
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1.6f)
+        strokeJoin = Paint.Join.ROUND
+    }
 
     private val nubWidth = dp(2f)
     private val nubGap = dp(1f)
@@ -42,6 +53,14 @@ class BatteryMeterView @JvmOverloads constructor(
             val v = value.coerceIn(0, 100)
             if (field != v) {
                 field = v
+                invalidate()
+            }
+        }
+
+    var charging: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
                 invalidate()
             }
         }
@@ -74,6 +93,27 @@ class BatteryMeterView @JvmOverloads constructor(
                 canvas.drawRoundRect(rect, fillRadius, fillRadius, solidPaint)
             }
         }
+
+        if (charging) {
+            drawBolt(canvas, bodyRight, h)
+        }
+    }
+
+    private fun drawBolt(canvas: Canvas, bodyRight: Float, h: Float) {
+        val cx = bodyRight / 2f
+        val cy = h / 2f
+        val bw = h * 0.34f
+        val bh = h * 0.64f
+        bolt.reset()
+        bolt.moveTo(cx + bw * 0.22f, cy - bh / 2f)
+        bolt.lineTo(cx - bw * 0.58f, cy + bh * 0.05f)
+        bolt.lineTo(cx - bw * 0.08f, cy + bh * 0.05f)
+        bolt.lineTo(cx - bw * 0.24f, cy + bh / 2f)
+        bolt.lineTo(cx + bw * 0.58f, cy - bh * 0.12f)
+        bolt.lineTo(cx + bw * 0.06f, cy - bh * 0.12f)
+        bolt.close()
+        canvas.drawPath(bolt, haloPaint)
+        canvas.drawPath(bolt, solidPaint)
     }
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
