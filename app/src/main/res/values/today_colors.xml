@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     今日 · 阅读 专用四阶灰。
-    说明：设计稿里为了模拟纸张用了 #f4f3ee 米白，真机墨水屏上改为纯白/纯黑，
+    说明：设计稿里为了模拟纸张用了 米白 米白，真机墨水屏上改为纯白/纯黑，
     因为电子纸的对比度来自黑白两极，中间灰底只会白白损失可读性。
 -->
 <resources>
     <color name="today_paper">#FFFFFFFF</color>
     <color name="today_ink">#FF000000</color>
     <color name="today_ink2">#FF555555</color>
-    <color name="today_ink3">#FF999999</color>
-    <color name="today_rule">#FFCCCCCC</color>
+    <color name="today_ink3">#FF888888</color>
+    <color name="today_rule">#FFBBBBBB</color>
 </resources>

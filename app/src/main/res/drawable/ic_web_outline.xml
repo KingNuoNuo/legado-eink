@@ -8,6 +8,6 @@
         android:strokeAlpha="1"
         android:strokeLineJoin="miter"
         android:strokeWidth="1.5"
-        android:strokeColor="#4A4B4A"
+        android:strokeColor="#555555"
         android:strokeLineCap="butt" />
 </vector>

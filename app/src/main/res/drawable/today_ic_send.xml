@@ -2,9 +2,9 @@
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
     <path android:fillColor="@android:color/transparent"
-        android:strokeColor="#FF000000" android:strokeWidth="1.8"
+        android:strokeColor="#000000" android:strokeWidth="1.8"
         android:strokeLineCap="round" android:strokeLineJoin="round"
         android:pathData="M3.5,9 Q12,1.5 20.5,9 M6,15 Q12,9 18,15" />
-    <path android:fillColor="#FF000000"
+    <path android:fillColor="#000000"
         android:pathData="M12,17.2 A1.6,1.6 0 1,1 11.99,17.2 Z" />
 </vector>
