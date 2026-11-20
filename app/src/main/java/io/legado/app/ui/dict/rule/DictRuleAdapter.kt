@@ -11,7 +11,6 @@ import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.entities.DictRule
 import io.legado.app.databinding.ItemDictRuleBinding
 import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.ui.widget.recycler.DragSelectTouchHelper
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.utils.ColorUtils
 
@@ -133,6 +132,14 @@ class DictRuleAdapter(context: Context, var callBack: CallBack) :
                 }
                 callBack.upCountView()
             }
+            tvUp.setOnClickListener {
+                val position = holder.layoutPosition
+                if (position != RecyclerView.NO_POSITION) moveUp(position)
+            }
+            tvDown.setOnClickListener {
+                val position = holder.layoutPosition
+                if (position != RecyclerView.NO_POSITION) moveDown(position)
+            }
             ivEdit.setOnClickListener {
                 getItem(holder.layoutPosition)?.let {
                     callBack.edit(it)
@@ -167,37 +174,32 @@ class DictRuleAdapter(context: Context, var callBack: CallBack) :
 
     private val movedItems = linkedSetOf<DictRule>()
 
-    override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+    /** 显式上移/下移，替代拖拽手势（约束 27/21） */
+    fun moveUp(position: Int) {
+        if (position <= 0 || position >= itemCount) return
+        swap(position, position - 1)
+        persistMoved()
+    }
+
+    fun moveDown(position: Int) {
+        if (position < 0 || position >= itemCount - 1) return
+        swap(position, position + 1)
+        persistMoved()
+    }
+
+    private fun persistMoved() {
         if (movedItems.isNotEmpty()) {
             callBack.update(*movedItems.toTypedArray())
             movedItems.clear()
         }
     }
 
-    val dragSelectCallback: DragSelectTouchHelper.Callback =
-        object : DragSelectTouchHelper.AdvanceCallback<DictRule>(Mode.ToggleAndReverse) {
-            override fun currentSelectedId(): MutableSet<DictRule> {
-                return selected
-            }
-
-            override fun getItemId(position: Int): DictRule {
-                return getItem(position)!!
-            }
-
-            override fun updateSelectState(position: Int, isSelected: Boolean): Boolean {
-                getItem(position)?.let {
-                    if (isSelected) {
-                        selected.add(it)
-                    } else {
-                        selected.remove(it)
-                    }
-                    notifyItemChanged(position, bundleOf(Pair("selected", null)))
-                    callBack.upCountView()
-                    return true
-                }
-                return false
-            }
+    override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+        if (movedItems.isNotEmpty()) {
+            callBack.update(*movedItems.toTypedArray())
+            movedItems.clear()
         }
+    }
 
     interface CallBack {
         fun update(vararg rule: DictRule)

@@ -4,7 +4,7 @@
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@null"
+    android:background="@drawable/bg_touch_frame"
     android:padding="12dp">
 
     <TextView

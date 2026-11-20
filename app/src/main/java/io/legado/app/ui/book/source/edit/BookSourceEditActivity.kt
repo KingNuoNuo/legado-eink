@@ -9,7 +9,7 @@ import android.widget.EditText
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.google.android.material.tabs.TabLayout
+import io.legado.app.ui.widget.eink.EinkTabs
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -185,17 +185,17 @@ class BookSourceEditActivity :
         binding.recyclerView.adapter = adapter
         binding.tabLayout.setBackgroundColor(backgroundColor)
         binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabReselected(tab: TabLayout.Tab?) {
+        binding.tabLayout.addOnTabSelectedListener(object : EinkTabs.OnTabSelectedListener {
+            override fun onTabReselected(tab: EinkTabs.Tab) {
 
             }
 
-            override fun onTabUnselected(tab: TabLayout.Tab?) {
+            override fun onTabUnselected(tab: EinkTabs.Tab) {
 
             }
 
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                setEditEntities(tab?.position)
+            override fun onTabSelected(tab: EinkTabs.Tab) {
+                setEditEntities(tab.position)
             }
         })
     }

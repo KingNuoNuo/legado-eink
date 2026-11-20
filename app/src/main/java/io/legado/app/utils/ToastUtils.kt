@@ -6,13 +6,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.widget.TextView
 import android.widget.Toast
-import androidx.cardview.widget.CardView
 import androidx.fragment.app.Fragment
 import io.legado.app.BuildConfig
 import io.legado.app.R
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.theme.bottomBackground
-import io.legado.app.lib.theme.getPrimaryTextColor
 import splitties.views.inflate
 
 private var toast: Toast? = null
@@ -34,11 +31,7 @@ fun Context.toastOnUi(message: CharSequence?, duration: Int = Toast.LENGTH_SHORT
                 toast?.view = inflate(R.layout.view_toast)
             }
             val toastView = toast?.view!!
-            val cardView = toastView.findViewById<CardView>(R.id.cv_content)
-            cardView.setCardBackgroundColor(bottomBackground)
-            val isLight = ColorUtils.isColorLight(bottomBackground)
             val textView = toastView.findViewById<TextView>(R.id.tv_text)
-            textView.setTextColor(getPrimaryTextColor(isLight))
             textView.text = message
             toast?.duration = duration
             toast?.show()

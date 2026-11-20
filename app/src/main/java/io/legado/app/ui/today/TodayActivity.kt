@@ -152,6 +152,8 @@ class TodayActivity : AppCompatActivity() {
         observeEvent<Int>(EventBus.READ_ALOUD_CHAPTER) {
             binding.root.postDelayed({ refreshBook() }, 400)
         }
+        // 系统「应用列表」键由 QQReader 空壳转发到这里，按设置打开对应页面
+        handleHomeKeyAction(intent)
     }
 
     override fun onResume() {
@@ -198,6 +200,23 @@ class TodayActivity : AppCompatActivity() {
         applyFullscreen()
         upSendState()
         refreshBook()
+        handleHomeKeyAction(intent)
+    }
+
+    /**
+     * ROM 把「应用列表」键写死成 QQReader 的 AppListActivity，空壳转发过来时带 home_key_action：
+     * apps=全部应用 / shelf=书架 / read=继续阅读；没有该 extra 就只是回桌面。
+     */
+    private fun handleHomeKeyAction(intent: Intent?) {
+        val action = intent?.getStringExtra("home_key_action") ?: return
+        intent.removeExtra("home_key_action")
+        binding.root.post {
+            when (action) {
+                "apps" -> openDrawer()
+                "shelf" -> openMain(MainActivity.TAB_SHELF)
+                "read" -> startActivity<ReadBookActivity>()
+            }
+        }
     }
 
     private fun dp(value: Int): Int =

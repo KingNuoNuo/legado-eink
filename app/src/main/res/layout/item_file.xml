@@ -6,7 +6,7 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:padding="5dp"
-    android:background="?attr/selectableItemBackground"
+    android:background="@drawable/bg_touch_frame"
     tools:ignore="UseCompoundDrawables">
 
     <ImageView

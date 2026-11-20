@@ -52,7 +52,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/today_ink2"
-                android:textSize="13sp"
+                android:textSize="16sp"
                 tools:text="第五十六章 墨大夫" />
         </LinearLayout>
 
@@ -64,7 +64,7 @@
             android:fontFamily="monospace"
             android:includeFontPadding="false"
             android:textColor="@color/today_ink"
-            android:textSize="15sp"
+            android:textSize="16sp"
             tools:text="62%" />
     </LinearLayout>
 

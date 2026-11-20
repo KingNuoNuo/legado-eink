@@ -19,7 +19,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/today_ink"
-        android:textSize="14sp"
+        android:textSize="16sp"
         android:textStyle="bold"
         tools:text="① 导入书源" />
 
@@ -31,7 +31,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/today_ink2"
-        android:textSize="11sp"
+        android:textSize="16sp"
         tools:text="从飞牛下载书源，搜索 / 目录 / 正文都走 NAS" />
 
 </LinearLayout>

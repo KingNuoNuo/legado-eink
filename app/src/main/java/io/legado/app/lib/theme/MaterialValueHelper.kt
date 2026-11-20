@@ -142,7 +142,9 @@ val Context.elevation: Float
 val Context.filletBackground: GradientDrawable
     get() {
         val background = GradientDrawable()
-        background.cornerRadius = 3f.dpToPx()
+        // 墨水屏硬约束 A6/F22：弹层直角，配 2dp 纯黑描边与底层区分，不靠圆角阴影。
+        background.cornerRadius = 0f
+        background.setStroke(2f.dpToPx().toInt(), android.graphics.Color.BLACK)
         background.setColor(backgroundColor)
         return background
     }

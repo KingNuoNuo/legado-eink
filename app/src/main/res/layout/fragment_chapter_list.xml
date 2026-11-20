@@ -21,7 +21,6 @@
         android:background="@color/background"
         android:paddingLeft="10dp"
         android:paddingRight="10dp"
-        android:elevation="5dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         app:layout_constraintBottom_toBottomOf="parent">
@@ -31,20 +30,20 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:ellipsize="middle"
             android:paddingLeft="10dp"
             android:paddingRight="10dp"
             android:singleLine="true"
             android:gravity="center_vertical"
             android:textColor="@color/primaryText"
-            android:textSize="12sp" />
+            android:textSize="16sp" />
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_chapter_top"
             android:layout_width="36dp"
             android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/go_to_top"
             android:src="@drawable/ic_arrow_drop_up"
             android:tooltipText="@string/go_to_top"
@@ -55,7 +54,7 @@
             android:id="@+id/iv_chapter_bottom"
             android:layout_width="36dp"
             android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/go_to_bottom"
             android:src="@drawable/ic_arrow_drop_down"
             android:tooltipText="@string/go_to_bottom"

@@ -25,14 +25,14 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_marginEnd="10dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:focusable="true"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:text="@string/previous_chapter"
             android:textColor="@color/primaryText"
-            android:textSize="14sp"
+            android:textSize="16sp"
             tools:ignore="TouchTargetSizeCheck" />
 
         <View
@@ -46,7 +46,7 @@
             android:layout_height="30dp"
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:tooltipText="@string/prev_sentence"
             android:contentDescription="@string/prev_sentence"
             android:src="@drawable/ic_skip_previous"
@@ -59,7 +59,7 @@
             android:layout_height="30dp"
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:tooltipText="@string/audio_play"
             android:contentDescription="@string/audio_play"
             android:src="@drawable/ic_play_24dp"
@@ -72,7 +72,7 @@
             android:layout_height="30dp"
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/stop"
             android:tooltipText="@string/stop"
             android:src="@drawable/ic_stop_black_24dp"
@@ -85,7 +85,7 @@
             android:layout_height="30dp"
             android:layout_marginLeft="8dp"
             android:layout_marginRight="8dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/next_sentence"
             android:tooltipText="@string/next_sentence"
             android:src="@drawable/ic_skip_next"
@@ -103,14 +103,14 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_marginEnd="10dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:focusable="true"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:text="@string/next_chapter"
             android:textColor="@color/primaryText"
-            android:textSize="14sp"
+            android:textSize="16sp"
             tools:ignore="TouchTargetSizeCheck" />
 
     </LinearLayout>
@@ -131,7 +131,7 @@
             android:layout_height="wrap_content"
             android:text="@string/set_timer"
             android:textColor="@color/primaryText"
-            android:textSize="14sp" />
+            android:textSize="16sp" />
 
         <Space
             android:layout_width="0dp"
@@ -142,7 +142,7 @@
             android:id="@+id/iv_timer_reduce"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/tts_speech_reduce"
             android:src="@drawable/ic_reduce"
             android:tint="@color/primaryText"
@@ -155,13 +155,13 @@
             android:gravity="center"
             android:text="@string/timer_off"
             android:textColor="@color/primaryText"
-            android:textSize="14sp" />
+            android:textSize="16sp" />
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_timer_add"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/tts_speech_add"
             android:src="@drawable/ic_add"
             android:tint="@color/primaryText"
@@ -189,7 +189,7 @@
                 android:layout_gravity="center"
                 android:text="@string/read_aloud_speed"
                 android:textColor="@color/primaryText"
-                android:textSize="14sp" />
+                android:textSize="16sp" />
 
             <Space
                 android:layout_width="0dp"
@@ -226,7 +226,7 @@
                 android:id="@+id/iv_tts_speech_reduce"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_touch_frame"
                 android:contentDescription="@string/tts_speech_reduce"
                 android:src="@drawable/ic_reduce"
                 android:tint="@color/primaryText"
@@ -238,13 +238,13 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:textColor="@color/primaryText"
-                android:textSize="14sp" />
+                android:textSize="16sp" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/iv_tts_speech_add"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_touch_frame"
                 android:contentDescription="@string/tts_speech_add"
                 android:src="@drawable/ic_add"
                 android:tint="@color/primaryText"
@@ -266,7 +266,7 @@
             android:id="@+id/ll_catalog"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/chapter_list"
             android:focusable="true"
@@ -293,7 +293,7 @@
                 android:singleLine="true"
                 android:ellipsize="middle"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <View
@@ -305,7 +305,7 @@
             android:id="@+id/ll_main_menu"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/read_aloud"
             android:focusable="true"
@@ -333,7 +333,7 @@
                 android:singleLine="true"
                 android:text="@string/main_menu"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <View
@@ -345,7 +345,7 @@
             android:id="@+id/ll_to_backstage"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/to_backstage"
             android:focusable="true"
@@ -372,7 +372,7 @@
                 android:singleLine="true"
                 android:ellipsize="middle"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <View
@@ -384,7 +384,7 @@
             android:id="@+id/ll_setting"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/setting"
             android:focusable="true"
@@ -411,7 +411,7 @@
                 android:singleLine="true"
                 android:ellipsize="middle"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
     </LinearLayout>

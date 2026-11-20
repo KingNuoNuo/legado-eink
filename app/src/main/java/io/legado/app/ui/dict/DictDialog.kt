@@ -5,7 +5,7 @@ import android.text.method.LinkMovementMethod
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.viewModels
-import com.google.android.material.tabs.TabLayout
+import io.legado.app.ui.widget.eink.EinkTabs
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.entities.DictRule
@@ -48,16 +48,16 @@ class DictDialog() : BaseDialogFragment(R.layout.dialog_dict) {
         }
         binding.tabLayout.setBackgroundColor(backgroundColor)
         binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
-        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabReselected(tab: TabLayout.Tab) {
+        binding.tabLayout.addOnTabSelectedListener(object : EinkTabs.OnTabSelectedListener {
+            override fun onTabReselected(tab: EinkTabs.Tab) {
 
             }
 
-            override fun onTabUnselected(tab: TabLayout.Tab) {
+            override fun onTabUnselected(tab: EinkTabs.Tab) {
 
             }
 
-            override fun onTabSelected(tab: TabLayout.Tab) {
+            override fun onTabSelected(tab: EinkTabs.Tab) {
                 val dictRule = tab.tag as DictRule
                 binding.rotateLoading.visible()
                 viewModel.dict(dictRule, word!!) {

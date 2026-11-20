@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import io.legado.app.base.AppContextWrapper
 import io.legado.app.constant.EventBus
 import io.legado.app.databinding.ActivityAppDrawerBinding
+import io.legado.app.databinding.ItemDrawerAppBinding
 import io.legado.app.databinding.ItemTodayAppBinding
 import io.legado.app.utils.observeEvent
 import java.util.Locale
@@ -29,7 +30,25 @@ class AppDrawerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityAppDrawerBinding
     private val entries = ArrayList<AppEntry>()
     private var page = 0
-    private val pageSize = 9
+
+    /** 两行行（名称 + 包名）比原来的单行行高，每页条数按可视高度实测，避免溢出 */
+    private var pageSize = 7
+
+    /** 排序模式：行尾显示 ↑↓，点箭头上下移动，顺序存偏好 */
+    private var sortMode = false
+    private val orderPrefs by lazy { getSharedPreferences("today_drawer", MODE_PRIVATE) }
+
+    /** 应用被安装/卸载后即时刷新，不必等 onResume（卸载确认页返回时机不固定） */
+    private val packageReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            val before = entries.size
+            loadApps()
+            if (entries.size != before) {
+                page = 0
+                render()
+            }
+        }
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppContextWrapper.wrapHome(newBase))
@@ -44,8 +63,33 @@ class AppDrawerActivity : AppCompatActivity() {
         loadApps()
         bindControls()
         render()
+        // 首次布局后可视高度才准确，重排一次让每页条数对齐
+        binding.llRows.post { render() }
 
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        registerReceiver(packageReceiver, filter)
         observeEvent<String>(EventBus.RECREATE) { recreate() }
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(packageReceiver) }
+        super.onDestroy()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从系统卸载确认页返回时包列表已变化，这里重新扫描并重排当前页
+        val before = entries.size
+        loadApps()
+        if (entries.size != before) {
+            page = 0
+            render()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -66,8 +110,8 @@ class AppDrawerActivity : AppCompatActivity() {
             AppEntry(label, pkg, launch)
         }
             .distinctBy { it.packageName }
-            .sortedBy { it.label }
             .let { entries.addAll(it) }
+        applySavedOrder()
     }
 
     private fun bindControls() {
@@ -79,6 +123,34 @@ class AppDrawerActivity : AppCompatActivity() {
             page++
             render()
         }
+        EinkRefresh.attachTap(binding.tvSort) {
+            sortMode = !sortMode
+            render()
+        }
+    }
+
+    /** 用一条空行实测高度，算出这一页能放几行 */
+    private fun calcPageSize(): Int {
+        val h = binding.llRows.height
+        val w = binding.llRows.width
+        if (h <= 0 || w <= 0) return pageSize.coerceAtLeast(1)
+        val probe = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false).root
+        // 排序模式下每行多了 44dp 的 ↑↓，行会变高；探针必须带上按钮，否则算出的条数偏多、末行被翻页条遮住
+        if (sortMode) {
+            probe.addView(buildMoveButton("↑") {})
+            probe.addView(buildMoveButton("↓") {})
+        }
+        probe.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(
+                w, android.view.View.MeasureSpec.EXACTLY
+            ),
+            android.view.View.MeasureSpec.makeMeasureSpec(
+                0, android.view.View.MeasureSpec.UNSPECIFIED
+            )
+        )
+        val rowH = probe.measuredHeight
+        if (rowH <= 0) return pageSize.coerceAtLeast(1)
+        return (h / rowH).coerceAtLeast(1)
     }
 
     /** 长按应用弹卸载确认；卸载走系统安装器，需要用户再确认一次，避免误删 */
@@ -97,11 +169,64 @@ class AppDrawerActivity : AppCompatActivity() {
         }.show()
     }
 
+    private fun buildMoveButton(label: String, onClick: () -> Unit) =
+        android.widget.TextView(this).apply {
+            text = label
+            textSize = 18f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(android.graphics.Color.BLACK)
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
+            background = androidx.core.content.ContextCompat.getDrawable(
+                this@AppDrawerActivity, io.legado.app.R.drawable.bg_touch_frame
+            )
+            EinkRefresh.attachTap(this) { onClick() }
+        }
+
+    private fun dp(v: Int): Int =
+        (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun savedOrder(): List<String> =
+        orderPrefs.getString("order", "").orEmpty().split('\n').filter { it.isNotBlank() }
+
+    private fun applySavedOrder() {
+        val order = savedOrder()
+        if (order.isEmpty()) {
+            entries.sortBy { it.label }
+            return
+        }
+        val index = HashMap<String, Int>(order.size)
+        order.forEachIndexed { i, pkg -> index.putIfAbsent(pkg, i) }
+        entries.sortWith(compareBy({ index[it.packageName] ?: Int.MAX_VALUE }, { it.label }))
+    }
+
+    private fun saveOrder() {
+        orderPrefs.edit()
+            .putString("order", entries.joinToString("\n") { it.packageName })
+            .apply()
+    }
+
+    /** 上移 / 下移一行：交换后立即存盘并重绘，保持当前页 */
+    private fun moveEntry(position: Int, delta: Int) {
+        val target = position + delta
+        if (position !in entries.indices || target !in entries.indices) return
+        val item = entries.removeAt(position)
+        entries.add(target, item)
+        saveOrder()
+        render()
+    }
+
     private fun render() {
+        pageSize = calcPageSize()
         val pages = ((entries.size + pageSize - 1) / pageSize).coerceAtLeast(1)
         page = page.coerceIn(0, pages - 1)
-        binding.tvCount.text = "${entries.size} 项 · ${page + 1}/$pages"
-        binding.tvPage.text = String.format(Locale.CHINA, "%02d / %02d", page + 1, pages)
+        binding.tvCount.text = "${entries.size} 项"
+        binding.tvPage.text = "${page + 1} / $pages"
+        // 与其他列表一致：禁用态用浅灰字，不用透明度
+        binding.btnPrev.setTextColor(if (page > 0) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
+        binding.btnNext.setTextColor(
+            if (page < pages - 1) 0xFF000000.toInt() else 0xFFBBBBBB.toInt()
+        )
+        binding.tvSort.text = if (sortMode) "完成" else "排序"
 
         binding.llRows.removeAllViews()
         val start = page * pageSize
@@ -109,23 +234,29 @@ class AppDrawerActivity : AppCompatActivity() {
 
         for (i in start until end) {
             val entry = entries[i]
-            val row = ItemTodayAppBinding.inflate(layoutInflater, binding.llRows, false)
+            val row = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false)
             row.tvIdx.text = String.format(Locale.CHINA, "%02d", i + 1)
             row.tvName.text = entry.label
             row.tvSub.text = entry.packageName
             // 点击打开应用；长按（>500ms）弹卸载确认。
             // 注意：attachTap 的 OnTouchListener 会消费手势，系统 OnLongClickListener 不会触发，
             // 所以长按必须用 EinkRefresh.attachTapWithLongPress 自己计时。
-            EinkRefresh.attachTapWithLongPress(
-                view = row.root,
-                onClick = { runCatching { startActivity(entry.launchIntent) } },
-                onLongClick = { confirmUninstall(entry) }
-            )
+            if (!sortMode) {
+                EinkRefresh.attachTapWithLongPress(
+                    view = row.root,
+                    onClick = { runCatching { startActivity(entry.launchIntent) } },
+                    onLongClick = { confirmUninstall(entry) }
+                )
+            }
+            if (sortMode) {
+                row.root.addView(buildMoveButton("↑") { moveEntry(i, -1) })
+                row.root.addView(buildMoveButton("↓") { moveEntry(i, 1) })
+            }
             binding.llRows.addView(row.root)
         }
         // 补齐空行，保持每页高度一致
         for (i in end until start + pageSize) {
-            val row = ItemTodayAppBinding.inflate(layoutInflater, binding.llRows, false)
+            val row = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false)
             row.tvIdx.text = ""
             row.tvName.text = ""
             row.tvSub.text = ""

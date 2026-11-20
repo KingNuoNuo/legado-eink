@@ -24,6 +24,7 @@ import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.main.MainViewModel
+import io.legado.app.ui.today.EinkListPager
 import io.legado.app.utils.*
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.*
@@ -96,6 +97,15 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
             binding.rvBookshelf.layoutManager = GridLayoutManager(context, bookshelfLayout + 2)
         }
         binding.rvBookshelf.adapter = booksAdapter
+        // C11：固定条数整页替换；列表 1 列、网格按列数折算每页条数
+        EinkListPager(
+            binding.rvBookshelf,
+            binding.tvPage,
+            binding.btnPrev,
+            binding.btnNext,
+            rowHeightDp = if (bookshelfLayout == 0) 84 else 160,
+            columns = if (bookshelfLayout == 0) 1 else bookshelfLayout + 2
+        ).attach(booksAdapter)
         booksAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
                 val layoutManager = binding.rvBookshelf.layoutManager
@@ -117,7 +127,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     }
 
     private fun upFastScrollerBar() {
-        val showBookshelfFastScroller = AppConfig.showBookshelfFastScroller
+        // C11：滚动定位统一由底部翻页条承担，关闭快速滚动条（拖动即跳页，等效滚动）
+        val showBookshelfFastScroller = false
         binding.rvBookshelf.setFastScrollEnabled(showBookshelfFastScroller)
         if (showBookshelfFastScroller) {
             binding.rvBookshelf.scrollBarSize = 0

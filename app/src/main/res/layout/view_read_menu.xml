@@ -247,7 +247,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:layout_marginEnd="10dp"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:enabled="false"
                         android:focusable="true"
@@ -255,7 +255,7 @@
                         android:paddingBottom="10dp"
                         android:text="@string/previous_chapter"
                         android:textColor="@color/primaryText"
-                        android:textSize="14sp"
+                        android:textSize="16sp"
                         tools:ignore="TouchTargetSizeCheck" />
 
                     <io.legado.app.lib.theme.view.ThemeSeekBar
@@ -271,7 +271,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:layout_marginEnd="10dp"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:enabled="false"
                         android:focusable="true"
@@ -279,7 +279,7 @@
                         android:paddingBottom="10dp"
                         android:text="@string/next_chapter"
                         android:textColor="@color/primaryText"
-                        android:textSize="14sp"
+                        android:textSize="16sp"
                         tools:ignore="TouchTargetSizeCheck" />
                 </LinearLayout>
 
@@ -301,7 +301,7 @@
                         android:id="@+id/ll_catalog"
                         android:layout_width="60dp"
                         android:layout_height="50dp"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/chapter_list"
                         android:focusable="true"
@@ -329,7 +329,7 @@
                             android:singleLine="true"
                             android:text="@string/chapter_list"
                             android:textColor="@color/primaryText"
-                            android:textSize="12sp" />
+                            android:textSize="16sp" />
                     </LinearLayout>
 
                     <View
@@ -343,7 +343,7 @@
                         android:id="@+id/ll_read_aloud"
                         android:layout_width="60dp"
                         android:layout_height="50dp"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/read_aloud"
                         android:focusable="true"
@@ -371,7 +371,7 @@
                             android:singleLine="true"
                             android:text="@string/read_aloud"
                             android:textColor="@color/primaryText"
-                            android:textSize="12sp" />
+                            android:textSize="16sp" />
                     </LinearLayout>
 
                     <View
@@ -385,7 +385,7 @@
                         android:id="@+id/ll_font"
                         android:layout_width="60dp"
                         android:layout_height="50dp"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/interface_setting"
                         android:focusable="true"
@@ -413,7 +413,7 @@
                             android:singleLine="true"
                             android:text="@string/interface_setting"
                             android:textColor="@color/primaryText"
-                            android:textSize="12sp" />
+                            android:textSize="16sp" />
                     </LinearLayout>
 
                     <View
@@ -427,7 +427,7 @@
                         android:id="@+id/ll_setting"
                         android:layout_width="60dp"
                         android:layout_height="50dp"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/setting"
                         android:focusable="true"
@@ -455,7 +455,7 @@
                             android:singleLine="true"
                             android:text="@string/setting"
                             android:textColor="@color/primaryText"
-                            android:textSize="12sp" />
+                            android:textSize="16sp" />
                     </LinearLayout>
 
                     <View

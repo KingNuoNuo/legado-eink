@@ -69,7 +69,7 @@
             android:lines="2"
             android:text="@string/book_name"
             android:textColor="@color/primaryText"
-            android:textSize="12sp"
+            android:textSize="16sp"
             tools:ignore="RtlHardcoded,RtlSymmetry" />
 
     </LinearLayout>
@@ -78,7 +78,7 @@
         android:id="@+id/vw_foreground"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="?android:attr/selectableItemBackground"
+        android:background="@drawable/bg_touch_frame"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_bias="0.0"

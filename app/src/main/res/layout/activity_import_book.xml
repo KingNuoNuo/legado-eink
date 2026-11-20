@@ -19,7 +19,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/background"
-        android:elevation="1dp"
         android:gravity="center_vertical"
         android:minHeight="36dp"
         android:orientation="horizontal"
@@ -35,7 +34,7 @@
             android:gravity="center_vertical"
             android:singleLine="true"
             android:textColor="@color/secondaryText"
-            android:textSize="13sp"
+            android:textSize="16sp"
             tools:text="/" />
 
         <io.legado.app.ui.widget.text.StrokeTextView
@@ -49,7 +48,7 @@
             android:paddingRight="16dp"
             android:text="@string/go_back"
             android:textFontWeight="800"
-            android:textSize="14sp"
+            android:textSize="16sp"
             app:cornerRadius="5dp"
             tools:ignore="UnusedAttribute" />
     </LinearLayout>

@@ -11,7 +11,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/background_menu"
-        android:elevation="5dp"
         android:theme="?attr/actionBarStyle"
         app:popupTheme="@style/AppTheme.PopupOverlay"
         app:title="@string/input_verification_code"
@@ -21,7 +20,7 @@
         android:id="@+id/verification_code_image_view"
         android:layout_width="match_parent"
         android:layout_height="100dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/bg_touch_frame"
         android:scaleType="fitCenter"
         tools:ignore="UnusedAttribute" />
 

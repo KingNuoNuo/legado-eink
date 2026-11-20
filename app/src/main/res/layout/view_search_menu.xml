@@ -67,7 +67,7 @@
             android:id="@+id/iv_search_content_up"
             android:layout_width="36dp"
             android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/go_to_top"
             android:src="@drawable/ic_arrow_drop_up"
             android:tooltipText="@string/go_to_top"
@@ -78,7 +78,7 @@
             android:id="@+id/iv_search_content_down"
             android:layout_width="36dp"
             android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:contentDescription="@string/go_to_bottom"
             android:src="@drawable/ic_arrow_drop_down"
             android:tooltipText="@string/go_to_bottom"
@@ -90,14 +90,14 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:ellipsize="middle"
             android:gravity="center_vertical"
             android:paddingLeft="10dp"
             android:paddingRight="10dp"
             android:singleLine="true"
             android:textColor="@color/primaryText"
-            android:textSize="12sp" />
+            android:textSize="16sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -120,7 +120,7 @@
             android:id="@+id/ll_search_results"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="结果"
             android:focusable="true"
@@ -147,7 +147,7 @@
                 android:maxLines="1"
                 android:text="结果"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
 
@@ -160,7 +160,7 @@
             android:id="@+id/ll_main_menu"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/read_aloud"
             android:focusable="true"
@@ -186,7 +186,7 @@
                 android:maxLines="1"
                 android:text="@string/main_menu"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <View
@@ -198,7 +198,7 @@
             android:id="@+id/ll_search_exit"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="退出"
             android:focusable="true"
@@ -224,7 +224,7 @@
                 android:maxLines="1"
                 android:text="退出"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
 <!--        <View-->
@@ -236,7 +236,7 @@
 <!--            android:id="@+id/ll_setting"-->
 <!--            android:layout_width="50dp"-->
 <!--            android:layout_height="50dp"-->
-<!--            android:background="?android:attr/selectableItemBackgroundBorderless"-->
+<!--            android:background="@drawable/bg_touch_frame"-->
 <!--            android:clickable="true"-->
 <!--            android:contentDescription="@string/setting"-->
 <!--            android:focusable="true"-->
@@ -262,7 +262,7 @@
 <!--                android:maxLines="1"-->
 <!--                android:text="@string/setting"-->
 <!--                android:textColor="@color/primaryText"-->
-<!--                android:textSize="12sp" />-->
+<!--                android:textSize="16sp" />-->
 <!--        </LinearLayout>-->
 
         <View

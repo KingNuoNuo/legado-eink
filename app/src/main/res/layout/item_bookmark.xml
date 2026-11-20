@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:padding="8dp"
-    android:background="?android:attr/selectableItemBackground">
+    android:background="@drawable/bg_touch_frame">
 
     <TextView
         android:id="@+id/tv_chapter_name"
@@ -18,7 +18,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="4dp"
-        android:textSize="12sp"
+        android:textSize="16sp"
         android:singleLine="true" />
 
     <TextView
@@ -26,7 +26,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="4dp"
-        android:textSize="12sp"
+        android:textSize="16sp"
         android:singleLine="true" />
 
 </LinearLayout>

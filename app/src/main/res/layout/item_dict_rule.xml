@@ -23,12 +23,33 @@
         android:layout_marginRight="6dp"
         tools:ignore="RtlSymmetry" />
 
+    <!-- 显式排序按钮：替代拖拽手势 -->
+    <TextView
+        android:id="@+id/tv_up"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_touch_frame"
+        android:gravity="center"
+        android:text="↑"
+        android:textColor="@color/today_ink"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/tv_down"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_touch_frame"
+        android:gravity="center"
+        android:text="↓"
+        android:textColor="@color/today_ink"
+        android:textSize="18sp" />
+
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/iv_edit"
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:layout_gravity="center"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/bg_touch_frame"
         android:contentDescription="@string/edit"
         android:padding="6dp"
         android:src="@drawable/ic_edit"
@@ -39,7 +60,7 @@
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:padding="6dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/bg_touch_frame"
         android:src="@drawable/ic_outline_delete"
         android:tint="@color/primaryText"
         android:contentDescription="@string/delete"

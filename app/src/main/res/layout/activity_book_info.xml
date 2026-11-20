@@ -122,7 +122,7 @@
                                     android:singleLine="true"
                                     android:text="@string/author"
                                     android:textColor="@color/tv_text_summary"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     tools:ignore="NestedWeights,RtlHardcoded,RtlSymmetry" />
 
                             </LinearLayout>
@@ -155,7 +155,7 @@
                                     android:paddingRight="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     tools:ignore="NestedWeights,RtlHardcoded,RtlSymmetry"
                                     tools:text="@string/origin_format" />
 
@@ -167,7 +167,7 @@
                                     android:paddingLeft="5dp"
                                     android:paddingRight="5dp"
                                     android:text="@string/change_origin"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     app:radius="2dp" />
 
                             </LinearLayout>
@@ -201,7 +201,7 @@
                                     android:paddingRight="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     tools:ignore="NestedWeights,RtlHardcoded,RtlSymmetry"
                                     tools:text="@string/read_dur_progress" />
 
@@ -234,7 +234,7 @@
                                     android:paddingRight="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     tools:ignore="NestedWeights,RtlHardcoded,RtlSymmetry"
                                     tools:text="@string/group_s" />
 
@@ -246,7 +246,7 @@
                                     android:paddingLeft="5dp"
                                     android:paddingRight="5dp"
                                     android:text="@string/change_group"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     app:radius="2dp" />
 
                             </LinearLayout>
@@ -279,7 +279,7 @@
                                     android:paddingRight="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     tools:ignore="NestedWeights,RtlHardcoded,RtlSymmetry"
                                     tools:text="@string/toc_s" />
 
@@ -291,7 +291,7 @@
                                     android:paddingLeft="5dp"
                                     android:paddingRight="5dp"
                                     android:text="@string/view_toc"
-                                    android:textSize="13sp"
+                                    android:textSize="16sp"
                                     app:radius="2dp" />
 
                             </LinearLayout>
@@ -310,7 +310,7 @@
                             android:paddingBottom="8dp"
                             android:text="@string/book_intro"
                             android:textColor="@color/secondaryText"
-                            android:textSize="14sp"
+                            android:textSize="16sp"
                             android:visibility="visible"
                             tools:ignore="RtlHardcoded,RtlSymmetry" />
 
@@ -340,14 +340,14 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:background="?attr/selectableItemBackground"
+                android:background="@drawable/bg_touch_frame"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="@string/remove_from_bookshelf"
                 android:textColor="@color/primaryText"
-                android:textSize="15sp" />
+                android:textSize="16sp" />
 
             <io.legado.app.ui.widget.text.AccentBgTextView
                 android:id="@+id/tv_read"
@@ -357,7 +357,7 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="@string/reading"
-                android:textSize="15sp" />
+                android:textSize="16sp" />
 
         </LinearLayout>
 

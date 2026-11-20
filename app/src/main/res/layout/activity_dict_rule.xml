@@ -13,7 +13,9 @@
         android:layout_height="wrap_content"
         app:title="@string/dict_rule" />
 
-    <FrameLayout
+    <!-- C11/C13：固定条数分页，禁手势滚动 -->
+    <io.legado.app.ui.widget.eink.EinkPageLayout
+        android:id="@+id/page_layout"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -24,7 +26,7 @@
             android:layout_height="match_parent"
             tools:ignore="SpeakableTextPresentCheck" />
 
-    </FrameLayout>
+    </io.legado.app.ui.widget.eink.EinkPageLayout>
 
     <io.legado.app.ui.widget.SelectActionBar
         android:id="@+id/select_action_bar"

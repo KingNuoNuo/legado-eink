@@ -31,6 +31,8 @@ abstract class BaseDialogFragment(
 
     override fun onStart() {
         super.onStart()
+        // 墨水屏硬约束 F20：禁止半透明遮罩。rgba 黑遮罩会变成满屏灰噪点并触发整屏重绘。
+        dialog?.window?.setDimAmount(0f)
         if (adaptationSoftKeyboard) {
             dialog?.window?.setBackgroundDrawableResource(R.color.transparent)
         }

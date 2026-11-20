@@ -32,7 +32,7 @@
                 android:layout_weight="1"
                 android:text="@string/auto_page_speed"
                 android:textColor="@color/primaryText"
-                android:textSize="14sp" />
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/tv_read_speed"
@@ -65,7 +65,7 @@
             android:id="@+id/ll_catalog"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/chapter_list"
             android:focusable="true"
@@ -91,7 +91,7 @@
                 android:text="@string/chapter_list"
                 android:maxLines="1"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <View
@@ -103,7 +103,7 @@
             android:id="@+id/ll_main_menu"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/read_aloud"
             android:focusable="true"
@@ -129,7 +129,7 @@
                 android:text="@string/main_menu"
                 android:maxLines="1"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <View
@@ -141,7 +141,7 @@
             android:id="@+id/ll_auto_page_stop"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_touch_frame"
             android:clickable="true"
             android:contentDescription="@string/stop"
             android:focusable="true"
@@ -167,7 +167,7 @@
                 android:text="@string/stop"
                 android:maxLines="1"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="16sp" />
         </LinearLayout>
 
         <View

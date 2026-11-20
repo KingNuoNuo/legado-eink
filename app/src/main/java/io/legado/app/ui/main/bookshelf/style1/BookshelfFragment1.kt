@@ -9,7 +9,7 @@ import androidx.appcompat.widget.SearchView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentStatePagerAdapter
-import com.google.android.material.tabs.TabLayout
+import io.legado.app.ui.widget.eink.EinkTabs
 import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
@@ -30,7 +30,7 @@ import kotlin.collections.set
  * 书架界面
  */
 class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1),
-    TabLayout.OnTabSelectedListener,
+    EinkTabs.OnTabSelectedListener,
     SearchView.OnQueryTextListener {
 
     constructor(position: Int) : this() {
@@ -41,7 +41,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
 
     private val binding by viewBinding(FragmentBookshelf1Binding::bind)
     private val adapter by lazy { TabFragmentPageAdapter(childFragmentManager) }
-    private val tabLayout: TabLayout by lazy {
+    private val tabLayout: EinkTabs by lazy {
         binding.titleBar.findViewById(R.id.tab_layout)
     }
     private val bookGroups = mutableListOf<BookGroup>()
@@ -66,7 +66,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private fun initView() {
         binding.viewPagerBookshelf.setEdgeEffectColor(primaryColor)
         tabLayout.isTabIndicatorFullWidth = false
-        tabLayout.tabMode = TabLayout.MODE_SCROLLABLE
+        tabLayout.tabMode = EinkTabs.MODE_SCROLLABLE
         tabLayout.setSelectedTabIndicatorColor(requireContext().accentColor)
         tabLayout.setupWithViewPager(binding.viewPagerBookshelf)
         binding.viewPagerBookshelf.offscreenPageLimit = 1
@@ -92,10 +92,10 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
                 bookGroups.addAll(data)
                 adapter.notifyDataSetChanged()
                 selectLastTab()
-                for (i in 0 until adapter.count) {
-                    tabLayout.getTabAt(i)?.view?.setOnLongClickListener {
-                        showDialogFragment(GroupEditDialog(bookGroups[i]))
-                        true
+                // 长按分组名 → 编辑分组（EinkTabs 统一提供长按回调，避免逐 tab 挂监听）
+                tabLayout.onTabLongClickListener = { tab ->
+                    bookGroups.getOrNull(tab.position)?.let {
+                        showDialogFragment(GroupEditDialog(it))
                     }
                 }
             }
@@ -114,7 +114,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         }
     }
 
-    override fun onTabReselected(tab: TabLayout.Tab) {
+    override fun onTabReselected(tab: EinkTabs.Tab) {
         selectedGroup?.let { group ->
             fragmentMap[group.groupId]?.let {
                 toastOnUi("${group.groupName}(${it.getBooksCount()})")
@@ -122,9 +122,9 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         }
     }
 
-    override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+    override fun onTabUnselected(tab: EinkTabs.Tab) = Unit
 
-    override fun onTabSelected(tab: TabLayout.Tab) {
+    override fun onTabSelected(tab: EinkTabs.Tab) {
         AppConfig.saveTabPosition = tab.position
     }
 

@@ -45,7 +45,7 @@
                 android:padding="12dp"
                 android:textColor="@color/today_ink"
                 android:textColorHint="@color/today_ink3"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 tools:ignore="SpeakableTextPresentCheck,TouchTargetSizeCheck" />
 
             <EditText
@@ -60,7 +60,7 @@
                 android:padding="12dp"
                 android:textColor="@color/today_ink"
                 android:textColorHint="@color/today_ink3"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 tools:ignore="SpeakableTextPresentCheck,TouchTargetSizeCheck" />
 
             <!-- 操作按钮：三个等宽边框按钮 -->
@@ -80,7 +80,7 @@
                     android:padding="12dp"
                     android:text="@string/fnreader_save"
                     android:textColor="@color/today_ink"
-                    android:textSize="13sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/tv_test"
@@ -93,7 +93,7 @@
                     android:padding="12dp"
                     android:text="@string/fnreader_test"
                     android:textColor="@color/today_ink"
-                    android:textSize="13sp" />
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/tv_sync"
@@ -106,7 +106,7 @@
                     android:padding="12dp"
                     android:text="@string/fnreader_sync"
                     android:textColor="@color/today_ink"
-                    android:textSize="13sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
 
             <TextView
@@ -117,7 +117,7 @@
                 android:paddingTop="4dp"
                 android:paddingBottom="6dp"
                 android:textColor="@color/today_ink2"
-                android:textSize="12sp"
+                android:textSize="16sp"
                 tools:text="未同步" />
 
             <TextView
@@ -129,7 +129,7 @@
                 android:paddingBottom="6dp"
                 android:text="@string/fnreader_methods"
                 android:textColor="@color/today_ink"
-                android:textSize="13sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -156,6 +156,6 @@
         android:padding="12dp"
         android:text="@string/cancel"
         android:textColor="@color/today_ink"
-        android:textSize="13sp" />
+        android:textSize="16sp" />
 
 </LinearLayout>

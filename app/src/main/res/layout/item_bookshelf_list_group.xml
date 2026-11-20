@@ -23,7 +23,7 @@
         android:letterSpacing="0.16"
         android:maxLines="1"
         android:textColor="@color/today_ink2"
-        android:textSize="12sp"
+        android:textSize="16sp"
         android:textStyle="bold"
         tools:text="全部" />
 

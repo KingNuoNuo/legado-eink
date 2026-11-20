@@ -139,7 +139,15 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
         }
     }
 
-    override fun build(): AlertDialog = builder.create()
+    override fun build(): AlertDialog = builder.create().apply { noDim() }
 
-    override fun show(): AlertDialog = builder.show().applyTint()
+    override fun show(): AlertDialog = builder.show().applyTint().apply { noDim() }
+
+    /**
+     * 墨水屏硬约束 F20：禁止半透明遮罩。
+     * rgba 黑遮罩在电子纸上表现为满屏灰噪点并触发整屏重绘，一律关掉。
+     */
+    private fun AlertDialog.noDim() {
+        window?.setDimAmount(0f)
+    }
 }

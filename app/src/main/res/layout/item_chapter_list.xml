@@ -5,7 +5,7 @@
     android:id="@+id/tv_chapter_item"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
+    android:background="@drawable/bg_touch_frame"
     android:padding="12dp">
 
     <TextView
@@ -22,7 +22,7 @@
         android:id="@+id/tv_tag"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:textSize="12sp"
+        android:textSize="16sp"
         android:visibility="gone"
         android:singleLine="true"
         app:layout_constraintBottom_toBottomOf="parent"

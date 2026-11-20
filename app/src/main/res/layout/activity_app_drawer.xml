@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 全部应用：每页固定 9 行、翻页代替滚动（墨水屏上滚动最费刷新、最糊） -->
+<!-- 全部应用：固定条数分页，翻页代替滚动；支持手动调整顺序（显式 ↑↓ 按钮，不用长按手势） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/drawerRoot"
     android:layout_width="match_parent"
@@ -14,6 +14,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
@@ -29,8 +30,19 @@
             android:id="@+id/tvCount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
             android:textColor="@color/today_ink2"
-            android:textSize="12sp" />
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/tvSort"
+            android:layout_width="72dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_touch_frame"
+            android:gravity="center"
+            android:text="排序"
+            android:textColor="@color/today_ink"
+            android:textSize="16sp" />
     </LinearLayout>
 
     <View
@@ -42,13 +54,15 @@
     <LinearLayout
         android:id="@+id/llRows"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical" />
 
-    <Space
+    <!-- 与其他列表统一的纯文字翻页条 -->
+    <View
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_height="2dp"
+        android:background="@color/today_ink" />
 
     <LinearLayout
         android:id="@+id/llPager"
@@ -59,12 +73,12 @@
 
         <TextView
             android:id="@+id/btnPrev"
-            android:layout_width="44dp"
+            android:layout_width="72dp"
             android:layout_height="44dp"
             android:gravity="center"
-            android:text="←"
+            android:text="上一页"
             android:textColor="@color/today_ink"
-            android:textSize="18sp" />
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/tvPage"
@@ -73,22 +87,17 @@
             android:layout_weight="1"
             android:gravity="center"
             android:textColor="@color/today_ink"
-            android:textSize="12sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btnNext"
-            android:layout_width="44dp"
+            android:layout_width="72dp"
             android:layout_height="44dp"
             android:gravity="center"
-            android:text="→"
+            android:text="下一页"
             android:textColor="@color/today_ink"
-            android:textSize="18sp" />
+            android:textSize="16sp" />
     </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:background="@color/today_ink" />
 
 </LinearLayout>

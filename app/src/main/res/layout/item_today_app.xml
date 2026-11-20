@@ -18,7 +18,7 @@
         android:layout_height="wrap_content"
         android:fontFamily="monospace"
         android:textColor="@color/today_ink3"
-        android:textSize="11sp" />
+        android:textSize="16sp" />
 
     <TextView
         android:id="@+id/tvName"
@@ -28,7 +28,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/today_ink"
-        android:textSize="15sp"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
     <TextView
@@ -36,10 +36,10 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:ellipsize="start"
-        android:maxWidth="110dp"
+        android:ellipsize="middle"
+        android:maxWidth="210dp"
         android:maxLines="1"
         android:textColor="@color/today_ink3"
-        android:textSize="10sp" />
+        android:textSize="16sp" />
 
 </LinearLayout>

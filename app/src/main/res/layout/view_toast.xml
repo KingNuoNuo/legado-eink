@@ -1,27 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    墨水屏硬约束 F25/A3/A6：Toast 只在短时间内提示，不做悬浮卡片。
+    直角、白底、2dp 纯黑描边，无圆角无阴影；文字 16sp。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:padding="16dp">
 
-    <androidx.cardview.widget.CardView
-        android:id="@+id/cv_content"
+    <TextView
+        android:id="@+id/tv_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:cardCornerRadius="10dp"
-        app:cardElevation="2dp"
-        app:cardUseCompatPadding="true">
-
-        <TextView
-            android:id="@+id/tv_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="10dp"/>
-
-    </androidx.cardview.widget.CardView>
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_toast_panel"
+        android:gravity="center_horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
+        android:textColor="@color/today_ink"
+        android:textSize="16sp" />
 
 </LinearLayout>

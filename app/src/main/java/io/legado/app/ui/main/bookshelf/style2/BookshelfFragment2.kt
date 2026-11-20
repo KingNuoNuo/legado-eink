@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.constant.AppLog
+import io.legado.app.ui.today.EinkListPager
 import io.legado.app.constant.EventBus
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
@@ -84,6 +85,15 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             binding.rvBookshelf.layoutManager = GridLayoutManager(context, bookshelfLayout + 2)
         }
         binding.rvBookshelf.adapter = booksAdapter
+        // C11：固定条数整页替换，翻页代替滚动
+        EinkListPager(
+            binding.rvBookshelf,
+            binding.tvPage,
+            binding.btnPrev,
+            binding.btnNext,
+            rowHeightDp = if (bookshelfLayout == 0) 84 else 160,
+            columns = if (bookshelfLayout == 0) 1 else bookshelfLayout + 2
+        ).attach(booksAdapter)
         booksAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
                 val layoutManager = binding.rvBookshelf.layoutManager

@@ -1,23 +1,34 @@
 package io.legado.app.ui.widget.number
 
 import android.content.Context
-import android.widget.NumberPicker
+import android.graphics.Color
+import android.graphics.Typeface
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import io.legado.app.R
 import io.legado.app.utils.applyTint
-import io.legado.app.utils.hideSoftInput
 
+/**
+ * 墨水屏硬约束 G31：滚轮选择器（NumberPicker / 惯性滚动）禁用，
+ * 改为「静态单选列表点选 + 确定按钮」。
+ *
+ * G34：选中态不用大面积底色，改用「左侧 4dp 黑竖条 + 字重加粗」。
+ * F23：弹层内部禁止二次滚动，本列表项数有限，直接整块铺开。
+ * 对外 API 保持不变，调用方无需改动。
+ */
+class NumberPickerDialog(private val context: Context) {
 
-class NumberPickerDialog(context: Context) {
     private val builder = AlertDialog.Builder(context)
-    private var numberPicker: NumberPicker? = null
     private var maxValue: Int? = null
     private var minValue: Int? = null
     private var value: Int? = null
 
-    init {
-        builder.setView(R.layout.dialog_number_picker)
-    }
+    private var customTextId: Int? = null
+    private var customListener: (() -> Unit)? = null
 
     fun setTitle(title: String): NumberPickerDialog {
         builder.setTitle(title)
@@ -40,37 +51,71 @@ class NumberPickerDialog(context: Context) {
     }
 
     fun setCustomButton(textId: Int, listener: (() -> Unit)?): NumberPickerDialog {
-        builder.setNeutralButton(textId) { _, _ ->
-            numberPicker?.let {
-                it.clearFocus()
-                it.hideSoftInput()
-                listener?.invoke()
-            }
-        }
+        customTextId = textId
+        customListener = listener
         return this
     }
 
     fun show(callBack: ((value: Int) -> Unit)?) {
-        builder.setPositiveButton(R.string.ok) { _, _ ->
-            numberPicker?.let {
-                it.clearFocus()
-                it.hideSoftInput()
-                callBack?.invoke(it.value)
+        val min = minValue ?: 1
+        val max = maxValue ?: min
+        var selected = (value ?: min).coerceIn(min, max)
+
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+
+        fun render() {
+            root.removeAllViews()
+            for (v in min..max) {
+                val isSel = v == selected
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(44)
+                    isClickable = true
+                }
+                // 左侧 4dp 选中竖条（G34）
+                val bar = View(context).apply {
+                    setBackgroundColor(if (isSel) Color.BLACK else Color.TRANSPARENT)
+                }
+                row.addView(bar, LinearLayout.LayoutParams(dp(4), dp(28)))
+
+                val tv = TextView(context).apply {
+                    text = v.toString()
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setTextColor(if (isSel) Color.BLACK else 0xFF555555.toInt())
+                    setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                }
+                row.addView(
+                    tv,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                )
+
+                row.setOnClickListener {
+                    selected = v
+                    render()
+                }
+                root.addView(row)
             }
         }
+        render()
+
+        builder.setView(root)
+        builder.setPositiveButton(R.string.ok) { _, _ -> callBack?.invoke(selected) }
         builder.setNegativeButton(R.string.cancel, null)
-        val dialog = builder.show().applyTint()
-        numberPicker = dialog.findViewById(R.id.number_picker)
-        numberPicker?.let { np ->
-            minValue?.let {
-                np.minValue = it
-            }
-            maxValue?.let {
-                np.maxValue = it
-            }
-            value?.let {
-                np.value = it
-            }
+        customTextId?.let { id ->
+            builder.setNeutralButton(id) { _, _ -> customListener?.invoke() }
         }
+
+        val dialog = builder.show().applyTint()
+        // F20：禁止半透明遮罩
+        dialog.window?.setDimAmount(0f)
     }
+
+    private fun dp(v: Int): Int =
+        (v * context.resources.displayMetrics.density + 0.5f).toInt()
 }

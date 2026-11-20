@@ -55,7 +55,9 @@ class TodaySettingsActivity : AppCompatActivity() {
     private data class SettingRow(
         val title: String,
         val value: () -> String,
-        val action: () -> Unit
+        val action: () -> Unit,
+        // 墨水屏规范 G31/G32：数值类设置用行内加减步进，不用滚轮/弹层选择器
+        val stepper: Boolean = false
     )
 
     private data class Section(
@@ -65,6 +67,9 @@ class TodaySettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityTodaySettingsBinding
     private val thresholds = intArrayOf(5, 8, 12, 20)
+
+    /** 字号步进行是否展开 */
+    private var fontStepperOpen = false
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppContextWrapper.wrapHome(newBase))
@@ -77,6 +82,17 @@ class TodaySettingsActivity : AppCompatActivity() {
         overridePendingTransition(0, 0)
 
         render()
+
+        EinkRefresh.attachTap(binding.btnPrev) {
+            page--
+            render()
+        }
+        EinkRefresh.attachTap(binding.btnNext) {
+            page++
+            render()
+        }
+        // 首次布局完成后可视高度才准确，重排一次让分页对齐
+        binding.llRows.post { render() }
 
         observeEvent<String>(EventBus.RECREATE) { recreate() }
     }
@@ -132,7 +148,11 @@ class TodaySettingsActivity : AppCompatActivity() {
                 SettingRow(
                     getString(R.string.today_font_size),
                     { fontScaleSummary() },
-                    { showFontSizePicker() }
+                    {
+                        fontStepperOpen = !fontStepperOpen
+                        render()
+                    },
+                    stepper = true
                 ),
                 SettingRow(
                     getString(R.string.today_other_settings),
@@ -219,21 +239,91 @@ class TodaySettingsActivity : AppCompatActivity() {
         )
     )
 
+    private data class PageItem(val view: android.view.View, val height: Int)
+
+    /** 当前页码（0 起） */
+    private var page = 0
+
+    /**
+     * 墨水屏 C11：设置页也走固定条数分页。
+     * 行高不写死——标题行和普通行高度不同，展开字号步进后更高，
+     * 所以先把视图建出来量一遍高度，再按可视高度贪心装页，避免截断。
+     */
     private fun render() {
-        binding.llRows.removeAllViews()
+        val width = binding.llRows.width.takeIf { it > 0 }
+            ?: (resources.displayMetrics.widthPixels - dp(40))
+        val items = ArrayList<PageItem>()
         var index = 0
         buildSections().forEach { section ->
-            binding.llRows.addView(buildSectionHeader(section.title))
+            val header = buildSectionHeader(section.title)
+            items.add(PageItem(header, measureHeight(header, width)))
             section.rows.forEach { row ->
                 index++
                 val item = ItemTodayAppBinding.inflate(layoutInflater, binding.llRows, false)
-                item.tvIdx.text = String.format(Locale.CHINA, "%02d", index)
-                item.tvName.text = row.title
-                item.tvSub.text = row.value()
-                EinkRefresh.attachTap(item.root) { row.action() }
-                binding.llRows.addView(item.root)
+                bindSettingRow(item, index, row)
+                items.add(PageItem(item.root, measureHeight(item.root, width)))
             }
         }
+        val budget = binding.llRows.height.takeIf { it > 0 }
+            ?: (resources.displayMetrics.heightPixels - dp(180))
+        val pages = packPages(items, budget)
+        if (page > pages.size - 1) page = pages.size - 1
+        if (page < 0) page = 0
+
+        binding.llRows.removeAllViews()
+        pages[page].forEach { binding.llRows.addView(it.view) }
+        binding.tvPage.text = "${page + 1} / ${pages.size}"
+        binding.btnPrev.setTextColor(if (page > 0) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
+        binding.btnNext.setTextColor(
+            if (page < pages.size - 1) 0xFF000000.toInt() else 0xFFBBBBBB.toInt()
+        )
+    }
+
+    private fun bindSettingRow(item: ItemTodayAppBinding, index: Int, row: SettingRow) {
+        item.tvIdx.text = String.format(Locale.CHINA, "%02d", index)
+        item.tvName.text = row.title
+        if (row.stepper && fontStepperOpen) {
+            // 展开态：右侧换成「− 1.2 倍 +」，点名称收起
+            item.tvSub.visibility = android.view.View.GONE
+            item.root.addView(buildFontStepper())
+            item.tvName.setOnClickListener {
+                fontStepperOpen = false
+                render()
+            }
+        } else {
+            item.tvSub.text = row.value()
+            EinkRefresh.attachTap(item.root) { row.action() }
+        }
+    }
+
+    private fun measureHeight(view: android.view.View, width: Int): Int {
+        view.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(
+                width, android.view.View.MeasureSpec.EXACTLY
+            ),
+            android.view.View.MeasureSpec.makeMeasureSpec(
+                0, android.view.View.MeasureSpec.UNSPECIFIED
+            )
+        )
+        return view.measuredHeight
+    }
+
+    private fun packPages(items: List<PageItem>, budget: Int): List<List<PageItem>> {
+        if (items.isEmpty()) return listOf(emptyList())
+        val pages = ArrayList<MutableList<PageItem>>()
+        var cur = ArrayList<PageItem>()
+        var used = 0
+        items.forEach { it ->
+            if (cur.isNotEmpty() && used + it.height > budget) {
+                pages.add(cur)
+                cur = ArrayList()
+                used = 0
+            }
+            cur.add(it)
+            used += it.height
+        }
+        if (cur.isNotEmpty()) pages.add(cur)
+        return pages
     }
 
     private fun buildSectionHeader(title: String): TextView {
@@ -271,6 +361,70 @@ class TodaySettingsActivity : AppCompatActivity() {
                 postEvent(EventBus.RECREATE, "")
                 render()
             }
+    }
+
+    // ---------------- 字号行内步进（实时生效） ----------------
+
+    private fun currentFontRaw(): Int {
+        val raw = getPrefInt(PreferKey.fontScale, 0)
+        return if (raw in 8..16) raw else 10
+    }
+
+    private fun formatScale(raw: Int): String =
+        "%.1f 倍".format(Locale.CHINA, raw / 10f)
+
+    /** 「− 1.2 倍 +」三个 44dp 触控块，无动画、无弹层 */
+    private fun buildFontStepper(): android.widget.LinearLayout {
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        row.addView(buildStepButton("－") { stepFont(-1) })
+        row.addView(TextView(this).apply {
+            text = formatScale(currentFontRaw())
+            textSize = 16f
+            setTextColor(ContextCompat.getColor(this@TodaySettingsActivity, R.color.today_ink))
+            gravity = android.view.Gravity.CENTER
+            minWidth = dp(84)
+        })
+        row.addView(buildStepButton("＋") { stepFont(1) })
+        return row
+    }
+
+    private fun buildStepButton(label: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 22f
+            setTextColor(android.graphics.Color.BLACK)
+            gravity = android.view.Gravity.CENTER
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
+            background = ContextCompat.getDrawable(
+                this@TodaySettingsActivity, R.drawable.bg_touch_frame
+            )
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun stepFont(delta: Int) {
+        val next = (currentFontRaw() + delta).coerceIn(8, 16)
+        if (next == currentFontRaw()) return
+        applyFontScaleLive(next)
+    }
+
+    /**
+     * 实时生效：写入偏好后直接改当前 Resources 的 fontScale，再重建本页行，
+     * 让新创建的 TextView 按新比例测量 sp，避免整页 recreate 把交互打断。
+     */
+    @Suppress("DEPRECATION")
+    private fun applyFontScaleLive(raw: Int) {
+        putPrefInt(PreferKey.fontScale, raw)
+        val scale = raw / 10f
+        runCatching {
+            val cfg = android.content.res.Configuration(resources.configuration)
+            cfg.fontScale = scale
+            resources.updateConfiguration(cfg, resources.displayMetrics)
+        }
+        render()
     }
 
     private fun openConfig(configTag: String) {

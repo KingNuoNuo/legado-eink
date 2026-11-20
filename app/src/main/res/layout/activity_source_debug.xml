@@ -75,7 +75,7 @@
                     android:paddingRight="12dp"
                     android:maxLines="1"
                     android:textColor="@color/primaryText"
-                    android:textSize="14sp"
+                    android:textSize="16sp"
                     android:text="我的"
                     tools:ignore="HardcodedText,UnusedAttribute" />
 
@@ -93,7 +93,7 @@
                     android:paddingRight="12dp"
                     android:maxLines="1"
                     android:textColor="@color/primaryText"
-                    android:textSize="14sp"
+                    android:textSize="16sp"
                     android:text="系统"
                     tools:ignore="HardcodedText,UnusedAttribute" />
             </LinearLayout>
@@ -120,7 +120,7 @@
                 android:paddingRight="12dp"
                 android:maxLines="1"
                 android:textColor="@color/primaryText"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 android:text="系统::http://xxx"
                 tools:ignore="HardcodedText,UnusedAttribute" />
 
@@ -145,7 +145,7 @@
                 android:paddingRight="12dp"
                 android:maxLines="1"
                 android:textColor="@color/primaryText"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 android:text="https://m.qidian.com/book/1015609210"
                 tools:ignore="HardcodedText,UnusedAttribute" />
 
@@ -170,7 +170,7 @@
                 android:paddingRight="12dp"
                 android:maxLines="1"
                 android:textColor="@color/primaryText"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 android:text="++https://www.zhaishuyuan.com/read/30394"
                 tools:ignore="HardcodedText,UnusedAttribute" />
 
@@ -195,7 +195,7 @@
                 android:paddingRight="12dp"
                 android:maxLines="1"
                 android:textColor="@color/primaryText"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 android:text="--https://www.zhaishuyuan.com/chapter/30394/20940996"
                 tools:ignore="HardcodedText,UnusedAttribute" />
 

@@ -212,14 +212,8 @@ private constructor(private val mContext: Context) : ThemeStoreInterface {
         @CheckResult
         @ColorInt
         fun accentColor(context: Context = appCtx): Int {
-            return prefs(context).getInt(
-                ThemeStorePrefKeys.KEY_ACCENT_COLOR,
-                ThemeUtils.resolveColor(
-                    context,
-                    androidx.appcompat.R.attr.colorAccent,
-                    Color.parseColor("#263238")
-                )
-            )
+            // 墨水屏硬约束 A1/A2：强调色恒为墨黑，不读历史彩色偏好，禁用色相区分信息。
+            return Color.BLACK
         }
 
         @CheckResult
