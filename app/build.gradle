@@ -19,6 +19,8 @@ def targetAbi = (project.findProperty("targetAbi") ?: "all").toString()
 // 只保留中文资源、强制走轻量初始化路径，输出文件名加 -go 后缀
 def goMode = (project.findProperty("goMode") ?: "false").toString().toBoolean()
 def goSuffix = goMode ? "-go" : ""
+def qrCamera = !(goMode && targetAbi == "armv7")
+def qrSource = qrCamera ? "qrCamera" : "qrFile"
 def abiFilterList
 def abiSuffix
 switch (targetAbi) {
@@ -65,6 +67,8 @@ android {
         versionCode 2061802
         versionName version
         multiDexEnabled true
+        manifestPlaceholders.put("qrLaunchMode", qrCamera ? "singleTask" : "standard")
+        manifestPlaceholders.put("qrTheme", qrCamera ? "@style/AppTheme.Light" : "@style/TodayTheme")
         ndk {
             // 由 -PtargetAbi 决定：armv7 或 arm64
             abiFilters.addAll(abiFilterList)
@@ -98,7 +102,7 @@ android {
     // 本地没有 keystore/yuedu.jks 时回退 debug 签名，保证 armv7 产物能直接安装
     // 仓库 README 已说明 keystore 不入库；这里让「魔改版」开箱即可编译
     def releaseKeystore = rootProject.file("keystore/yuedu.jks")
-    // 可选 R8 裁剪：-Pr8=true 时开启（只裁未用代码，不混淆类名，降低反射风险）
+    // -Pr8=true 时开启 R8 裁剪与优化，保留反射依赖的类名。
     def r8Enabled = (project.findProperty("r8") ?: "false").toString().toBoolean()
     def r8Suffix = r8Enabled ? "-r8" : ""
     buildTypes {
@@ -160,6 +164,8 @@ android {
     }
 
     sourceSets {
+        main.java.srcDir("src/$qrSource/java")
+        main.res.srcDir("src/$qrSource/res")
         // Adds exported schema location as test app assets.
         androidTest.assets.srcDirs += files("$projectDir/schemas".toString())
     }
@@ -269,9 +275,11 @@ dependencies {
     implementation("org.nanohttpd:nanohttpd:$nanoHttpdVersion")
     implementation("org.nanohttpd:nanohttpd-websocket:$nanoHttpdVersion")
 
-    //二维码
-    //noinspection GradleDependency
-    implementation('com.github.jenly1314:zxing-lite:3.0.1')
+    // 二维码图片识别和生成共用 ZXing Core。仅相机扫码需要 CameraX。
+    implementation('com.google.zxing:core:3.5.1')
+    if (qrCamera) {
+        implementation('com.github.jenly1314:zxing-lite:3.0.1')
+    }
 
     //颜色选择（魔改版已移除配色设置，依赖一并去掉）
 

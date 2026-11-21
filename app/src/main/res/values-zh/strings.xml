@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <!--App-->
     <string name="app_name">Eink阅读</string>
     <string name="receiving_shared_label">阅读·搜索</string>
@@ -296,6 +296,10 @@
     <string name="source_http_header">请求头（header）</string>
     <string name="debug_source">调试源</string>
     <string name="import_by_qr_code">二维码导入</string>
+    <string name="qr_parent_folder">上级文件夹</string>
+    <string name="qr_no_images">此文件夹没有图片</string>
+    <string name="qr_image_not_recognized">图片中未识别到二维码或条码</string>
+    <string name="qr_folder_unavailable">无法打开此文件夹</string>
     <string name="share_selected_source">分享选中源</string>
     <string name="scan_qr_code">扫描二维码</string>
     <string name="discovery">发现</string>
@@ -412,6 +416,8 @@
     <string name="name">名称</string>
     <string name="regex">正则</string>
     <string name="more_menu">更多菜单</string>
+    <string name="more">更多</string>
+    <string name="brightness">亮度</string>
     <string name="reduce">减</string>
     <string name="plus">加</string>
     <string name="system_typeface">系统内置字体样式</string>

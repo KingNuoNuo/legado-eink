@@ -68,8 +68,7 @@
 -keep public class * extends android.preference.Preference
 -keep public class * extends android.view.View
 
-# 保留androidx下的所有类及其内部类
--keep class androidx.** {*;}
+# AndroidX 的反射入口由库自带的 consumer rules 和 AAPT 规则保留。
 
 # 保留继承的
 -keep public class * extends androidx.**
@@ -402,6 +401,5 @@
 -keep class **Exception
 
 
-# 魔改版：只裁剪未用代码，保留类名，避免 JS 引擎 / Gson / Room 反射失效
+# 保留类名，供书源 JS、Gson 和 Room 的按名访问使用。
 -dontobfuscate
--dontoptimize

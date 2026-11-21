@@ -4,12 +4,27 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/background_menu"
+    android:background="@drawable/bg_eink_panel_d"
     android:paddingLeft="16dp"
     android:paddingRight="16dp"
     android:paddingTop="6dp"
     android:paddingBottom="6dp"
     android:orientation="vertical">
+
+    <!-- D 标准标题栏 -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:gravity="center_vertical"
+        android:text="@string/auto_next_page"
+        android:textColor="@color/primaryText"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@drawable/bg_eink_title_underline" />
 
     <LinearLayout
         android:layout_width="match_parent"

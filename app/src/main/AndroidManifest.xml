@@ -98,10 +98,11 @@
         <activity
             android:name="io.legado.app.lib.permission.PermissionActivity"
             android:theme="@style/Activity.Permission" />
-        <!-- 二维码扫描 -->
+        <!-- 二维码导入 -->
         <activity
             android:name=".ui.qrcode.QrCodeActivity"
-            android:launchMode="singleTask" />
+            android:launchMode="${qrLaunchMode}"
+            android:theme="${qrTheme}" />
         <!-- 规则订阅 -->
         <activity
             android:name=".ui.rss.subscription.RuleSubActivity"
@@ -427,6 +428,11 @@
     </application>
 
     <queries>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="image/*" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>

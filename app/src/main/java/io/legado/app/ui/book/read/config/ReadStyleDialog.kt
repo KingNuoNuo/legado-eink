@@ -15,7 +15,6 @@ import io.legado.app.databinding.DialogReadBookStyleBinding
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.theme.bottomBackground
-import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.font.FontSelectDialog
 import io.legado.app.utils.*
@@ -23,8 +22,7 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 /**
  * 阅读排版设置。
- * 魔改版：翻页动画、文字颜色、背景 / 配色方案选择已整体移除，
- * 阅读页恒为「无动画 + 黑字白底」，这里只保留字号、字重、行距、缩进等排版项。
+ * 阅读排版设置：这里只保留字号、字重、行距、缩进等排版项。
  */
 class ReadStyleDialog : BaseDialogFragment(R.layout.dialog_read_book_style),
     FontSelectDialog.CallBack {
@@ -36,8 +34,8 @@ class ReadStyleDialog : BaseDialogFragment(R.layout.dialog_read_book_style),
         super.onStart()
         dialog?.window?.run {
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setBackgroundDrawableResource(R.color.background)
-            decorView.setPadding(0, 0, 0, 0)
+            setBackgroundDrawableResource(android.R.color.transparent)
+            decorView.setPadding(8.dpToPx(), 0, 8.dpToPx(), 8.dpToPx())
             val attr = attributes
             attr.dimAmount = 0.0f
             attr.gravity = Gravity.BOTTOM
@@ -60,11 +58,6 @@ class ReadStyleDialog : BaseDialogFragment(R.layout.dialog_read_book_style),
     }
 
     private fun initView() = binding.run {
-        val bg = requireContext().bottomBackground
-        val isLight = ColorUtils.isColorLight(bg)
-        val textColor = requireContext().getPrimaryTextColor(isLight)
-        rootView.setBackgroundColor(bg)
-        tvShareLayout.setTextColor(textColor)
         dsbTextSize.valueFormat = {
             (it + 5).toString()
         }
@@ -76,7 +69,6 @@ class ReadStyleDialog : BaseDialogFragment(R.layout.dialog_read_book_style),
     }
 
     private fun initData() {
-        binding.cbShareLayout.isChecked = ReadBookConfig.shareLayout
         upView()
     }
 
@@ -106,10 +98,6 @@ class ReadStyleDialog : BaseDialogFragment(R.layout.dialog_read_book_style),
         }
         tvTip.setOnClickListener {
             TipConfigDialog().show(childFragmentManager, "tipConfigDialog")
-        }
-        cbShareLayout.onCheckedChangeListener = { _, isChecked ->
-            ReadBookConfig.shareLayout = isChecked
-            postEvent(EventBus.UP_CONFIG, true)
         }
         dsbTextSize.onChanged = {
             ReadBookConfig.textSize = it + 5

@@ -10,6 +10,13 @@
     <string name="today_no_book">书架空空 · 点「书架」添加第一本书</string>
     <string name="today_no_book_title">还没有在读的书</string>
     <string name="today_swipe_hint">↑ 上滑 · 全部应用</string>
+    <string name="today_swipe_hint_bottom">↑ 上滑 · 全部应用</string>
+    <string name="today_swipe_hint_left">→ 右滑 · 全部应用</string>
+    <string name="today_swipe_hint_right">← 左滑 · 全部应用</string>
+    <string name="today_gesture_title">进入全部应用</string>
+    <string name="today_gesture_bottom">下边缘上滑</string>
+    <string name="today_gesture_left">左边缘右滑</string>
+    <string name="today_gesture_right">右边缘左滑</string>
 
     <string name="today_q_read">继续阅读</string>
     <string name="today_q_shelf">书架</string>

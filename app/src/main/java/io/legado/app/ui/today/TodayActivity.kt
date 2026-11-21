@@ -74,7 +74,8 @@ class TodayActivity : AppCompatActivity() {
     private var downY = 0f
     private var downX = 0f
     private var swipeConsumed = false
-    private var fromBottom = false
+    /** 起点是否落在当前手势方案要求的屏幕边缘带内 */
+    private var fromEdge = false
     private var lastWifiOnline: Boolean? = null
     private var lastSendRunning: Boolean? = null
     /** 听书格子当前是否反色（朗读中） */
@@ -87,6 +88,18 @@ class TodayActivity : AppCompatActivity() {
     companion object {
         private const val KEY_FULLSCREEN = "todayFullscreen"
         private const val KEY_WEB_ADDR = "todayWebAddr"
+
+        /** 进入「全部应用」的手势方案：0 下边缘上滑 / 1 左边缘右滑 / 2 右边缘左滑 */
+        const val KEY_DRAWER_GESTURE = "todayDrawerGesture"
+        const val GESTURE_BOTTOM = 0
+        const val GESTURE_LEFT = 1
+        const val GESTURE_RIGHT = 2
+        /** 边缘触发带宽度占对应屏幕边长的比例 */
+        private const val EDGE_RATIO = 0.18f
+        /** 触发所需最小滑动距离 */
+        private const val SWIPE_MIN_DP = 56
+        /** 允许的侧向偏差，超过视为斜划不触发 */
+        private const val SWIPE_TOLERANCE_DP = 120
     }
 
     private val tickReceiver = object : BroadcastReceiver() {
@@ -160,7 +173,9 @@ class TodayActivity : AppCompatActivity() {
         super.onResume()
         // 兜底：从「全部应用」返回时清掉手势标志，确保桌面触摸立刻恢复可用
         swipeConsumed = false
-        fromBottom = false
+        fromEdge = false
+        // 手势方案可能在设置里改过，回到桌面时应用一次（含底部提示文字）
+        applyDrawerGesture()
         // 朗读可能在后台被暂停/停止，回到桌面同步一次格子状态
         upAloudState()
         if (!syncing) {
@@ -390,30 +405,32 @@ class TodayActivity : AppCompatActivity() {
     }
 
     /**
-     * 底部上滑进入「全部应用」：只有从屏幕底部区域（最下方约 18%）起滑才触发，
-     * 避免在书架/发现/设置按钮附近上滑误开全部应用。其余位置上滑不拦截，
-     * 按钮点击与留白长按全照常工作。
+     * 边缘滑动进入「全部应用」，方案由设置页「进入全部应用」决定：
+     *   0 下边缘上滑 / 1 左边缘右滑 / 2 右边缘左滑。
+     * 只有起点落在对应边缘带（占该边 18%）并朝内滑动超过 56dp 才触发；
+     * 侧向偏差超过 120dp 视为斜划不触发，避免和按钮点击、留白长按抢事件。
      *
      * 注意：swipeConsumed 必须在每次 ACTION_DOWN 重置。
      * 之前在方法开头「if (swipeConsumed) return true」做永久拦截，
-     * 会导致触发一次上滑后，桌面再也收不到新触摸（ACTION_DOWN 也被吞），
+     * 会导致触发一次手势后，桌面再也收不到新触摸（ACTION_DOWN 也被吞），
      * 表现为整个桌面假死。
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val metrics = resources.displayMetrics
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // 新手势开始，恢复可响应状态（防假死的关键）
                 swipeConsumed = false
                 downY = ev.y
                 downX = ev.x
-                fromBottom = ev.y >= resources.displayMetrics.heightPixels * 0.82f
+                fromEdge = when (drawerGesture()) {
+                    GESTURE_LEFT -> ev.x <= metrics.widthPixels * EDGE_RATIO
+                    GESTURE_RIGHT -> ev.x >= metrics.widthPixels * (1 - EDGE_RATIO)
+                    else -> ev.y >= metrics.heightPixels * (1 - EDGE_RATIO)
+                }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!swipeConsumed &&
-                    fromBottom &&
-                    downY - ev.y > dp(56) &&
-                    kotlin.math.abs(downX - ev.x) < dp(120)
-                ) {
+                if (!swipeConsumed && fromEdge && swipedEnough(ev)) {
                     swipeConsumed = true
                     // 让按住的子 View 复原，避免残留按下高亮或误触发点击
                     val cancel = MotionEvent.obtain(ev)
@@ -426,12 +443,40 @@ class TodayActivity : AppCompatActivity() {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 swipeConsumed = false
-                fromBottom = false
+                fromEdge = false
             }
         }
-        // 仅吃掉「同一次上滑手势」判定后的残余事件
+        // 仅吃掉「同一次手势」判定后的残余事件
         if (swipeConsumed) return true
         return super.dispatchTouchEvent(ev)
+    }
+
+    /** 当前手势方案：每次读偏好，设置页改完立即生效 */
+    private fun drawerGesture(): Int =
+        getPrefInt(KEY_DRAWER_GESTURE, GESTURE_BOTTOM)
+
+    /** 是否已达到当前方案要求的滑动方向与距离 */
+    private fun swipedEnough(ev: MotionEvent): Boolean {
+        val dx = ev.x - downX
+        val dy = ev.y - downY
+        val min = dp(SWIPE_MIN_DP)
+        val tolerance = dp(SWIPE_TOLERANCE_DP)
+        return when (drawerGesture()) {
+            GESTURE_LEFT -> dx > min && kotlin.math.abs(dy) < tolerance
+            GESTURE_RIGHT -> -dx > min && kotlin.math.abs(dy) < tolerance
+            else -> -dy > min && kotlin.math.abs(dx) < tolerance
+        }
+    }
+
+    /** 应用当前手势方案：同步底部提示文字的方向 */
+    private fun applyDrawerGesture() {
+        binding.tvSwipeHint.setText(
+            when (drawerGesture()) {
+                GESTURE_LEFT -> R.string.today_swipe_hint_left
+                GESTURE_RIGHT -> R.string.today_swipe_hint_right
+                else -> R.string.today_swipe_hint_bottom
+            }
+        )
     }
 
     /** 从桌面直达书架 / 发现，不再经过带底部导航的旧主界面 */

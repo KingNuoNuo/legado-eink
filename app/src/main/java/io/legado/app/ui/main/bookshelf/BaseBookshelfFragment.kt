@@ -17,6 +17,8 @@ import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
+import io.legado.app.lib.theme.bottomBackground
+import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.cache.CacheActivity
 import io.legado.app.ui.book.group.GroupManageDialog
@@ -69,13 +71,14 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
     abstract fun gotoTop()
 
+    /** D 标准：不再使用系统 options menu 溢出，改在 toolbar 挂自定义 ⋮ 弹窗。 */
     override fun onCompatCreateOptionsMenu(menu: Menu) {
-        menuInflater.inflate(R.menu.main_bookshelf, menu)
+        menu.clear()
     }
 
-    override fun onCompatOptionsItemSelected(item: MenuItem) {
-        super.onCompatOptionsItemSelected(item)
-        when (item.itemId) {
+    /** 供 D 菜单复用的功能分发（与原来 onCompatOptionsItemSelected 完全一致）。 */
+    private fun handleBookshelfMenu(itemId: Int) {
+        when (itemId) {
             R.id.menu_remote -> startActivity<RemoteBookActivity>()
             R.id.menu_search -> startActivity<SearchActivity>()
             R.id.menu_update_toc -> activityViewModel.upToc(books)
@@ -101,6 +104,49 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
             R.id.menu_import_bookshelf -> importBookshelfAlert(groupId)
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
+        }
+    }
+
+    override fun onCompatOptionsItemSelected(item: MenuItem) {
+        super.onCompatOptionsItemSelected(item)
+        handleBookshelfMenu(item.itemId)
+    }
+
+    /** 在 toolbar 上挂 D 标准右上角菜单（13 项全保留，功能不删减）。 */
+    protected fun attachBookshelfDMenu(toolbar: androidx.appcompat.widget.Toolbar) {
+        val ctx = toolbar.context
+        val overflow = android.widget.TextView(ctx).apply {
+            text = "⋮"
+            textSize = 24f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(ctx.getPrimaryTextColor(ColorUtils.isColorLight(ctx.bottomBackground)))
+            setBackgroundResource(R.drawable.bg_touch_frame_d)
+            layoutParams = androidx.appcompat.widget.Toolbar.LayoutParams(
+                44.dpToPx(), 44.dpToPx(), android.view.Gravity.END
+            )
+        }
+        toolbar.addView(overflow)
+        val labelToId = listOf(
+            R.string.search to R.id.menu_search,
+            R.string.update_toc to R.id.menu_update_toc,
+            R.string.book_local to R.id.menu_add_local,
+            R.string.add_remote_book to R.id.menu_remote,
+            R.string.add_url to R.id.menu_add_url,
+            R.string.bookshelf_management to R.id.menu_bookshelf_manage,
+            R.string.cache_export to R.id.menu_download,
+            R.string.group_manage to R.id.menu_group_manage,
+            R.string.bookshelf_layout to R.id.menu_bookshelf_layout,
+            R.string.export_bookshelf to R.id.menu_export_bookshelf,
+            R.string.import_bookshelf to R.id.menu_import_bookshelf,
+            R.string.log to R.id.menu_log
+        )
+        overflow.setOnClickListener {
+            val items = labelToId.map { (label, id) ->
+                io.legado.app.ui.widget.eink.EinkDMenu.Item(getString(label)) {
+                    handleBookshelfMenu(id)
+                }
+            }
+            io.legado.app.ui.widget.eink.EinkDMenu.show(ctx, getString(R.string.bookshelf), items)
         }
     }
 

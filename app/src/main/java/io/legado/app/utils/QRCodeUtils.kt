@@ -23,7 +23,6 @@ import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import com.king.zxing.DecodeFormatManager
 import java.util.EnumMap
 import kotlin.math.max
 
@@ -33,6 +32,15 @@ object QRCodeUtils {
 
     const val DEFAULT_REQ_WIDTH = 480
     const val DEFAULT_REQ_HEIGHT = 640
+
+    private val allDecodeHints = decodeHints(BarcodeFormat.values().asList())
+    private val qrDecodeHints = decodeHints(listOf(BarcodeFormat.QR_CODE))
+
+    private fun decodeHints(formats: List<BarcodeFormat>): Map<DecodeHintType?, Any?> = mapOf(
+        DecodeHintType.POSSIBLE_FORMATS to formats,
+        DecodeHintType.TRY_HARDER to true,
+        DecodeHintType.CHARACTER_SET to "UTF-8"
+    )
 
     /**
      * 生成二维码
@@ -175,7 +183,7 @@ object QRCodeUtils {
         bitmap: Bitmap,
         reqWidth: Int = DEFAULT_REQ_WIDTH,
         reqHeight: Int = DEFAULT_REQ_HEIGHT,
-        hints: Map<DecodeHintType?, Any?> = DecodeFormatManager.ALL_HINTS
+        hints: Map<DecodeHintType?, Any?> = allDecodeHints
     ): String? {
         val result = parseCodeResult(bitmap, reqWidth, reqHeight, hints)
         return result?.text
@@ -191,7 +199,7 @@ object QRCodeUtils {
         bitmap: Bitmap,
         reqWidth: Int = DEFAULT_REQ_WIDTH,
         reqHeight: Int = DEFAULT_REQ_HEIGHT,
-        hints: Map<DecodeHintType?, Any?> = DecodeFormatManager.ALL_HINTS
+        hints: Map<DecodeHintType?, Any?> = allDecodeHints
     ): Result? {
         if (bitmap.width > reqWidth || bitmap.height > reqHeight) {
             val bm = bitmap.resizeAndRecycle(reqWidth, reqHeight)
@@ -250,7 +258,7 @@ object QRCodeUtils {
         reqWidth: Int = DEFAULT_REQ_WIDTH,
         reqHeight: Int = DEFAULT_REQ_HEIGHT
     ): Result? {
-        return parseCodeResult(bitmapPath, reqWidth, reqHeight, DecodeFormatManager.QR_CODE_HINTS)
+        return parseCodeResult(bitmapPath, reqWidth, reqHeight, qrDecodeHints)
     }
 
     /**
@@ -262,7 +270,7 @@ object QRCodeUtils {
         bitmapPath: String?,
         reqWidth: Int = DEFAULT_REQ_WIDTH,
         reqHeight: Int = DEFAULT_REQ_HEIGHT,
-        hints: Map<DecodeHintType?, Any?> = DecodeFormatManager.ALL_HINTS
+        hints: Map<DecodeHintType?, Any?> = allDecodeHints
     ): String? {
         return parseCodeResult(bitmapPath, reqWidth, reqHeight, hints)?.text
     }
@@ -279,7 +287,7 @@ object QRCodeUtils {
         bitmapPath: String?,
         reqWidth: Int = DEFAULT_REQ_WIDTH,
         reqHeight: Int = DEFAULT_REQ_HEIGHT,
-        hints: Map<DecodeHintType?, Any?> = DecodeFormatManager.ALL_HINTS
+        hints: Map<DecodeHintType?, Any?> = allDecodeHints
     ): Result? {
         var result: Result? = null
         val reader = MultiFormatReader()

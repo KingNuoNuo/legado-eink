@@ -15,7 +15,7 @@ import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import android.view.animation.Animation
 import android.widget.FrameLayout
 import android.widget.SeekBar
-import androidx.appcompat.widget.PopupMenu
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import io.legado.app.R
@@ -30,6 +30,7 @@ import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.*
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.info.BookInfoActivity
+import io.legado.app.ui.today.EinkRefresh
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.ui.widget.seekbar.SeekBarChangeListener
 import io.legado.app.utils.*
@@ -42,6 +43,13 @@ class ReadMenu @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
+    companion object {
+        /** 亮度按钮步进（约 10%），范围 1..255 */
+        private const val BRIGHTNESS_STEP = 26
+        private const val BRIGHTNESS_MIN = 1
+        private const val BRIGHTNESS_MAX = 255
+    }
+
     var cnaShowMenu: Boolean = false
     private val callBack: CallBack get() = activity as CallBack
     private val binding = ViewReadMenuBinding.inflate(LayoutInflater.from(context), this, true)
@@ -83,27 +91,71 @@ class ReadMenu @JvmOverloads constructor(
             PreferKey.showBrightnessView,
             true
         )
-    private val sourceMenu by lazy {
-        PopupMenu(context, binding.tvSourceAction).apply {
-            inflate(R.menu.book_read_source)
-            setOnMenuItemClickListener {
-                when (it.itemId) {
-                    R.id.menu_login -> callBack.showLogin()
-                    R.id.menu_chapter_pay -> callBack.payAction()
-                    R.id.menu_edit_source -> callBack.openSourceEditActivity()
-                    R.id.menu_disable_source -> callBack.disableSource()
-                }
-                true
+    /** D 标准书源操作小窗：2dp 圆角外框 + 标题下划线，动态显隐与原来一致。 */
+    private fun showSourceMenu() {
+        val hasLogin = !ReadBook.bookSource?.loginUrl.isNullOrEmpty()
+        val canPay = hasLogin && ReadBook.curTextChapter?.isVip == true
+                && ReadBook.curTextChapter?.isPay != true
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        if (hasLogin) items.add(context.getString(R.string.login) to { callBack.showLogin() })
+        if (canPay) items.add(context.getString(R.string.chapter_pay) to { callBack.payAction() })
+        items.add(context.getString(R.string.edit_book_source) to { callBack.openSourceEditActivity() })
+        items.add(context.getString(R.string.disable_book_source) to { callBack.disableSource() })
+
+        val ink = context.getPrimaryTextColor(ColorUtils.isColorLight(context.bottomBackground))
+        val root = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(12.dpToPx(), 6.dpToPx(), 12.dpToPx(), 8.dpToPx())
+            setBackgroundResource(R.drawable.bg_eink_panel_d)
+        }
+        val title = android.widget.TextView(context).apply {
+            text = context.getString(R.string.book_source)
+            textSize = 17f
+            setTextColor(ink)
+            setPadding(6.dpToPx(), 4.dpToPx(), 6.dpToPx(), 6.dpToPx())
+        }
+        val titleWrap = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(title, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 36.dpToPx()))
+            addView(android.view.View(context).apply { setBackgroundResource(R.drawable.bg_eink_title_underline) },
+                android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
+        }
+        root.addView(titleWrap, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(context).setView(root).create()
+        items.forEachIndexed { index, (label, action) ->
+            val row = android.widget.TextView(context).apply {
+                text = label
+                textSize = 16f
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(8.dpToPx(), 0, 8.dpToPx(), 0)
+                setTextColor(ink)
+                setBackgroundResource(R.drawable.bg_touch_frame_d)
+            }
+            root.addView(row, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 44.dpToPx()))
+            if (index < items.lastIndex) {
+                root.addView(android.view.View(context).apply { setBackgroundColor(context.getColor(R.color.today_ink)) },
+                    android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1.dpToPx()))
+            }
+            EinkRefresh.attachTap(row, EinkRefresh.Feedback.ROW) {
+                dialog.dismiss()
+                action()
             }
         }
+        dialog.setOnShowListener {
+            dialog.window?.run {
+                setBackgroundDrawableResource(R.drawable.bg_eink_panel_d)
+                setDimAmount(0f)
+            }
+        }
+        dialog.show()
     }
     private val menuInListener = object : Animation.AnimationListener {
         override fun onAnimationStart(animation: Animation) {
-            binding.tvSourceAction.text =
-                ReadBook.bookSource?.bookSourceName ?: context.getString(R.string.book_source)
-            binding.tvSourceAction.isGone = ReadBook.isLocalBook
+            // 方案 A：书源名留在顶栏第一行；亮度过按钮组控制，不再有侧边竖条
+            binding.tvSourceAction.isGone = false
+            upBrightnessText()
             callBack.upSystemUiVisibility()
-            binding.llBrightness.visible(showBrightnessView)
         }
 
         @SuppressLint("RtlHardcoded")
@@ -115,7 +167,6 @@ class ReadMenu @JvmOverloads constructor(
                     0
                 }
             binding.run {
-                vwMenuBg.setOnClickListener { runMenuOut() }
                 root.padding = 0
                 when (activity?.navigationBarGravity) {
                     Gravity.BOTTOM -> root.bottomPadding = navigationBarHeight
@@ -132,9 +183,8 @@ class ReadMenu @JvmOverloads constructor(
         override fun onAnimationRepeat(animation: Animation) = Unit
     }
     private val menuOutListener = object : Animation.AnimationListener {
-        override fun onAnimationStart(animation: Animation) {
-            binding.vwMenuBg.setOnClickListener(null)
-        }
+        // 墨水屏：不再有全屏点击关闭层，无需在此解绑点击
+        override fun onAnimationStart(animation: Animation) = Unit
 
         override fun onAnimationEnd(animation: Animation) {
             this@ReadMenu.invisible()
@@ -155,11 +205,6 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     private fun initView(reset: Boolean = false) = binding.run {
-        if (AppConfig.isNightTheme) {
-            fabNightTheme.setImageResource(R.drawable.ic_daytime)
-        } else {
-            fabNightTheme.setImageResource(R.drawable.ic_brightness)
-        }
         initAnimation()
         if (immersiveMenu) {
             val lightTextColor = ColorUtils.withAlpha(ColorUtils.lightenColor(textColor), 0.75f)
@@ -177,19 +222,12 @@ class ReadMenu @JvmOverloads constructor(
             tvChapterName.setTextColor(textColor)
             tvChapterUrl.setTextColor(textColor)
         }
-        val brightnessBackground = GradientDrawable()
-        brightnessBackground.cornerRadius = 5F.dpToPx()
-        brightnessBackground.setColor(ColorUtils.adjustAlpha(bgColor, 0.5f))
-        llBrightness.background = brightnessBackground
-        llBottomBg.setBackgroundColor(bgColor)
-        fabSearch.backgroundTintList = bottomBackgroundList
-        fabSearch.setColorFilter(textColor)
-        fabAutoPage.backgroundTintList = bottomBackgroundList
-        fabAutoPage.setColorFilter(textColor)
-        fabReplaceRule.backgroundTintList = bottomBackgroundList
-        fabReplaceRule.setColorFilter(textColor)
-        fabNightTheme.backgroundTintList = bottomBackgroundList
-        fabNightTheme.setColorFilter(textColor)
+        // 方案 A：书名 / 换源 / 刷新 / 缓存 等 toolbar 内容隐藏，功能收进底部「更多」列表
+        titleBar.toolbar.isVisible = false
+        // llBottomBg 背景交给布局里的 bg_eink_panel_top（顶部 2dp 黑线代替阴影），此处不再覆盖
+        // 触控反馈由布局的 bg_touch_frame 提供按下 2dp 黑框，不再用状态色 selector
+        // 墨水屏：显式「关闭」按钮替代原「点击空白处关闭」
+        tvMenuClose.setOnClickListener { runMenuOut() }
         tvPre.setTextColor(textColor)
         tvNext.setTextColor(textColor)
         ivCatalog.setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
@@ -200,17 +238,15 @@ class ReadMenu @JvmOverloads constructor(
         tvFont.setTextColor(textColor)
         ivSetting.setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
         tvSetting.setTextColor(textColor)
-        vwBg.setOnClickListener(null)
-        llBrightness.setOnClickListener(null)
-        seekBrightness.post {
-            seekBrightness.progress = AppConfig.readBrightness
-        }
+        // 亮度：滑条改为「− 亮度 xx% +」按钮组
+        tvBrightnessMinus.setOnClickListener { stepBrightness(-BRIGHTNESS_STEP) }
+        tvBrightnessPlus.setOnClickListener { stepBrightness(BRIGHTNESS_STEP) }
+        upBrightnessText()
         if (AppConfig.showReadTitleBarAddition) {
             titleBarAddition.visible()
         } else {
             titleBarAddition.gone()
         }
-        upBrightnessVwPos()
     }
 
     fun reset() {
@@ -244,14 +280,25 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     fun upBrightnessState() {
-        if (brightnessAuto()) {
-            binding.ivBrightnessAuto.setColorFilter(context.accentColor)
-            binding.seekBrightness.isEnabled = false
-        } else {
-            binding.ivBrightnessAuto.setColorFilter(context.buttonDisabledColor)
-            binding.seekBrightness.isEnabled = true
-        }
+        // 方案 A：亮度改用「−/+」按钮，不再有自动亮度图标与滑条
         setScreenBrightness(AppConfig.readBrightness.toFloat())
+        upBrightnessText()
+    }
+
+    /** 亮度按钮：按 10% 步进（1..255） */
+    private fun stepBrightness(delta: Int) {
+        val next = (AppConfig.readBrightness + delta)
+            .coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+        if (next == AppConfig.readBrightness) return
+        AppConfig.readBrightness = next
+        setScreenBrightness(next.toFloat())
+        upBrightnessText()
+        EinkRefresh.partial(binding.tvBrightnessValue)
+    }
+
+    private fun upBrightnessText() {
+        binding.tvBrightnessValue.text =
+            "${(AppConfig.readBrightness * 100f / BRIGHTNESS_MAX).toInt()}%"
     }
 
     /**
@@ -271,29 +318,23 @@ class ReadMenu @JvmOverloads constructor(
         }
     }
 
-    fun runMenuIn(anim: Boolean = false) {
+    /** 墨水屏：菜单只有两态显隐，不做位移/淡入；anim 参数保留以兼容调用点 */
+    fun runMenuIn(@Suppress("UNUSED_PARAMETER") anim: Boolean = false) {
         this.visible()
         binding.titleBar.visible()
         binding.bottomMenu.visible()
-        if (anim) {
-            binding.titleBar.startAnimation(menuTopIn)
-            binding.bottomMenu.startAnimation(menuBottomIn)
-        } else {
-            menuInListener.onAnimationStart(menuBottomIn)
-            menuInListener.onAnimationEnd(menuBottomIn)
-        }
+        menuInListener.onAnimationStart(menuBottomIn)
+        menuInListener.onAnimationEnd(menuBottomIn)
     }
 
-    fun runMenuOut(anim: Boolean = false, onMenuOutEnd: (() -> Unit)? = null) {
+    fun runMenuOut(
+        @Suppress("UNUSED_PARAMETER") anim: Boolean = false,
+        onMenuOutEnd: (() -> Unit)? = null
+    ) {
         this.onMenuOutEnd = onMenuOutEnd
         if (this.isVisible) {
-            if (anim) {
-                binding.titleBar.startAnimation(menuTopOut)
-                binding.bottomMenu.startAnimation(menuBottomOut)
-            } else {
-                menuOutListener.onAnimationStart(menuBottomOut)
-                menuOutListener.onAnimationEnd(menuBottomOut)
-            }
+            menuOutListener.onAnimationStart(menuBottomOut)
+            menuOutListener.onAnimationEnd(menuBottomOut)
         }
     }
 
@@ -342,92 +383,16 @@ class ReadMenu @JvmOverloads constructor(
         }
         tvChapterName.setOnClickListener(chapterViewClickListener)
         tvChapterName.setOnLongClickListener(chapterViewLongClickListener)
-        tvChapterUrl.setOnClickListener(chapterViewClickListener)
-        tvChapterUrl.setOnLongClickListener(chapterViewLongClickListener)
-        //书源操作
+        // 网址整行可点（40dp 触控区）
+        llChapterUrl.setOnClickListener(chapterViewClickListener)
+        llChapterUrl.setOnLongClickListener(chapterViewLongClickListener)
+        //书源操作（D 标准小窗）
         tvSourceAction.onClick {
-            sourceMenu.menu.findItem(R.id.menu_login).isVisible =
-                !ReadBook.bookSource?.loginUrl.isNullOrEmpty()
-            sourceMenu.menu.findItem(R.id.menu_chapter_pay).isVisible =
-                !ReadBook.bookSource?.loginUrl.isNullOrEmpty()
-                        && ReadBook.curTextChapter?.isVip == true
-                        && ReadBook.curTextChapter?.isPay != true
-            sourceMenu.show()
+            showSourceMenu()
         }
-        //亮度跟随
-        ivBrightnessAuto.setOnClickListener {
-            context.putPrefBoolean("brightnessAuto", !brightnessAuto())
-            upBrightnessState()
-        }
-        //亮度调节
-        seekBrightness.setOnSeekBarChangeListener(object : SeekBarChangeListener {
+        // 方案 A：亮度滑条与章节进度滑条已删除（亮度改按钮，进度看页脚页码）
 
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    setScreenBrightness(progress.toFloat())
-                }
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                AppConfig.readBrightness = seekBar.progress
-            }
-
-        })
-        vwBrightnessPosAdjust.setOnClickListener {
-            AppConfig.brightnessVwPos = !AppConfig.brightnessVwPos
-            upBrightnessVwPos()
-        }
-        //阅读进度
-        seekReadPage.setOnSeekBarChangeListener(object : SeekBarChangeListener {
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                when (AppConfig.progressBarBehavior) {
-                    "page" -> ReadBook.skipToPage(seekBar.progress)
-                    "chapter" -> {
-                        if (confirmSkipToChapter) {
-                            callBack.skipToChapter(seekBar.progress)
-                        } else {
-                            context.alert("章节跳转确认", "确定要跳转章节吗？") {
-                                yesButton {
-                                    confirmSkipToChapter = true
-                                    callBack.skipToChapter(seekBar.progress)
-                                }
-                                noButton {
-                                    upSeekBar()
-                                }
-                                onCancelled {
-                                    upSeekBar()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-        })
-
-        //搜索
-        fabSearch.setOnClickListener {
-            runMenuOut {
-                callBack.openSearchActivity(null)
-            }
-        }
-
-        //自动翻页
-        fabAutoPage.setOnClickListener {
-            runMenuOut {
-                callBack.autoPage()
-            }
-        }
-
-        //替换
-        fabReplaceRule.setOnClickListener { callBack.openReplaceRule() }
-
-        //夜间模式
-        fabNightTheme.setOnClickListener {
-            AppConfig.isNightTheme = !AppConfig.isNightTheme
-            ThemeConfig.applyDayNight(context)
-        }
+        // 搜索 / 自动翻页 / 替换 / 夜间 已并入底部「更多」列表，这里不再各占一个图标
 
         //上一章
         tvPre.setOnClickListener { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
@@ -460,12 +425,89 @@ class ReadMenu @JvmOverloads constructor(
             }
         }
 
-        //设置
-        llSetting.setOnClickListener {
-            runMenuOut {
-                callBack.showMoreSetting()
+        //更多（原「设置」入口 + 搜索/自动翻页/替换/夜间）
+        llSetting.setOnClickListener { showMoreMenu() }
+    }
+
+    /** D 标准操作面板：2dp 圆角外框、标题下划线、紧凑行距、整行反色按压反馈。 */
+    private fun showMoreMenu() {
+        val entries = listOf(
+            context.getString(R.string.search_content),
+            context.getString(R.string.auto_next_page),
+            context.getString(R.string.replace_rule_title),
+            context.getString(R.string.change_origin),
+            context.getString(R.string.refresh),
+            context.getString(R.string.offline_cache),
+            context.getString(R.string.bookmark_add),
+            context.getString(R.string.setting)
+        )
+        val ink = context.getPrimaryTextColor(ColorUtils.isColorLight(context.bottomBackground))
+        val root = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(16.dpToPx(), 8.dpToPx(), 16.dpToPx(), 12.dpToPx())
+            setBackgroundResource(R.drawable.bg_eink_panel_d)
+        }
+        val title = android.widget.TextView(context).apply {
+            text = context.getString(R.string.more)
+            textSize = 20f
+            setTextColor(ink)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8.dpToPx(), 8.dpToPx(), 8.dpToPx(), 12.dpToPx())
+        }
+        val titleWrap = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(title, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 48.dpToPx()))
+            addView(android.view.View(context).apply { setBackgroundResource(R.drawable.bg_eink_title_underline) },
+                android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
+        }
+        root.addView(titleWrap, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        val scroll = android.widget.ScrollView(context).apply {
+            isFillViewport = true
+            overScrollMode = android.view.View.OVER_SCROLL_NEVER
+        }
+        val rows = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        scroll.addView(rows, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(scroll, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(context).setView(root).create()
+        entries.forEachIndexed { index, label ->
+            val row = android.widget.TextView(context).apply {
+                text = label
+                textSize = 18f
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12.dpToPx(), 0, 12.dpToPx(), 0)
+                setTextColor(ink)
+                setBackgroundResource(R.drawable.bg_touch_frame_d)
+            }
+            rows.addView(row, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 44.dpToPx()))
+            if (index < entries.lastIndex) {
+                rows.addView(android.view.View(context).apply { setBackgroundColor(context.getColor(R.color.today_ink)) },
+                    android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1.dpToPx()))
+            }
+            EinkRefresh.attachTap(row, EinkRefresh.Feedback.ROW) {
+                dialog.dismiss()
+                when (index) {
+                    0 -> runMenuOut { callBack.openSearchActivity(null) }
+                    1 -> runMenuOut { callBack.autoPage() }
+                    2 -> callBack.openReplaceRule()
+                    3 -> runMenuOut { callBack.changeSource() }
+                    4 -> runMenuOut { callBack.refreshChapter() }
+                    5 -> runMenuOut { callBack.openDownloadDialog() }
+                    6 -> runMenuOut { callBack.callAddBookmark() }
+                    else -> runMenuOut { callBack.showMoreSetting() }
+                }
             }
         }
+        dialog.setOnShowListener {
+            dialog.window?.run {
+                setBackgroundDrawableResource(R.drawable.bg_eink_panel_d)
+                setDimAmount(0f)
+                setGravity(Gravity.BOTTOM)
+                setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (context.resources.displayMetrics.heightPixels * 0.72f).toInt())
+            }
+        }
+        dialog.show()
     }
 
     private fun initAnimation() {
@@ -474,70 +516,42 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     fun upBookView() {
-        binding.titleBar.title = ReadBook.book?.name
+        // 方案 A 顶栏三行：书源 / 章节名 / 网址（网址整行可点）
+        binding.titleBar.title = ""
+        binding.tvSourceAction.text =
+            ReadBook.bookSource?.bookSourceName ?: context.getString(R.string.book_source)
+        binding.tvSourceAction.isGone = ReadBook.isLocalBook
         ReadBook.curTextChapter?.let {
             binding.tvChapterName.text = it.title
             binding.tvChapterName.visible()
-            if (!ReadBook.isLocalBook) {
-                binding.tvChapterUrl.text = it.chapter.getAbsoluteURL()
-                binding.tvChapterUrl.visible()
+            if (ReadBook.isLocalBook) {
+                binding.llChapterUrl.gone()
             } else {
-                binding.tvChapterUrl.gone()
+                binding.tvChapterUrl.text = it.chapter.getAbsoluteURL()
+                // tvChapterUrl 可能在「无章节」分支被 gone 过，这里必须显式恢复
+                binding.tvChapterUrl.visible()
+                binding.llChapterUrl.visible()
             }
             upSeekBar()
             binding.tvPre.isEnabled = ReadBook.durChapterIndex != 0
             binding.tvNext.isEnabled = ReadBook.durChapterIndex != ReadBook.chapterSize - 1
         } ?: let {
             binding.tvChapterName.gone()
-            binding.tvChapterUrl.gone()
+            binding.llChapterUrl.gone()
         }
     }
 
-    fun upSeekBar() {
-        binding.seekReadPage.apply {
-            when (AppConfig.progressBarBehavior) {
-                "page" -> {
-                    ReadBook.curTextChapter?.let {
-                        max = it.pageSize.minus(1)
-                        progress = ReadBook.durPageIndex
-                    }
-                }
+    /** 方案 A：章节进度滑条已删除，页码改由页脚显示 */
+    fun upSeekBar() = Unit
 
-                "chapter" -> {
-                    max = ReadBook.chapterSize - 1
-                    progress = ReadBook.durChapterIndex
-                }
-            }
-        }
-    }
+    fun setSeekPage(seek: Int) = Unit
 
-    fun setSeekPage(seek: Int) {
-        binding.seekReadPage.progress = seek
-    }
-
-    fun setAutoPage(autoPage: Boolean) = binding.run {
-        if (autoPage) {
-            fabAutoPage.setImageResource(R.drawable.ic_auto_page_stop)
-            fabAutoPage.contentDescription = context.getString(R.string.auto_next_page_stop)
-        } else {
-            fabAutoPage.setImageResource(R.drawable.ic_auto_page)
-            fabAutoPage.contentDescription = context.getString(R.string.auto_next_page)
-        }
-        fabAutoPage.setColorFilter(textColor)
+    fun setAutoPage(autoPage: Boolean) {
+        // 自动翻页入口已并入「更多」列表，状态由 ReadBook 侧维护，菜单不再切换图标
     }
 
     private fun upBrightnessVwPos() {
-        if (AppConfig.brightnessVwPos) {
-            binding.root.modifyBegin()
-                .clear(R.id.ll_brightness, ConstraintModify.Anchor.LEFT)
-                .rightToRightOf(R.id.ll_brightness, R.id.vw_menu_root)
-                .commit()
-        } else {
-            binding.root.modifyBegin()
-                .clear(R.id.ll_brightness, ConstraintModify.Anchor.RIGHT)
-                .leftToLeftOf(R.id.ll_brightness, R.id.vw_menu_root)
-                .commit()
-        }
+        // 方案 A：左侧亮度竖条已删除，不再需要左右换位
     }
 
     interface CallBack {
@@ -556,6 +570,12 @@ class ReadMenu @JvmOverloads constructor(
         fun payAction()
         fun disableSource()
         fun skipToChapter(index: Int)
+
+        // 方案 A：toolbar 隐藏后，这些入口改从底部「更多」列表进入
+        fun changeSource()
+        fun refreshChapter()
+        fun openDownloadDialog()
+        fun callAddBookmark()
     }
 
 }

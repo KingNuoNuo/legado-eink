@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    D3 扁框：视觉高 32dp、圆角 8dp、1dp 黑边。
+    用 layer-list 上下各缩进 6dp，外层 view 仍是 44dp 高，
+    保证按钮触控区 ≥44dp（墨水屏规范），只是描边看起来是扁的。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="6dp" android:bottom="6dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+            <stroke android:width="1dp" android:color="#FF000000" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+</layer-list>

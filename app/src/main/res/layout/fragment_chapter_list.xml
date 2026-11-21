@@ -18,7 +18,7 @@
         android:id="@+id/ll_chapter_base_info"
         android:layout_width="match_parent"
         android:layout_height="36dp"
-        android:background="@color/background"
+        android:background="@drawable/bg_eink_panel_d"
         android:paddingLeft="10dp"
         android:paddingRight="10dp"
         android:gravity="center_vertical"

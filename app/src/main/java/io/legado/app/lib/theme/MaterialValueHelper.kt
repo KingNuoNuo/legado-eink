@@ -125,19 +125,13 @@ val Context.isDarkTheme: Boolean
 val Fragment.isDarkTheme: Boolean
     get() = requireContext().isDarkTheme
 
+/**
+ * 墨水屏：控件阴影（elevation）恒为 0。
+ * 电子纸上位移阴影既无平面层次意义，又会在局刷时留残影；
+ * 层次改用 1~2dp 黑/灰描边表达。AppConfig.elevation 偏好项保留但不再参与渲染。
+ */
 val Context.elevation: Float
-    @SuppressLint("PrivateResource")
-    get() {
-        return if (AppConfig.elevation < 0) {
-            ThemeUtils.resolveFloat(
-                this,
-                android.R.attr.elevation,
-                resources.getDimension(com.google.android.material.R.dimen.design_appbar_elevation)
-            )
-        } else {
-            AppConfig.elevation.toFloat().dpToPx()
-        }
-    }
+    get() = 0f
 
 val Context.filletBackground: GradientDrawable
     get() {

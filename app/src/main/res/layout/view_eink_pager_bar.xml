@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 全局统一按钮翻页条：上一页 | 页码 | 下一页，样式由 EinkPagerStyle / EinkListPager 接管。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/eink_pager_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@id/eink_pager_prev"
+        android:layout_width="72dp"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:text="上一页"
+        android:textColor="@color/today_ink"
+        android:textSize="16sp"
+        android:background="@drawable/bg_touch_frame_d"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
+        android:id="@id/eink_pager_page"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:textColor="@color/today_ink"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@id/eink_pager_next"
+        android:layout_width="72dp"
+        android:layout_height="44dp"
+        android:gravity="center"
+        android:text="下一页"
+        android:textColor="@color/today_ink"
+        android:textSize="16sp"
+        android:background="@drawable/bg_touch_frame_d"
+        android:clickable="true"
+        android:focusable="true" />
+
+</LinearLayout>

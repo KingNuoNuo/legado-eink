@@ -29,6 +29,8 @@ class EinkListPager(
     private var page = 0
     private var itemCount = 0
     private var pageSize = 1
+    /** 已应用的分页条样式，改动时才重排 */
+    private var appliedStyle = -1
     private var observer: RecyclerView.AdapterDataObserver? = null
 
     init {
@@ -106,10 +108,16 @@ class EinkListPager(
     }
 
     private fun render() {
+        // 分页条样式（设置里可改）：变了才重排，避免每次翻页都重建子 View
+        val style = io.legado.app.ui.widget.eink.EinkPagerStyle.current(tvPage.context)
+        if (style != appliedStyle) {
+            appliedStyle = style
+            io.legado.app.ui.widget.eink.EinkPagerStyle.apply(tvPage, btnPrev, btnNext, style)
+        }
         tvPage.text = String.format(Locale.CHINA, "%d / %d", page + 1, pages)
-        // A4：不用透明度表示状态，禁用态改用浅灰字
-        btnPrev.setTextColor(if (page > 0) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
-        btnNext.setTextColor(if (page < pages - 1) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
+        // 禁用态只让对应箭头变灰，胶囊轮廓和分隔线保持黑色。
+        io.legado.app.ui.widget.eink.EinkPagerStyle.setEnabled(btnPrev, page > 0)
+        io.legado.app.ui.widget.eink.EinkPagerStyle.setEnabled(btnNext, page < pages - 1)
         if (itemCount > 0) {
             recyclerView.scrollToPosition((page * pageSize).coerceAtMost(itemCount - 1))
         }

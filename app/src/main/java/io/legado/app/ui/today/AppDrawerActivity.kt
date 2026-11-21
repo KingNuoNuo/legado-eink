@@ -5,13 +5,16 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import io.legado.app.base.AppContextWrapper
 import io.legado.app.constant.EventBus
 import io.legado.app.databinding.ActivityAppDrawerBinding
 import io.legado.app.databinding.ItemDrawerAppBinding
 import io.legado.app.databinding.ItemTodayAppBinding
+import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.observeEvent
+import io.legado.app.ui.widget.eink.EinkPagerStyle
 import java.util.Locale
 
 /**
@@ -38,6 +41,21 @@ class AppDrawerActivity : AppCompatActivity() {
     private var sortMode = false
     private val orderPrefs by lazy { getSharedPreferences("today_drawer", MODE_PRIVATE) }
 
+    companion object {
+        /** 与 TodayActivity 共用同一个全屏偏好 */
+        private const val KEY_FULLSCREEN = "todayFullscreen"
+    }
+
+    /** 已应用的分页条样式，设置改动后才重排 */
+    private var appliedPagerStyle = -1
+
+    private fun applyPagerStyle() {
+        val style = EinkPagerStyle.current(this)
+        if (style == appliedPagerStyle) return
+        appliedPagerStyle = style
+        EinkPagerStyle.apply(binding.tvPage, binding.btnPrev, binding.btnNext, style)
+    }
+
     /** 应用被安装/卸载后即时刷新，不必等 onResume（卸载确认页返回时机不固定） */
     private val packageReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: Intent) {
@@ -59,6 +77,7 @@ class AppDrawerActivity : AppCompatActivity() {
         binding = ActivityAppDrawerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         overridePendingTransition(0, 0)
+        applyFullscreen()
 
         loadApps()
         bindControls()
@@ -83,12 +102,27 @@ class AppDrawerActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 设置里可能刚改过全屏开关，回到这里再应用一次
+        applyFullscreen()
         // 从系统卸载确认页返回时包列表已变化，这里重新扫描并重排当前页
         val before = entries.size
         loadApps()
         if (entries.size != before) {
             page = 0
             render()
+        }
+    }
+
+    /**
+     * 与桌面保持一致的全屏：桌面开启「全屏」时，全部应用界面也不能留状态栏，
+     * 否则从桌面滑进来会出现状态栏闪一下、并且整体下移 24dp。
+     * API 27 上 FLAG_FULLSCREEN 是同步可靠的写法（兼容层的 hide() 冷启动会被忽略）。
+     */
+    private fun applyFullscreen() {
+        if (getPrefBoolean(KEY_FULLSCREEN, false)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         }
     }
 
@@ -219,13 +253,12 @@ class AppDrawerActivity : AppCompatActivity() {
         pageSize = calcPageSize()
         val pages = ((entries.size + pageSize - 1) / pageSize).coerceAtLeast(1)
         page = page.coerceIn(0, pages - 1)
+        applyPagerStyle()
         binding.tvCount.text = "${entries.size} 项"
         binding.tvPage.text = "${page + 1} / $pages"
-        // 与其他列表一致：禁用态用浅灰字，不用透明度
-        binding.btnPrev.setTextColor(if (page > 0) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
-        binding.btnNext.setTextColor(
-            if (page < pages - 1) 0xFF000000.toInt() else 0xFFBBBBBB.toInt()
-        )
+        // 禁用态只让对应箭头变灰，胶囊轮廓和分隔线保持黑色。
+        EinkPagerStyle.setEnabled(binding.btnPrev, page > 0)
+        EinkPagerStyle.setEnabled(binding.btnNext, page < pages - 1)
         binding.tvSort.text = if (sortMode) "完成" else "排序"
 
         binding.llRows.removeAllViews()
@@ -245,7 +278,8 @@ class AppDrawerActivity : AppCompatActivity() {
                 EinkRefresh.attachTapWithLongPress(
                     view = row.root,
                     onClick = { runCatching { startActivity(entry.launchIntent) } },
-                    onLongClick = { confirmUninstall(entry) }
+                    onLongClick = { confirmUninstall(entry) },
+                    feedback = EinkRefresh.Feedback.ROW
                 )
             }
             if (sortMode) {

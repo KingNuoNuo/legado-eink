@@ -13,6 +13,9 @@ import androidx.appcompat.widget.SearchView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentPagerAdapter
 import io.legado.app.ui.widget.eink.EinkTabs
+import io.legado.app.ui.widget.eink.EinkDMenu
+import io.legado.app.lib.theme.bottomBackground
+import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.Book
@@ -64,6 +67,42 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
         intent.getStringExtra("bookUrl")?.let {
             viewModel.initBook(it)
         }
+        // D 标准：右上角 ⋮ 改自定义弹窗（按当前 tab 动态列项，功能不删减）
+        val toolbar = binding.titleBar.toolbar
+        val overflow = android.widget.TextView(this).apply {
+            text = "⋮"
+            textSize = 24f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(getPrimaryTextColor(ColorUtils.isColorLight(bottomBackground)))
+            setBackgroundResource(R.drawable.bg_touch_frame_d)
+            layoutParams = androidx.appcompat.widget.Toolbar.LayoutParams(
+                44.dpToPx(), 44.dpToPx(), android.view.Gravity.END
+            )
+        }
+        toolbar.addView(overflow)
+        overflow.setOnClickListener { showTocDMenu() }
+    }
+
+    /** 书签/目录右上角菜单：D 标准弹窗，按 tab 显隐与系统菜单一致。 */
+    private fun showTocDMenu() {
+        val isBookmarkTab = tabLayout.selectedTabPosition == 1
+        val entries = mutableListOf<Pair<Int, Int>>() // (labelRes, itemId)
+        if (isBookmarkTab) {
+            entries.add(R.string.export to R.id.menu_export_bookmark)
+            entries.add(R.string.export_md to R.id.menu_export_md)
+        } else {
+            if (viewModel.bookData.value?.isLocalTxt == true) {
+                entries.add(R.string.txt_toc_rule to R.id.menu_toc_regex)
+                entries.add(R.string.split_long_chapter to R.id.menu_split_long_chapter)
+            }
+            entries.add(R.string.reverse_toc to R.id.menu_reverse_toc)
+            entries.add(R.string.use_replace to R.id.menu_use_replace)
+        }
+        entries.add(R.string.log to R.id.menu_log)
+        val items = entries.map { (label, id) ->
+            EinkDMenu.Item(getString(label)) { handleTocMenu(id, menu?.findItem(id)) }
+        }
+        EinkDMenu.show(this, getString(if (isBookmarkTab) R.string.bookmark else R.string.chapter_list), items)
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -117,6 +156,12 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
                 }
             }
         }
+        // 溢出项由自定义 D 菜单接管：直接从系统菜单移除，避免残留第二个 ⋮
+        listOf(
+            R.id.menu_toc_regex, R.id.menu_split_long_chapter,
+            R.id.menu_reverse_toc, R.id.menu_use_replace,
+            R.id.menu_export_bookmark, R.id.menu_export_md, R.id.menu_log
+        ).forEach { menu.removeItem(it) }
         return super.onCompatCreateOptionsMenu(menu)
     }
 
@@ -138,15 +183,21 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
+        handleTocMenu(item.itemId, item)
+        return super.onCompatOptionsItemSelected(item)
+    }
+
+    /** 供 D 菜单与系统菜单共用的功能分发（功能不删减）。 */
+    private fun handleTocMenu(itemId: Int, item: MenuItem? = null) {
+        when (itemId) {
             R.id.menu_toc_regex -> showDialogFragment(
                 TxtTocRuleDialog(viewModel.bookData.value?.tocUrl)
             )
 
             R.id.menu_split_long_chapter -> {
                 viewModel.bookData.value?.let { book ->
-                    item.isChecked = !item.isChecked
-                    book.setSplitLongChapter(item.isChecked)
+                    val checked = book.getSplitLongChapter()
+                    book.setSplitLongChapter(!checked)
                     upBookAndToc(book)
                 }
             }
@@ -160,7 +211,7 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
             }
 
             R.id.menu_use_replace -> {
-                AppConfig.tocUiUseReplace = !item.isChecked
+                AppConfig.tocUiUseReplace = !AppConfig.tocUiUseReplace
                 viewModel.chapterListCallBack?.clearDisplayTitle()
                 viewModel.chapterListCallBack?.upChapterList(searchView?.query?.toString())
             }
@@ -175,7 +226,6 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
 
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
         }
-        return super.onCompatOptionsItemSelected(item)
     }
 
     override fun onTocRegexDialogResult(tocRegex: String) {

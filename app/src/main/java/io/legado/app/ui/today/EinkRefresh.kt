@@ -6,6 +6,8 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
@@ -31,6 +33,14 @@ import io.legado.app.utils.getPrefInt
  * 具体接入示例见 TODAY_LAUNCHER.md。
  */
 object EinkRefresh {
+
+    /** 按下反馈类型：小按钮用黑框，整行列表用整行反色 */
+    enum class Feedback {
+        /** 保留原背景 + 叠加 2dp 黑框（翻页箭头、小按钮） */
+        SMALL,
+        /** 整行瞬时黑底白字，内部所有 TextView 转纸白（设置行、应用项） */
+        ROW
+    }
 
     interface EpdBridge {
         /** full = true 走全刷(GC16)，false 走快速局部(A2/DU) */
@@ -85,42 +95,78 @@ object EinkRefresh {
     }
 
     /**
-     * 瞬时反色按下反馈：ACTION_DOWN 一帧切成黑底白字，ACTION_UP 立刻还原并执行点击。
-     * 不用 Ripple / StateListAnimator / 属性动画，避免墨水屏上产生中间帧拖影。
+     * 瞬时按下反馈：ACTION_DOWN 保留原背景并叠加 2dp 黑框（内部文字/图标反色为纸白），
+     * ACTION_UP 立刻还原并执行点击。不用 Ripple / StateListAnimator / 属性动画，避免墨水屏拖影。
+     * 注意：背景必须在 DOWN 时动态读取，不能用闭包里初始捕获的旧值——
+     * 否则像翻页箭头这种「attach 之后才设置背景」的控件，按下后会丢失自己的背景。
      */
-    fun attachTap(view: View, onClick: () -> Unit) {
+    fun attachTap(
+        view: View,
+        feedback: Feedback = Feedback.SMALL,
+        onClick: () -> Unit
+    ) {
         val texts = ArrayList<Pair<TextView, Int>>()
         val icons = ArrayList<Pair<ImageView, ColorStateList?>>()
         collect(view, texts, icons)
-        val originBg: Drawable? = view.background
         val ink = ContextCompat.getColor(view.context, R.color.today_ink)
         val paper = ContextCompat.getColor(view.context, R.color.today_paper)
         var armed = false
+        var pressedBg: Drawable? = null
         view.isClickable = true
         view.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     armed = true
-                    v.background = ColorDrawable(ink)
-                    texts.forEach { it.first.setTextColor(paper) }
-                    icons.forEach { it.first.imageTintList = ColorStateList.valueOf(paper) }
+                    pressedBg = v.background
+                    press(v, ink, paper, texts, icons, feedback)
                     partial(v)
                 }
                 MotionEvent.ACTION_UP -> {
                     if (armed) {
-                        restore(v, originBg, texts, icons)
+                        restore(v, pressedBg, texts, icons)
                         partial(v)
                         onClick()
                     }
                     armed = false
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    restore(v, originBg, texts, icons)
+                    restore(v, pressedBg, texts, icons)
                     armed = false
                 }
             }
             true
         }
+    }
+
+    /** 按按下类型施加反馈：ROW 整行反色，SMALL 叠 2dp 黑框；两者都把文字/图标转纸白。 */
+    private fun press(
+        view: View,
+        ink: Int,
+        paper: Int,
+        texts: List<Pair<TextView, Int>>,
+        icons: List<Pair<ImageView, ColorStateList?>>,
+        feedback: Feedback
+    ) {
+        view.background = when (feedback) {
+            Feedback.ROW -> ColorDrawable(ink)              // 整行黑底白字
+            Feedback.SMALL -> pressedFrame(view, ink)       // 小按钮黑框
+        }
+        texts.forEach { it.first.setTextColor(paper) }
+        icons.forEach { it.first.imageTintList = ColorStateList.valueOf(paper) }
+    }
+
+    /**
+     * 按下反馈：保留原背景，叠加一圈 2dp 黑框（符合墨水屏规范，不用整块黑底、不用 ripple）。
+     * 原背景可能是箭头 InsetDrawable 或 null；LayerDrawable 让两者共存，UP 时整体还原。
+     */
+    private fun pressedFrame(view: View, ink: Int): Drawable {
+        val base = view.background
+        val stroke = (2 * view.context.resources.displayMetrics.density + 0.5f).toInt()
+        val frame = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setStroke(stroke, ink)
+        }
+        return if (base == null) frame else LayerDrawable(arrayOf(base, frame))
     }
 
     /**
@@ -131,21 +177,22 @@ object EinkRefresh {
     fun attachTapWithLongPress(
         view: View,
         onClick: () -> Unit,
-        onLongClick: () -> Unit
+        onLongClick: () -> Unit,
+        feedback: Feedback = Feedback.SMALL
     ) {
         val texts = ArrayList<Pair<TextView, Int>>()
         val icons = ArrayList<Pair<ImageView, ColorStateList?>>()
         collect(view, texts, icons)
-        val originBg: Drawable? = view.background
         val ink = ContextCompat.getColor(view.context, R.color.today_ink)
         val paper = ContextCompat.getColor(view.context, R.color.today_paper)
         val handler = Handler(Looper.getMainLooper())
         var armed = false
         var longFired = false
+        var pressedBg: Drawable? = null
         val longRunnable = Runnable {
             if (armed) {
                 longFired = true
-                restore(view, originBg, texts, icons)
+                restore(view, pressedBg, texts, icons)
                 partial(view)
                 onLongClick()
             }
@@ -156,16 +203,15 @@ object EinkRefresh {
                 MotionEvent.ACTION_DOWN -> {
                     armed = true
                     longFired = false
-                    v.background = ColorDrawable(ink)
-                    texts.forEach { it.first.setTextColor(paper) }
-                    icons.forEach { it.first.imageTintList = ColorStateList.valueOf(paper) }
+                    pressedBg = v.background
+                    press(v, ink, paper, texts, icons, feedback)
                     partial(v)
                     handler.postDelayed(longRunnable, 500L)
                 }
                 MotionEvent.ACTION_UP -> {
                     handler.removeCallbacks(longRunnable)
                     if (armed) {
-                        restore(v, originBg, texts, icons)
+                        restore(v, pressedBg, texts, icons)
                         partial(v)
                         if (!longFired) onClick()
                     }
@@ -173,7 +219,7 @@ object EinkRefresh {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(longRunnable)
-                    restore(v, originBg, texts, icons)
+                    restore(v, pressedBg, texts, icons)
                     armed = false
                     longFired = false
                 }

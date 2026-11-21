@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -25,6 +26,7 @@ import io.legado.app.ui.book.toc.rule.TxtTocRuleActivity
 import io.legado.app.ui.config.ConfigActivity
 import io.legado.app.ui.config.ConfigTag
 import io.legado.app.ui.config.FnReaderConfigDialog
+import io.legado.app.ui.widget.eink.EinkPagerStyle
 import io.legado.app.ui.dict.rule.DictRuleActivity
 import io.legado.app.ui.file.FileManageActivity
 import io.legado.app.ui.replace.ReplaceRuleActivity
@@ -85,11 +87,11 @@ class TodaySettingsActivity : AppCompatActivity() {
 
         EinkRefresh.attachTap(binding.btnPrev) {
             page--
-            render()
+            renderPage()
         }
         EinkRefresh.attachTap(binding.btnNext) {
             page++
-            render()
+            renderPage()
         }
         // 首次布局完成后可视高度才准确，重排一次让分页对齐
         binding.llRows.post { render() }
@@ -128,6 +130,16 @@ class TodaySettingsActivity : AppCompatActivity() {
                         putPrefBoolean("todayFullscreen", !getPrefBoolean("todayFullscreen", false))
                         render()
                     }
+                ),
+                SettingRow(
+                    getString(R.string.today_gesture_title),
+                    { gestureSummary() },
+                    { showGesturePicker() }
+                ),
+                SettingRow(
+                    "分页条样式",
+                    { EinkPagerStyle.label(EinkPagerStyle.current(this)) },
+                    { showPagerStylePicker() }
                 ),
                 SettingRow(
                     getString(R.string.today_set_default_home),
@@ -239,7 +251,15 @@ class TodaySettingsActivity : AppCompatActivity() {
         )
     )
 
-    private data class PageItem(val view: android.view.View, val height: Int)
+    private data class PageItem(val view: View, val height: Int, val createView: () -> View)
+
+    private data class PageLayout(
+        val width: Int,
+        val budget: Int,
+        val pages: List<List<() -> View>>
+    )
+
+    private var pageLayout: PageLayout? = null
 
     /** 当前页码（0 起） */
     private var page = 0
@@ -250,33 +270,89 @@ class TodaySettingsActivity : AppCompatActivity() {
      * 所以先把视图建出来量一遍高度，再按可视高度贪心装页，避免截断。
      */
     private fun render() {
-        val width = binding.llRows.width.takeIf { it > 0 }
-            ?: (resources.displayMetrics.widthPixels - dp(40))
+        val width = rowsWidth()
+        val budget = rowsHeight()
         val items = ArrayList<PageItem>()
         var index = 0
         buildSections().forEach { section ->
-            val header = buildSectionHeader(section.title)
-            items.add(PageItem(header, measureHeight(header, width)))
+            items.add(measureItem(width) { buildSectionHeader(section.title) })
             section.rows.forEach { row ->
-                index++
-                val item = ItemTodayAppBinding.inflate(layoutInflater, binding.llRows, false)
-                bindSettingRow(item, index, row)
-                items.add(PageItem(item.root, measureHeight(item.root, width)))
+                val rowIndex = ++index
+                items.add(measureItem(width) {
+                    val item = ItemTodayAppBinding.inflate(layoutInflater, binding.llRows, false)
+                    bindSettingRow(item, rowIndex, row)
+                    item.root
+                })
             }
         }
-        val budget = binding.llRows.height.takeIf { it > 0 }
-            ?: (resources.displayMetrics.heightPixels - dp(180))
         val pages = packPages(items, budget)
-        if (page > pages.size - 1) page = pages.size - 1
-        if (page < 0) page = 0
+        pageLayout = PageLayout(width, budget, pages.map { it.map(PageItem::createView) })
+        page = page.coerceIn(pages.indices)
+        showPage(pages[page].map(PageItem::view), pages.size)
+    }
 
+    private fun measureItem(width: Int, createView: () -> View): PageItem {
+        val view = createView()
+        return PageItem(view, measureHeight(view, width), createView)
+    }
+
+    private fun rowsWidth(): Int = binding.llRows.width.takeIf { it > 0 }
+        ?: (resources.displayMetrics.widthPixels - dp(40))
+
+    private fun rowsHeight(): Int = binding.llRows.height.takeIf { it > 0 }
+        ?: (resources.displayMetrics.heightPixels - dp(180))
+
+    private fun renderPage() {
+        val layout = pageLayout
+        if (layout == null || layout.width != rowsWidth() || layout.budget != rowsHeight()) {
+            render()
+            return
+        }
+        // 普通行的名称与摘要均为单行。改变行结构的操作继续调用 render() 重新测量。
+        page = page.coerceIn(layout.pages.indices)
+        showPage(layout.pages[page].map { it() }, layout.pages.size)
+    }
+
+    private fun showPage(views: List<View>, pageCount: Int) {
+        applyPagerStyle()
         binding.llRows.removeAllViews()
-        pages[page].forEach { binding.llRows.addView(it.view) }
-        binding.tvPage.text = "${page + 1} / ${pages.size}"
-        binding.btnPrev.setTextColor(if (page > 0) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
-        binding.btnNext.setTextColor(
-            if (page < pages.size - 1) 0xFF000000.toInt() else 0xFFBBBBBB.toInt()
-        )
+        views.forEach { binding.llRows.addView(it) }
+        binding.tvPage.text = "${page + 1} / $pageCount"
+        // 禁用态只让对应箭头变灰，胶囊轮廓和分隔线保持黑色。
+        EinkPagerStyle.setEnabled(binding.btnPrev, page > 0)
+        EinkPagerStyle.setEnabled(binding.btnNext, page < pageCount - 1)
+    }
+
+    /** 已应用的分页条样式，设置改动后才重排 */
+    private var appliedPagerStyle = -1
+
+    private fun applyPagerStyle() {
+        val style = EinkPagerStyle.current(this)
+        if (style == appliedPagerStyle) return
+        appliedPagerStyle = style
+        EinkPagerStyle.apply(binding.tvPage, binding.btnPrev, binding.btnNext, style)
+    }
+
+    /** 分页条样式：页码居中 / 页码在左 / 页码在右（三选一） */
+    private fun showPagerStylePicker() {
+        val cur = EinkPagerStyle.current(this)
+        NumberPickerDialog(this)
+            .setTitle("分页条样式")
+            .setMinValue(0)
+            .setMaxValue(2)
+            .setValue(cur)
+            .setLabels(
+                arrayOf(
+                    EinkPagerStyle.label(EinkPagerStyle.CENTER),
+                    EinkPagerStyle.label(EinkPagerStyle.PAGE_LEFT),
+                    EinkPagerStyle.label(EinkPagerStyle.PAGE_RIGHT)
+                )
+            )
+            .show {
+                putPrefInt(EinkPagerStyle.KEY, it)
+                appliedPagerStyle = -1
+                render()
+            }
     }
 
     private fun bindSettingRow(item: ItemTodayAppBinding, index: Int, row: SettingRow) {
@@ -292,7 +368,7 @@ class TodaySettingsActivity : AppCompatActivity() {
             }
         } else {
             item.tvSub.text = row.value()
-            EinkRefresh.attachTap(item.root) { row.action() }
+            EinkRefresh.attachTap(item.root, feedback = EinkRefresh.Feedback.ROW) { row.action() }
         }
     }
 
@@ -335,6 +411,36 @@ class TodaySettingsActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@TodaySettingsActivity, R.color.today_ink2))
             setPadding(0, dp(14), 0, dp(2))
         }
+    }
+
+    /** 进入「全部应用」的手势方案摘要 */
+    private fun gestureSummary(): String =
+        when (getPrefInt(TodayActivity.KEY_DRAWER_GESTURE, TodayActivity.GESTURE_BOTTOM)) {
+            TodayActivity.GESTURE_LEFT -> getString(R.string.today_gesture_left)
+            TodayActivity.GESTURE_RIGHT -> getString(R.string.today_gesture_right)
+            else -> getString(R.string.today_gesture_bottom)
+        }
+
+    /** 三选一：下边缘上滑 / 左边缘右滑 / 右边缘左滑 */
+    private fun showGesturePicker() {
+        val cur = getPrefInt(TodayActivity.KEY_DRAWER_GESTURE, TodayActivity.GESTURE_BOTTOM)
+            .coerceIn(TodayActivity.GESTURE_BOTTOM, TodayActivity.GESTURE_RIGHT)
+        NumberPickerDialog(this)
+            .setTitle(getString(R.string.today_gesture_title))
+            .setMinValue(TodayActivity.GESTURE_BOTTOM)
+            .setMaxValue(TodayActivity.GESTURE_RIGHT)
+            .setValue(cur)
+            .setLabels(
+                arrayOf(
+                    getString(R.string.today_gesture_bottom),
+                    getString(R.string.today_gesture_left),
+                    getString(R.string.today_gesture_right)
+                )
+            )
+            .show {
+                putPrefInt(TodayActivity.KEY_DRAWER_GESTURE, it)
+                render()
+            }
     }
 
     /** 字体大小：原先藏在「阅读设置→主题」二级页，只有一项，直接提到这里 */

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    墨水屏弹层：直角 + 2dp 纯黑描边 + 无圆角 / 无阴影 / 无渐变。
+    用于阅读页菜单等需要"浮起"但不做遮罩的区块。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/background_menu" />
+    <stroke
+        android:width="2dp"
+        android:color="#FF000000" />
+    <corners android:radius="0dp" />
+</shape>

@@ -435,7 +435,6 @@ class ReadBookActivity : BaseReadBookActivity(),
                 ReadBook.loadContent(false)
             }
 
-            R.id.menu_log -> showDialogFragment<AppLogDialog>()
             R.id.menu_toc_regex -> showDialogFragment(
                 TxtTocRuleDialog(ReadBook.book?.tocUrl)
             )
@@ -445,17 +444,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
 
             R.id.menu_set_charset -> showCharsetConfig()
-            R.id.menu_image_style -> {
-                val imgStyles =
-                    arrayListOf(Book.imgStyleDefault, Book.imgStyleFull, Book.imgStyleText)
-                selector(
-                    R.string.image_style,
-                    imgStyles
-                ) { _, index ->
-                    ReadBook.book?.setImageStyle(imgStyles[index])
-                    ReadBook.loadContent(false)
-                }
-            }
 
             R.id.menu_get_progress -> ReadBook.book?.let {
                 viewModel.syncBookProgress(it) { progress ->
@@ -921,6 +909,31 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun showReadAloudDialog() {
         showDialogFragment<ReadAloudDialog>()
     }
+
+    /**
+     * 方案 A：toolbar 隐藏后由「更多」列表调用的入口
+     */
+    override fun changeSource() {
+        ReadBook.book?.let {
+            showDialogFragment(ChangeBookSourceDialog(it.name, it.author))
+        }
+    }
+
+    override fun refreshChapter() {
+        if (ReadBook.bookSource == null) {
+            upContent()
+        } else {
+            ReadBook.book?.let {
+                ReadBook.curTextChapter = null
+                binding.readView.upContent()
+                viewModel.refreshContentDur(it)
+            }
+        }
+    }
+
+    override fun openDownloadDialog() = showDownloadDialog()
+
+    override fun callAddBookmark() = addBookmark()
 
     /**
      * 自动翻页

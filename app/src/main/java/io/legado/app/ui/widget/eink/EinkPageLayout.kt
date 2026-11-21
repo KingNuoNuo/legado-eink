@@ -86,6 +86,8 @@ class EinkPageLayout @JvmOverloads constructor(
     private var itemCount = 0
     private var lastWidth = 0
     private var lastHeight = 0
+    /** 已应用的分页条样式，改动时才重排 */
+    private var appliedStyle = -1
 
     /** 分页模式：LIST 单列 / GRID 多列 / GROUP 分组（当前按列表处理，行高由首行实测） */
     var mode: Mode = Mode.LIST
@@ -121,6 +123,8 @@ class EinkPageLayout @JvmOverloads constructor(
 
         btnPrev.setOnClickListener { prev() }
         btnNext.setOnClickListener { next() }
+        // 分页条样式（设置里三选一）：页码居中 / 页码在左 / 页码在右
+        EinkPagerStyle.apply(tvPage, btnPrev, btnNext)
     }
 
     private val density = resources.displayMetrics.density
@@ -196,10 +200,16 @@ class EinkPageLayout @JvmOverloads constructor(
     }
 
     private fun render() {
+        // 分页条样式（设置里可改）：变了才重排，避免每次翻页都重建子 View
+        val style = EinkPagerStyle.current(context)
+        if (style != appliedStyle) {
+            appliedStyle = style
+            EinkPagerStyle.apply(tvPage, btnPrev, btnNext, style)
+        }
         tvPage.text = "${page + 1} / $pages"
-        // 禁用态用浅灰字，不用透明度（A4）
-        btnPrev.setTextColor(if (page > 0) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
-        btnNext.setTextColor(if (page < pages - 1) 0xFF000000.toInt() else 0xFFBBBBBB.toInt())
+        // 禁用态只让对应箭头变灰，胶囊轮廓和分隔线保持黑色。
+        EinkPagerStyle.setEnabled(btnPrev, page > 0)
+        EinkPagerStyle.setEnabled(btnNext, page < pages - 1)
         if (itemCount > 0 && pageSize > 0) {
             recycler?.scrollToPosition((page * pageSize).coerceAtMost(itemCount - 1))
         }

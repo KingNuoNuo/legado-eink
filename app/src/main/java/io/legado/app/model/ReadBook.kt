@@ -1,6 +1,7 @@
 package io.legado.app.model
 
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.PageAnim
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.*
 import io.legado.app.help.AppWebDav
@@ -512,8 +513,8 @@ object ReadBook : CoroutineScope by MainScope() {
         }
     }
 
-    /** 固化：恒无翻页动画（PageAnim.noAnim = 4），旧配置里的动画值不再生效 */
-    fun pageAnim(): Int = 4
+    /** 墨水屏版本固定使用无动画翻页。 */
+    fun pageAnim(): Int = PageAnim.noAnim
 
     fun setCharset(charset: String) {
         book?.let {

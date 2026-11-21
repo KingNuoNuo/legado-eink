@@ -30,6 +30,9 @@ class NumberPickerDialog(private val context: Context) {
     private var customTextId: Int? = null
     private var customListener: (() -> Unit)? = null
 
+    /** 文字选项：下标 = value - min，缺省回退为数字 */
+    private var labels: Array<CharSequence>? = null
+
     fun setTitle(title: String): NumberPickerDialog {
         builder.setTitle(title)
         return this
@@ -53,6 +56,12 @@ class NumberPickerDialog(private val context: Context) {
     fun setCustomButton(textId: Int, listener: (() -> Unit)?): NumberPickerDialog {
         customTextId = textId
         customListener = listener
+        return this
+    }
+
+    /** 用文字代替数字（如方向选项）；数组下标从 minValue 起算 */
+    fun setLabels(labels: Array<CharSequence>): NumberPickerDialog {
+        this.labels = labels
         return this
     }
 
@@ -83,7 +92,7 @@ class NumberPickerDialog(private val context: Context) {
                 row.addView(bar, LinearLayout.LayoutParams(dp(4), dp(28)))
 
                 val tv = TextView(context).apply {
-                    text = v.toString()
+                    text = labels?.getOrNull(v - min) ?: v.toString()
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                     setTextColor(if (isSel) Color.BLACK else 0xFF555555.toInt())
                     setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)

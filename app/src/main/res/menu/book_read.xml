@@ -94,11 +94,6 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_image_style"
-        android:title="@string/image_style"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/menu_update_toc"
         android:title="@string/update_toc"
         app:showAsAction="never" />
@@ -106,11 +101,6 @@
     <item
         android:id="@+id/menu_effective_replaces"
         android:title="@string/effective_replaces"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_log"
-        android:title="@string/log"
         app:showAsAction="never" />
 
     <item

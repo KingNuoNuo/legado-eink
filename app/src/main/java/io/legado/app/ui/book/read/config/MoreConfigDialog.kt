@@ -5,7 +5,10 @@ import android.content.DialogInterface
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.*
+import android.graphics.Color
+import android.view.Gravity
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.fragment.app.DialogFragment
 import androidx.preference.Preference
 import io.legado.app.R
@@ -19,6 +22,7 @@ import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
+import io.legado.app.ui.today.EinkListPager
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.getPrefBoolean
@@ -32,8 +36,8 @@ class MoreConfigDialog : DialogFragment() {
         super.onStart()
         dialog?.window?.run {
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setBackgroundDrawableResource(R.color.background)
-            decorView.setPadding(0, 0, 0, 0)
+            setBackgroundDrawableResource(android.R.color.transparent)
+            decorView.setPadding(8.dpToPx(), 0, 8.dpToPx(), 8.dpToPx())
             val attr = attributes
             attr.dimAmount = 0.0f
             attr.gravity = Gravity.BOTTOM
@@ -48,11 +52,36 @@ class MoreConfigDialog : DialogFragment() {
         savedInstanceState: Bundle?
     ): View {
         (activity as ReadBookActivity).bottomDialog++
-        val view = LinearLayout(context)
-        view.setBackgroundColor(requireContext().bottomBackground)
-        view.id = R.id.tag1
-        container?.addView(view)
-        return view
+        val ctx = requireContext()
+        val pad = 8.dpToPx()
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_eink_panel_d)
+            setPadding(pad, 4.dpToPx(), pad, 6.dpToPx())
+        }
+        // D 标准标题栏 + 下划线
+        val title = TextView(ctx).apply {
+            text = getString(R.string.setting)
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(4.dpToPx(), 0, 0, 4.dpToPx())
+        }
+        root.addView(title, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 30.dpToPx()))
+        root.addView(View(ctx).apply { setBackgroundResource(R.drawable.bg_eink_title_underline) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
+        val listContainer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            id = R.id.tag1
+        }
+        root.addView(listContainer, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // 全局统一按钮翻页条（替代瀑布流滚动）
+        val pagerBar = inflater.inflate(R.layout.view_eink_pager_bar, root, false)
+        root.addView(pagerBar, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -60,7 +89,7 @@ class MoreConfigDialog : DialogFragment() {
         var preferenceFragment = childFragmentManager.findFragmentByTag(readPreferTag)
         if (preferenceFragment == null) preferenceFragment = ReadPreferenceFragment()
         childFragmentManager.beginTransaction()
-            .replace(view.id, preferenceFragment, readPreferTag)
+            .replace(R.id.tag1, preferenceFragment, readPreferTag)
             .commit()
     }
 
@@ -83,6 +112,15 @@ class MoreConfigDialog : DialogFragment() {
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
             listView.setEdgeEffectColor(primaryColor)
+            // 全局统一按钮翻页：关掉滚动，按固定条数整页跳转
+            val root = parentFragment?.view ?: return
+            val tvPage = root.findViewById<TextView>(R.id.eink_pager_page) ?: return
+            val btnPrev = root.findViewById<TextView>(R.id.eink_pager_prev) ?: return
+            val btnNext = root.findViewById<TextView>(R.id.eink_pager_next) ?: return
+            listView.post {
+                val adapter = listView.adapter ?: return@post
+                EinkListPager(listView, tvPage, btnPrev, btnNext, rowHeightDp = 60).attach(adapter)
+            }
         }
 
         override fun onResume() {

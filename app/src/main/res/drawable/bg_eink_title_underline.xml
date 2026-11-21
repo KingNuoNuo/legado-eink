@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- D 标准：标题下方 3px 纯黑分隔线（用于各子菜单标题区）。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <size android:height="3dp" />
+    <solid android:color="#FF000000" />
+</shape>
