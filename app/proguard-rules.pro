@@ -70,8 +70,13 @@
 
 # AndroidX 的反射入口由库自带的 consumer rules 和 AAPT 规则保留。
 
-# 保留继承的
--keep public class * extends androidx.**
+# 只保留真正需要系统反射实例化的 androidx 基类。
+# 原规则是 `-keep public class * extends androidx.**`，会把本项目所有
+# 继承 androidx 的 Activity/Fragment/View/ViewHolder 全部保留，等于放弃裁剪。
+# 注意：Activity 已由上面的 android.app.Activity 规则覆盖，
+# 自定义 View 已由 android.view.View 覆盖，这里只补 Fragment 与 FileProvider。
+-keep public class * extends androidx.fragment.app.Fragment
+-keep public class * extends androidx.core.content.FileProvider
 
 # 保留R下面的资源
 -keep class **.R$* {*;}
