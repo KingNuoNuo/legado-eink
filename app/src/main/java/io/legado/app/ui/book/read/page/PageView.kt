@@ -31,6 +31,13 @@ class PageView(context: Context) : FrameLayout(context) {
     private val binding = ViewBookPageBinding.inflate(LayoutInflater.from(context), this, true)
     private val readBookActivity get() = activity as? ReadBookActivity
     private var battery = 100
+    // 状态栏刷新守卫：时间/电量都没变时跳过 setText 与重绘。
+    // 阅读页有 cur/prev/next 三个 PageView，每分钟 ACTION_TIME_TICK 会对三者各刷一次，
+    // 电量变化时同理；没有守卫会产生 6 次字符串格式化 + 12 次 setText 的无效绘制。
+    private var lastTimeText: String? = null
+    private var lastStatusSignature: String? = null
+    /** 已应用的画外电量。-1 表示尚未收到过真实电量，避免初始值 100 命中守卫而漏渲染 */
+    private var lastAppliedBattery = -1
     private var tvTitle: BatteryView? = null
     private var tvTime: BatteryView? = null
     private var tvBattery: BatteryView? = null
@@ -244,8 +251,12 @@ class PageView(context: Context) : FrameLayout(context) {
      * 更新时间信息
      */
     fun upTime() {
-        tvTime?.text = timeFormat.format(Date(System.currentTimeMillis()))
-        upTimeBattery()
+        val text = timeFormat.format(Date(System.currentTimeMillis()))
+        if (text != lastTimeText) {
+            lastTimeText = text
+            tvTime?.text = text
+        }
+        upTimeBattery(text)
     }
 
     /**
@@ -253,18 +264,25 @@ class PageView(context: Context) : FrameLayout(context) {
      */
     @SuppressLint("SetTextI18n")
     fun upBattery(battery: Int) {
+        if (battery == lastAppliedBattery) return
+        lastAppliedBattery = battery
         this.battery = battery
         tvBattery?.setBattery(battery)
         tvBatteryP?.text = "$battery%"
-        upTimeBattery()
+        upTimeBattery(null)
     }
 
     /**
      * 更新电池信息
+     * 时间与电量都没变时直接返回，避免重复 setText 触发整页重绘
      */
     @SuppressLint("SetTextI18n")
-    private fun upTimeBattery() {
-        val time = timeFormat.format(Date(System.currentTimeMillis()))
+    private fun upTimeBattery(timeText: String?) {
+        val time = timeText ?: lastTimeText
+            ?: timeFormat.format(Date(System.currentTimeMillis())).also { lastTimeText = it }
+        val signature = "$time|$battery"
+        if (signature == lastStatusSignature) return
+        lastStatusSignature = signature
         tvTimeBattery?.setBattery(battery, time)
         tvTimeBatteryP?.text = "$time $battery%"
     }
