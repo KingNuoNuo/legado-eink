@@ -13,7 +13,7 @@ import io.legado.app.utils.dpToPx
 /**
  * 菜单/弹窗「统一 D 标准」的公共扩展集合。
  *
- * D 标准 = 2dp 圆角 + 2dp 纯黑描边外框（bg_eink_panel_d）+ 标题下划线 + 无遮罩。
+ * D 标准 = 4dp 圆角 + 2dp 纯黑描边外框（bg_eink_panel_d）+ 标题下划线 + 无遮罩。
  * 所有种类的菜单都从这里取样式，避免各写一套导致风格杂乱。
  */
 

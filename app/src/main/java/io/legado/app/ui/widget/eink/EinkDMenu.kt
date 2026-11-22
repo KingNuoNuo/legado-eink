@@ -15,7 +15,7 @@ import io.legado.app.utils.dpToPx
 
 /**
  * D 标准菜单弹窗（统一组件）：
- *  - 2dp 圆角 + 2dp 纯黑描边外框（bg_eink_panel_d）
+ *  - 4dp 圆角 + 2dp 纯黑描边外框（bg_eink_panel_d）
  *  - 标题下方 3dp 黑下划线（bg_eink_title_underline）
  *  - 标题栏 32dp、菜单列表项 32dp 触控区，浅灰细分隔线，按下整行反色（EinkRefresh）
  *  - 无遮罩、无动画、无阴影

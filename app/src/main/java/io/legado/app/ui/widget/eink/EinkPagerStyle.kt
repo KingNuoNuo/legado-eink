@@ -78,7 +78,7 @@ object EinkPagerStyle {
             view.gravity = Gravity.CENTER
             // 清掉箭头版 InsetDrawable 残留的 padding，否则文字被挤到换行
             view.setPadding(0, 0, 0, 0)
-            bar.addView(view, LinearLayout.LayoutParams(dp(widthDp), dp(44)))
+            bar.addView(view, LinearLayout.LayoutParams(dp(widthDp), dp(48)))
         }
 
         /** weight>0 表示在剩余空间里居中；weight=0 表示靠边 */
@@ -99,7 +99,7 @@ object EinkPagerStyle {
             val icon = DrawableCompat.wrap(ctx.getDrawable(iconId)!!.mutate())
             DrawableCompat.setTint(icon, ENABLED)
             val hInset = (58 - 24) / 2   // 单元格 58dp，图标 24dp，水平居中
-            val vInset = (44 - 24) / 2   // 高度 44dp，垂直居中
+            val vInset = (48 - 24) / 2   // 高度 48dp，垂直居中
             val inset = InsetDrawable(icon, dp(hInset), dp(vInset), dp(hInset), dp(vInset))
             view.background = inset
             // InsetDrawable 会把 inset 写进 View padding；设完背景后再清零，避免残留影响后续分支
@@ -118,14 +118,14 @@ object EinkPagerStyle {
             arrowButton(btnPrev, R.drawable.ic_eink_page_up)
             arrowButton(btnNext, R.drawable.ic_eink_page_down)
 
-            group.addView(btnPrev, LinearLayout.LayoutParams(dp(58), dp(44)))
+            group.addView(btnPrev, LinearLayout.LayoutParams(dp(58), dp(48)))
             // 竖线高 32dp，与扁框描边齐平、垂直居中，不冒出圆角
             val divider = View(ctx).apply { setBackgroundColor(ENABLED) }
             val dvLp = LinearLayout.LayoutParams(dp(1), dp(32))
             dvLp.gravity = Gravity.CENTER_VERTICAL
             group.addView(divider, dvLp)
-            group.addView(btnNext, LinearLayout.LayoutParams(dp(58), dp(44)))
-            bar.addView(group, LinearLayout.LayoutParams(dp(117), dp(44)))
+            group.addView(btnNext, LinearLayout.LayoutParams(dp(58), dp(48)))
+            bar.addView(group, LinearLayout.LayoutParams(dp(117), dp(48)))
         }
 
         /** 固定宽度占位，宽度 = 胶囊宽，让页码落在屏幕正中 */

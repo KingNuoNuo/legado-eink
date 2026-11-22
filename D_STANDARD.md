@@ -48,12 +48,12 @@
 
 | 元素 | 规范 | 资源 |
 |---|---|---|
-| 弹层/面板外框 | 2dp 圆角 + 2dp 纯黑描边 + 纸白底 | `bg_eink_panel_d.xml` |
+| 弹层/面板外框 | 4dp 圆角 + 2dp 纯黑描边 + 纸白底 | `bg_eink_panel_d.xml` |
 | 标题下划线 | 标题栏下方 2dp 纯黑线 | `bg_eink_title_underline.xml` |
 | 标题文字 | 一律 17sp 加粗（BOLD）：`ToolbarTitle` 样式 + 各代码/布局标题 | `styles.xml` / `EinkDMenu` / 各 dialog |
-| 列表项 | D 菜单列表项 32dp；2dp 圆角黑描边常态、按下整行反色（黑框行）；分隔线行属于 L/G 标准，不在 D 内 | `bg_eink_item_d.xml` |
-| 搜索框/输入框 | 2dp 圆角 + 2dp 黑描边 + 纸白底 | `bg_searchview.xml` / `bg_eink_field_d.xml` |
-| 触控反馈 | 按下 2dp 圆角黑框或整行反色，无 ripple/缩放 | `bg_touch_frame_d.xml` / `EinkRefresh` |
+| 列表项 | D 菜单列表项 32dp；4dp 圆角黑描边常态、按下整行反色（黑框行）；分隔线行属于 L/G 标准，不在 D 内 | `bg_eink_item_d.xml` |
+| 搜索框/输入框 | 4dp 圆角 + 2dp 黑描边 + 纸白底 | `bg_searchview.xml` / `bg_eink_field_d.xml` |
+| 触控反馈 | 按下 4dp 圆角黑框或整行反色，无 ripple/缩放 | `bg_touch_frame_d.xml` / `EinkRefresh` |
 | 遮罩 | 一律关掉（F20），无阴影、无渐变 | `window.setDimAmount(0f)` |
 
 ## 统一入口（改一处覆盖一大类）

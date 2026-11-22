@@ -91,7 +91,7 @@ class ReadMenu @JvmOverloads constructor(
             PreferKey.showBrightnessView,
             true
         )
-    /** D 标准书源操作小窗：2dp 圆角外框 + 标题下划线，动态显隐与原来一致。 */
+    /** D 标准书源操作小窗：4dp 圆角外框 + 标题下划线，动态显隐与原来一致。 */
     private fun showSourceMenu() {
         val hasLogin = !ReadBook.bookSource?.loginUrl.isNullOrEmpty()
         val canPay = hasLogin && ReadBook.curTextChapter?.isVip == true
@@ -434,7 +434,7 @@ class ReadMenu @JvmOverloads constructor(
         llSetting.setOnClickListener { showMoreMenu() }
     }
 
-    /** D 标准操作面板：2dp 圆角外框、标题下划线、紧凑行距、整行反色按压反馈。 */
+    /** D 标准操作面板：4dp 圆角外框、标题下划线、紧凑行距、整行反色按压反馈。 */
     private fun showMoreMenu() {
         val entries = listOf(
             context.getString(R.string.search_content),

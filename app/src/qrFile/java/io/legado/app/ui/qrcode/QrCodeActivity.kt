@@ -165,7 +165,7 @@ class QrCodeActivity : AppCompatActivity() {
             if (textId != 0) setText(textId)
             if (onClick != null) {
                 background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_pressed), getDrawable(R.drawable.today_cell_main)!!)
+                    addState(intArrayOf(android.R.attr.state_pressed), getDrawable(R.drawable.today_cell_main_r4)!!)
                     addState(intArrayOf(), ColorDrawable(getColor(R.color.today_paper)))
                 }
                 isFocusable = true

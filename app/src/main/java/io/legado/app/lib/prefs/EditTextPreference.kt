@@ -12,7 +12,7 @@ class EditTextPreference(context: Context, attrs: AttributeSet) :
 
     private var mOnBindEditTextListener: OnBindEditTextListener? = null
     private val onBindEditTextListener = OnBindEditTextListener { editText ->
-        // G 标准墨水化：输入框 2dp 圆角黑描边纸白底，去掉 accent 彩色下划线
+        // G 标准墨水化：输入框 4dp 圆角黑描边纸白底，去掉 accent 彩色下划线
         editText.setBackgroundResource(R.drawable.bg_eink_field_d)
         mOnBindEditTextListener?.onBindEditText(editText)
     }

@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    D 标准列表项：常态纸白底 + 2dp 圆角黑描边；按下整行黑底白字（由 EinkRefresh 处理文字）。
+    D 标准列表项：常态纸白底 + 4dp 圆角黑描边；按下整行黑底白字（由 EinkRefresh 处理文字）。
     用于发现/搜索/书源/替换/阅读记录/书签等页面的列表项统一风格。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <solid android:color="#FF000000" />
-            <corners android:radius="2dp" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/today_paper" />
             <stroke android:width="2dp" android:color="#FF000000" />
-            <corners android:radius="2dp" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
 </selector>

@@ -147,7 +147,7 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
     /**
      * 墨水屏硬约束 F20：禁止半透明遮罩。
      * rgba 黑遮罩在电子纸上表现为满屏灰噪点并触发整屏重绘，一律关掉。
-     * D 标准：所有 selector / alert 二级弹窗统一 2dp 圆角黑描边外框、按钮纯黑。
+     * D 标准：所有 selector / alert 二级弹窗统一 4dp 圆角黑描边外框、按钮纯黑。
      */
     private fun AlertDialog.noDim() {
         applyDStyle()

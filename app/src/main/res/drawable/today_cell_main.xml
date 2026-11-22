@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 主宫格「继续读」：2dp 墨线框强调，纸白底，不反色填充 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/today_paper" />
-    <stroke
-        android:width="2dp"
-        android:color="@color/today_ink" />
-</shape>

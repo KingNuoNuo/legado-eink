@@ -11,7 +11,7 @@ class ThemeEditText @JvmOverloads constructor(
 ) : AppCompatEditText(context, attrs) {
 
     init {
-        // D 标准：全 App 输入框统一 2dp 圆角黑描边纸白底，去掉彩色 tint
+        // D 标准：全 App 输入框统一 4dp 圆角黑描边纸白底，去掉彩色 tint
         setBackgroundResource(R.drawable.bg_eink_field_d)
     }
 }

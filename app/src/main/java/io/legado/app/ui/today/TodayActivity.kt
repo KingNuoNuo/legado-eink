@@ -397,7 +397,8 @@ class TodayActivity : AppCompatActivity() {
         cell.background = if (active) {
             ColorDrawable(ink)
         } else {
-            ContextCompat.getDrawable(this, R.drawable.today_cell_line)
+            // 与布局一致的 4dp 圆角格，避免状态复位后变回直角
+            ContextCompat.getDrawable(this, R.drawable.today_cell_line_r4)
         }
         label.setTextColor(if (active) paper else ink)
         icon.imageTintList = ColorStateList.valueOf(if (active) paper else ink)
@@ -528,16 +529,8 @@ class TodayActivity : AppCompatActivity() {
         val running = WebService.isRun
         // 按钮外观只在运行状态真正切换时重设，避免同一状态重复回调触发局刷
         if (lastSendRunning != running) {
-            val ink = ContextCompat.getColor(this, R.color.today_ink)
-            val paper = ContextCompat.getColor(this, R.color.today_paper)
-            binding.qSend.background = if (running) {
-                ColorDrawable(ink)
-            } else {
-                ContextCompat.getDrawable(this, R.drawable.today_cell_line)
-            }
-            binding.tvQuickSend.setTextColor(if (running) paper else ink)
-            binding.ivQuickSend.imageTintList = ColorStateList.valueOf(if (running) paper else ink)
             lastSendRunning = running
+            setCellStyle(binding.qSend, binding.tvQuickSend, binding.ivQuickSend, running)
             EinkRefresh.partial(binding.qSend)
         }
 
