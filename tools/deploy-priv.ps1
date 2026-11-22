@@ -1,33 +1,41 @@
-# E-ink 阅读器：以 Magisk 模块形式部署为 priv-app（systemless，可随时卸载）
+# Deploy EinkReader as a privileged app via Magisk systemless module.
 #
-# 为什么需要：
-#   只有系统应用身份（flags 含 SYSTEM）才能拿到高质量波形（waveform_mode=5）。
-#   GC16 全刷对本应用仍被系统封闭，但 GL16 画质会明显优于普通安装。
+# Why: only with system app identity (flags contains SYSTEM) can the device
+# grant the high quality eink waveform (waveform_mode=5). GC16 full refresh
+# is still filtered by the system for this app.
 #
-# 用法：
-#   .\tools\deploy-priv.ps1                    # 全量：构建 + 部署 + 重启
-#   .\tools\deploy-priv.ps1 -SkipBuild         # 只部署现有 APK
-#   .\tools\deploy-priv.ps1 -NoReboot          # 部署但不重启（下次重启生效）
-#   .\tools\deploy-priv.ps1 -Uninstall         # 卸载模块，回到普通安装
+# Usage:
+#   .\tools\deploy-priv.ps1                 # build + deploy + reboot
+#   .\tools\deploy-priv.ps1 -SkipBuild      # deploy existing APK
+#   .\tools\deploy-priv.ps1 -NoReboot       # deploy, apply on next boot
+#   .\tools\deploy-priv.ps1 -Backup         # backup /data/data first
+#   .\tools\deploy-priv.ps1 -DebugBuild     # use debug APK instead of R8 release
+#   .\tools\deploy-priv.ps1 -Uninstall      # remove module, back to normal install
 #
-# 注意：
-#   - 更新后**必须重启**才生效（PMS 只在开机扫描 system/priv-app）
-#   - 卸载/重装会清空 /data/data，请先备份：见 -Backup 参数
-#   - 不要再 `adb install -r`，那会变成 data 版并丢失 SYSTEM 标志
+# Notes:
+#   - A reboot is REQUIRED after update (PMS scans system/priv-app only at boot)
+#   - Do NOT use "adb install -r": it becomes a data app and loses SYSTEM flag
+#   - Uninstall/reinstall wipes /data/data; use -Backup first
 
 param(
     [string]$Device = "10.0.0.103:5555",
-    [string]$Adb = "$PSScriptRoot\..\..\..\.android-sdk\platform-tools\adb.exe",
+    [string]$Adb = "$PSScriptRoot\..\..\.android-sdk\platform-tools\adb.exe",
     [switch]$SkipBuild,
     [switch]$NoReboot,
     [switch]$Backup,
-    [switch]$Uninstall
+    [switch]$Uninstall,
+    [switch]$DebugBuild
 )
 
-$ErrorActionPreference = 'Stop'
+# adb writes normal progress to stderr; 'Stop' would abort the script on it.
+$ErrorActionPreference = 'Continue'
 $ModuleId = 'einkreader_priv'
 $ModuleRoot = "/data/adb/modules/$ModuleId"
-$ApkRel = 'app/build/outputs/apk/app/debug/EinkReader_app_0.1-armv7.apk'
+$ApkRel = if ($DebugBuild) {
+    'app/build/outputs/apk/app/debug/EinkReader_app_0.1-armv7.apk'
+} else {
+    'app/build/outputs/apk/app/release/EinkReader_app_0.1-armv7-r8.apk'
+}
 $ProjectRoot = Split-Path $PSScriptRoot -Parent
 
 function Adb-Su([string]$cmd) {
@@ -35,59 +43,62 @@ function Adb-Su([string]$cmd) {
 }
 
 function Wait-Boot {
-    Write-Host '等待设备启动...' -ForegroundColor Cyan
+    Write-Host 'Waiting for device boot...' -ForegroundColor Cyan
     for ($i = 0; $i -lt 40; $i++) {
         Start-Sleep -Seconds 5
-        & $Adb connect $Device 2>$null | Out-Null
-        $b = (& $Adb -s $Device shell getprop sys.boot_completed 2>$null) -join ''
+        & $Adb connect $Device 2>&1 | Out-Null
+        $b = (& $Adb -s $Device shell getprop sys.boot_completed 2>&1) -join ''
         if ($b -match '1') {
             Start-Sleep -Seconds 5
-            Write-Host '设备已就绪' -ForegroundColor Green
+            Write-Host 'Device ready' -ForegroundColor Green
             return $true
         }
     }
-    Write-Warning '设备未在 200 秒内就绪'
+    Write-Warning 'Device not ready within 200s'
     return $false
 }
 
 if ($Uninstall) {
-    Write-Host '== 卸载 priv-app 模块 ==' -ForegroundColor Yellow
+    Write-Host '== Removing priv-app module ==' -ForegroundColor Yellow
     Adb-Su "rm -rf $ModuleRoot"
     Adb-Su 'pm uninstall com.eink.yuedu'
-    Write-Host '模块已删除，应用已卸载。重启后可用 adb install 装回普通版。' -ForegroundColor Green
+    Write-Host 'Module removed, app uninstalled. Reboot then adb install the normal build.' -ForegroundColor Green
     if (-not $NoReboot) { & $Adb -s $Device reboot; Wait-Boot | Out-Null }
     return
 }
 
 if ($Backup) {
-    Write-Host '== 备份应用数据 ==' -ForegroundColor Cyan
+    Write-Host '== Backing up app data ==' -ForegroundColor Cyan
     Adb-Su 'tar czf /sdcard/yuedu_data_backup.tgz -C /data/data com.eink.yuedu'
-    Write-Host '已备份到 /sdcard/yuedu_data_backup.tgz' -ForegroundColor Green
+    Write-Host 'Saved to /sdcard/yuedu_data_backup.tgz' -ForegroundColor Green
 }
 
 if (-not $SkipBuild) {
-    Write-Host '== 构建 APK ==' -ForegroundColor Cyan
+    Write-Host '== Building APK ==' -ForegroundColor Cyan
     Push-Location $ProjectRoot
     try {
-        & .\gradlew.bat :app:assembleAppDebug -PtargetAbi=armv7 --console=plain
-        if ($LASTEXITCODE -ne 0) { throw '构建失败' }
+        if ($DebugBuild) {
+            & .\gradlew.bat :app:assembleAppDebug -PtargetAbi=armv7 --console=plain
+        } else {
+            & .\gradlew.bat :app:assembleAppRelease -PtargetAbi=armv7 --console=plain
+        }
+        if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     } finally { Pop-Location }
 }
 
 $apk = Join-Path $ProjectRoot $ApkRel
-if (-not (Test-Path $apk)) { throw "APK 不存在: $apk" }
+if (-not (Test-Path $apk)) { throw "APK not found: $apk" }
 Write-Host ("APK: {0:N1} MB" -f ((Get-Item $apk).Length / 1MB)) -ForegroundColor Gray
 
-Write-Host '== 推送到设备 ==' -ForegroundColor Cyan
-& $Adb -s $Device push $apk /sdcard/EinkReader.apk 2>$null | Out-Null
+Write-Host '== Pushing to device ==' -ForegroundColor Cyan
+& $Adb -s $Device push $apk /sdcard/EinkReader.apk 2>&1 | Out-Null
 
-Write-Host '== 写入 Magisk 模块 ==' -ForegroundColor Cyan
+Write-Host '== Writing Magisk module ==' -ForegroundColor Cyan
 Adb-Su "mkdir -p $ModuleRoot/system/priv-app/EinkReader"
 Adb-Su "cp /sdcard/EinkReader.apk $ModuleRoot/system/priv-app/EinkReader/EinkReader.apk"
 Adb-Su "chmod 755 $ModuleRoot/system/priv-app/EinkReader"
 Adb-Su "chmod 644 $ModuleRoot/system/priv-app/EinkReader/EinkReader.apk"
 
-# module.prop 只在首次创建
 $exists = (Adb-Su "test -f $ModuleRoot/module.prop && echo yes") -join ''
 if ($exists -notmatch 'yes') {
     $prop = @(
@@ -100,27 +111,27 @@ if ($exists -notmatch 'yes') {
     ) -join "`n"
     $tmp = New-TemporaryFile
     Set-Content -LiteralPath $tmp -Value $prop -Encoding UTF8
-    & $Adb -s $Device push $tmp.FullName /sdcard/module.prop 2>$null | Out-Null
-    Adb-Su 'cp /sdcard/module.prop ' + "$ModuleRoot/module.prop"
+    & $Adb -s $Device push $tmp.FullName /sdcard/module.prop 2>&1 | Out-Null
+    Adb-Su "cp /sdcard/module.prop $ModuleRoot/module.prop"
     Adb-Su "chmod 644 $ModuleRoot/module.prop"
     Remove-Item $tmp -Force
-    Write-Host 'module.prop 已创建' -ForegroundColor Green
+    Write-Host 'module.prop created' -ForegroundColor Green
 }
 
-Write-Host '== 校验 ==' -ForegroundColor Cyan
+Write-Host '== Verify ==' -ForegroundColor Cyan
 Adb-Su "ls -l $ModuleRoot/system/priv-app/EinkReader/"
 
 if ($NoReboot) {
-    Write-Host '未重启：新 APK 将在下次开机后生效' -ForegroundColor Yellow
+    Write-Host 'No reboot: new APK applies on next boot' -ForegroundColor Yellow
 } else {
-    Write-Host '== 重启使其生效 ==' -ForegroundColor Cyan
+    Write-Host '== Rebooting to apply ==' -ForegroundColor Cyan
     & $Adb -s $Device reboot
     Wait-Boot | Out-Null
-    $path = (& $Adb -s $Device shell "pm path com.eink.yuedu" 2>$null) -join ''
+    $path = (& $Adb -s $Device shell "pm path com.eink.yuedu" 2>&1) -join ''
     if ($path -match 'priv-app') {
-        Write-Host "部署成功: $path" -ForegroundColor Green
+        Write-Host "OK: $path" -ForegroundColor Green
     } else {
-        Write-Warning "应用路径异常: $path"
-        Write-Host '若应用未安装，请检查模块目录与 APK 权限（需 644）' -ForegroundColor Yellow
+        Write-Warning "Unexpected app path: $path"
+        Write-Host 'If not installed, check module dir and APK permission (must be 644)' -ForegroundColor Yellow
     }
 }
