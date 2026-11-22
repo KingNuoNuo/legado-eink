@@ -487,33 +487,16 @@ class ReadView(context: Context, attrs: AttributeSet) :
     }
 
     /**
-     * 更新翻页动画
+     * 更新翻页 delegate。
+     * 墨水屏已固化无动画（ReadBook.pageAnim() 恒返回 PageAnim.noAnim），
+     * 因此不再保留覆盖/滑动/仿真/滚动四种动画 delegate，只走 NoAnimPageDelegate。
      */
     fun upPageAnim() {
-        isScroll = ReadBook.pageAnim() == 3
+        isScroll = false
         ChapterProvider.upLayout()
-        when (ReadBook.pageAnim()) {
-            PageAnim.coverPageAnim -> if (pageDelegate !is CoverPageDelegate) {
-                pageDelegate = CoverPageDelegate(this)
-            }
-
-            PageAnim.slidePageAnim -> if (pageDelegate !is SlidePageDelegate) {
-                pageDelegate = SlidePageDelegate(this)
-            }
-
-            PageAnim.simulationPageAnim -> if (pageDelegate !is SimulationPageDelegate) {
-                pageDelegate = SimulationPageDelegate(this)
-            }
-
-            PageAnim.scrollPageAnim -> if (pageDelegate !is ScrollPageDelegate) {
-                pageDelegate = ScrollPageDelegate(this)
-            }
-
-            else -> if (pageDelegate !is NoAnimPageDelegate) {
-                pageDelegate = NoAnimPageDelegate(this)
-            }
+        if (pageDelegate !is NoAnimPageDelegate) {
+            pageDelegate = NoAnimPageDelegate(this)
         }
-        (pageDelegate as? ScrollPageDelegate)?.noAnim = AppConfig.noAnimScrollPage
     }
 
     /**
