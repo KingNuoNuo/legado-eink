@@ -23,7 +23,15 @@ import kotlin.math.min
 @TypeConverters(Book.Converters::class)
 @Entity(
     tableName = "books",
-    indices = [Index(value = ["name", "author"], unique = true)]
+    indices = [
+        // 同一本「书名+作者」唯一，避免重复入库
+        Index(value = ["name", "author"], unique = true),
+        // 书架「最近阅读」排序（flowAll / flowUpdateError 的 order by durChapterTime desc）
+        // 让 SQLite 直接反向扫索引，省去 TEMP B-TREE
+        Index(value = ["durChapterTime"]),
+        // 本地文件导入时按文件名点查（getBookByFileName），避免全表扫
+        Index(value = ["originName"]),
+    ]
 )
 data class Book(
     // 详情页Url(本地书源存储完整文件路径)

@@ -20,7 +20,7 @@ object DatabaseMigrations {
             migration_31_32, migration_32_33, migration_33_34, migration_34_35,
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
-            migration_71_72,
+            migration_71_72, migration_72_73,
         )
     }
 
@@ -335,6 +335,22 @@ object DatabaseMigrations {
             database.execSQL("DROP TABLE IF EXISTS `rssReadRecords`")
             database.execSQL("DROP TABLE IF EXISTS `rssSources`")
             database.execSQL("DROP TABLE IF EXISTS `rssStars`")
+        }
+    }
+
+    /**
+     * 为 books 补两个查询索引（只建索引，不动数据，可安全重复执行）。
+     * - durChapterTime：书架「最近阅读」排序
+     * - originName：本地文件按文件名点查
+     */
+    private val migration_72_73 = object : Migration(72, 73) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_books_durChapterTime` ON `books` (`durChapterTime`)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_books_originName` ON `books` (`originName`)"
+            )
         }
     }
 
