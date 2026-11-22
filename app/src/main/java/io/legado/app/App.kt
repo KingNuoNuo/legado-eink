@@ -54,6 +54,8 @@ class App : Application() {
             .autoClear(false)
         registerActivityLifecycleCallbacks(LifecycleHelp)
         defaultSharedPreferences.registerOnSharedPreferenceChangeListener(AppConfig)
+        // 墨水屏：接入厂商 SwtconControl 做真实波形刷新（仅 SPRD SC801/SC803，其它机型自动跳过）
+        io.legado.app.ui.widget.eink.EinkSwtconBridge.install()
         DefaultData.upVersion()
         Coroutine.async {
             URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))

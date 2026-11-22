@@ -53,18 +53,58 @@ object EinkRefresh {
     private const val KEY_THRESHOLD = "todayFullRefreshThreshold"
     private var partialCount = 0
 
-    /** 每多少次局部刷新后强制全刷一次，可在今日设置里调 */
-    fun threshold(context: Context): Int = context.getPrefInt(KEY_THRESHOLD, 10).coerceIn(3, 40)
+    /**
+     * 一帧内的多次请求合并成「一次有效刷新」，只发一次 EPD 调用。
+     * count=false：普通脏刷（状态栏/进度/菜单），只刷新不计数，避免污染翻页阈值语义。
+     * count=true ：翻页刷新，计入阈值。阈值 = 用户看到的「页数」。
+     */
+    private val mergeHandler = Handler(Looper.getMainLooper())
+    private var pendingView: View? = null
+    private var pendingCount = false
 
-    /** 只让目标 View 失效；Android 绘制系统会按脏区裁剪 */
+    private val mergeTask = Runnable {
+        val v = pendingView
+        val count = pendingCount
+        pendingView = null
+        pendingCount = false
+        if (v != null) {
+            epdBridge?.refresh(v, false)
+            if (count) {
+                partialCount++
+                if (partialCount >= threshold(v.context)) full(v)
+            }
+        }
+    }
+
+    /** 每多少次局部刷新后强制全刷一次，可在今日设置里调。接厂商 EPD 后放宽到 30（与阅文量产参数一致） */
+    fun threshold(context: Context): Int = context.getPrefInt(KEY_THRESHOLD, 30).coerceIn(3, 40)
+
+    /** 普通局部刷新（状态栏/进度/菜单）：只刷不计数，残影由翻页计数或手动全刷清理 */
     fun partial(view: View) {
         view.invalidate()
-        epdBridge?.refresh(view, false)
-        partialCount++
-        if (partialCount >= threshold(view.context)) full(view)
+        schedule(view, count = false)
+    }
+
+    /**
+     * 翻页刷新：刷 + 计数。阈值即用户理解的「翻多少页全刷一次」。
+     * 阅读正文与列表整页替换都应走这里，而不是 partial。
+     */
+    fun pageFlip(view: View) {
+        view.invalidate()
+        schedule(view, count = true)
+    }
+
+    private fun schedule(view: View, count: Boolean) {
+        pendingView = view
+        if (count) pendingCount = true
+        mergeHandler.removeCallbacks(mergeTask)
+        mergeHandler.post(mergeTask)
     }
 
     fun full(view: View) {
+        // 全刷时丢弃尚未落地的合并任务，避免紧接着又发一次局部刷新
+        mergeHandler.removeCallbacks(mergeTask)
+        pendingView = null
         partialCount = 0
         val decor = view.rootView
         epdBridge?.refresh(decor, true)

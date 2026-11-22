@@ -97,6 +97,8 @@ class EinkListPager(
         if (page > 0) {
             page--
             render()
+            // 只有用户主动翻页才计入全刷阈值；数据变化重绘不计
+            EinkRefresh.pageFlip(recyclerView)
         }
     }
 
@@ -104,6 +106,7 @@ class EinkListPager(
         if (page < pages - 1) {
             page++
             render()
+            EinkRefresh.pageFlip(recyclerView)
         }
     }
 
@@ -121,6 +124,8 @@ class EinkListPager(
         if (itemCount > 0) {
             recyclerView.scrollToPosition((page * pageSize).coerceAtMost(itemCount - 1))
         }
+        // 墨水屏：整页替换后刷新；这里只刷不计数（计数在看 prev()/next()，避免后台数据变化灌满阈值）
+        EinkRefresh.partial(recyclerView)
         recyclerView.post { computePageSize() }
     }
 }

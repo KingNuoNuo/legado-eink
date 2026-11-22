@@ -58,6 +58,11 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:theme="@style/TodayTheme" />
+        <!-- E-ink 能力探针：临时诊断页，验证能否调用厂商 SwtconControl（adb am start 触发） -->
+        <activity
+            android:name=".ui.today.EinkProbeActivity"
+            android:exported="true"
+            android:theme="@style/TodayTheme" />
         <!-- 今日设置：纯文字选项，无动画 -->
         <activity
             android:name=".ui.today.TodaySettingsActivity"
