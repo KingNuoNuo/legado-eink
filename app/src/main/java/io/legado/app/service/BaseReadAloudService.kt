@@ -63,9 +63,14 @@ abstract class BaseReadAloudService : BaseService(),
 
     }
 
-    // 朗读默认持有唤醒锁：墨水屏设备关屏后 CPU 休眠会直接掐断 TTS，
-    // 这里默认 true，用户仍可在「朗读设置」里关掉。
-    private val useWakeLock = appCtx.getPrefBoolean(PreferKey.readAloudWakeLock, true)
+    // 唤醒锁默认关闭：墨水屏设备待机耗电敏感，而本地 TTS 由系统 TTS 引擎发声，
+    // 息屏后通常仍能连续播报，不需要应用侧一直持 PARTIAL_WAKE_LOCK。
+    // HTTP TTS 走网络流式请求，息屏后 CPU 休眠会掐断连接，因此由子类覆写 forceWakeLock 强制持有。
+    // 用户也可在「朗读设置」里手动打开，覆盖此默认值。
+    private val userPrefWakeLock = appCtx.getPrefBoolean(PreferKey.readAloudWakeLock, false)
+    protected open val forceWakeLock: Boolean = false
+    private val useWakeLock: Boolean
+        get() = userPrefWakeLock || forceWakeLock
     private val wakeLock by lazy {
         powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "legado:ReadAloudService")
             .apply {

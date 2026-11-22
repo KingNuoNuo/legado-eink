@@ -49,6 +49,12 @@ import kotlin.coroutines.coroutineContext
  */
 class HttpReadAloudService : BaseReadAloudService() {
 
+    /**
+     * HTTP TTS 走网络流式请求，息屏后 CPU 休眠会直接掐断连接导致朗读中断，
+     * 因此不论用户是否在设置里关闭唤醒锁，这里都强制持有。
+     */
+    override val forceWakeLock: Boolean = true
+
     companion object {
         /** 片段最小字数，避免切得过碎导致请求数暴涨 */
         private const val MIN_PIECE_LENGTH = 40
