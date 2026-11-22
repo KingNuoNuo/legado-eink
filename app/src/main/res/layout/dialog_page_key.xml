@@ -16,6 +16,11 @@
         android:textStyle="bold"
         android:text="@string/custom_page_key" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@drawable/bg_eink_title_underline" />
+
     <io.legado.app.ui.widget.text.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

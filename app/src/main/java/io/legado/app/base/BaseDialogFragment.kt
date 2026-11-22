@@ -12,7 +12,6 @@ import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.lib.theme.ThemeStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.coroutines.CoroutineContext
@@ -35,6 +34,10 @@ abstract class BaseDialogFragment(
         dialog?.window?.setDimAmount(0f)
         if (adaptationSoftKeyboard) {
             dialog?.window?.setBackgroundDrawableResource(R.color.transparent)
+        } else {
+            // D 标准：所有普通弹窗统一 2dp 圆角黑描边外框。
+            // 子类若在 onStart 里再设 window 背景（如已经 D 化的），以后者为准，不冲突。
+            dialog?.window?.setBackgroundDrawableResource(R.drawable.bg_eink_panel_d)
         }
     }
 
@@ -52,7 +55,8 @@ abstract class BaseDialogFragment(
             view.findViewById<View>(R.id.vw_bg)?.setOnClickListener(null)
             view.setOnClickListener { dismiss() }
         } else {
-            view.setBackgroundColor(ThemeStore.backgroundColor())
+            // D 标准：内容根用 2dp 圆角黑描边外框，替代原先的纯色背景
+            view.setBackgroundResource(R.drawable.bg_eink_panel_d)
         }
         onFragmentCreated(view, savedInstanceState)
         observeLiveBus()

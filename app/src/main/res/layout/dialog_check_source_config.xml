@@ -50,27 +50,27 @@
             android:id="@+id/check_search"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/search" />
+            android:text="@string/search" android:minHeight="48dp" />
         <io.legado.app.lib.theme.view.ThemeCheckBox
             android:id="@+id/check_discovery"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/discovery" />
+            android:text="@string/discovery" android:minHeight="48dp" />
         <io.legado.app.lib.theme.view.ThemeCheckBox
             android:id="@+id/check_info"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/source_tab_info" />
+            android:text="@string/source_tab_info" android:minHeight="48dp" />
         <io.legado.app.lib.theme.view.ThemeCheckBox
             android:id="@+id/check_category"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/chapter_list" />
+            android:text="@string/chapter_list" android:minHeight="48dp" />
         <io.legado.app.lib.theme.view.ThemeCheckBox
             android:id="@+id/check_content"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/main_body" />
+            android:text="@string/main_body" android:minHeight="48dp" />
 
     </com.google.android.flexbox.FlexboxLayout>
 

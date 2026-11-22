@@ -33,7 +33,7 @@ object AppContextWrapper {
     @SuppressLint("ObsoleteSdkInt")
     private fun wrap(context: Context, fontScale: Float): Context {
         val resources: Resources = context.resources
-        val configuration: Configuration = resources.configuration
+        val configuration = Configuration(resources.configuration)
         val targetLocale = getSetLocale(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             configuration.setLocale(targetLocale)

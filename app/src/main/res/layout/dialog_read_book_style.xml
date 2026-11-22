@@ -11,13 +11,13 @@
     <!-- D 标准标题栏 -->
     <TextView
         android:layout_width="match_parent"
-        android:layout_height="30dp"
+        android:layout_height="32dp"
         android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:paddingStart="16dp"
         android:text="@string/interface_setting"
         android:textColor="@color/primaryText"
-        android:textSize="16sp"
+        android:textSize="17sp"
         android:textStyle="bold" />
 
     <View
@@ -28,14 +28,14 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp">
 
         <io.legado.app.ui.book.read.config.TextFontWeightConverter
             android:id="@+id/text_font_weight_converter"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:paddingLeft="6dp"
@@ -46,14 +46,11 @@
             app:isBottomBackground="true"
             app:radius="3dp" />
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
+        
 
         <io.legado.app.ui.widget.text.StrokeTextView
             android:id="@+id/tv_text_font"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:paddingLeft="6dp"
@@ -65,14 +62,11 @@
             app:isBottomBackground="true"
             app:radius="3dp" />
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
+        
 
         <io.legado.app.ui.widget.text.StrokeTextView
             android:id="@+id/tv_text_indent"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:paddingLeft="6dp"
@@ -84,14 +78,11 @@
             app:isBottomBackground="true"
             app:radius="3dp" />
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
+        
 
         <io.legado.app.ui.book.read.config.ChineseConverter
             android:id="@+id/chinese_converter"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:paddingLeft="6dp"
@@ -102,14 +93,11 @@
             app:isBottomBackground="true"
             app:radius="3dp" />
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
+        
 
         <io.legado.app.ui.widget.text.StrokeTextView
             android:id="@+id/tv_padding"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:paddingLeft="6dp"
@@ -121,14 +109,11 @@
             app:isBottomBackground="true"
             app:radius="3dp" />
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1" />
+        
 
         <io.legado.app.ui.widget.text.StrokeTextView
             android:id="@+id/tv_tip"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:paddingLeft="6dp"
@@ -147,7 +132,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         app:isBottomBackground="true"
         app:max="45"
         app:title="@string/text_size" />

@@ -141,8 +141,11 @@ class PermissionActivity : AppCompatActivity() {
                     IntArray(0)
                 )
                 finish()
-            }
-            .show()
+            }.show()
+        rationaleDialog?.let { dialog ->
+            dialog.window?.setBackgroundDrawableResource(io.legado.app.R.drawable.bg_eink_panel_d)
+            dialog.window?.setDimAmount(0f)
+        }
     }
 
     companion object {

@@ -21,6 +21,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="hideStatusBar"
         android:title="@string/pt_hide_status_bar"
@@ -28,6 +29,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="readBodyToLh"
         android:title="@string/read_body_to_lh"
@@ -35,6 +37,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="hideNavigationBar"
         android:title="@string/pt_hide_navigation_bar"
@@ -60,6 +63,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="useZhLayout"
         android:title="@string/use_zh_layout"
@@ -67,6 +71,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="textFullJustify"
         android:title="@string/text_full_justify"
@@ -74,6 +79,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="textBottomJustify"
         android:title="@string/text_bottom_justify"
@@ -81,6 +87,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="mouseWheelPage"
         android:title="@string/mouse_wheel_page"
@@ -88,6 +95,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="volumeKeyPage"
         android:title="@string/volume_key_page"
@@ -95,6 +103,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="volumeKeyPageOnPlay"
         android:title="@string/volume_key_page_on_play"
@@ -109,6 +118,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="autoChangeSource"
         android:title="@string/auto_change_source"
@@ -116,6 +126,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="selectText"
         android:title="@string/selectText"
@@ -123,6 +134,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="showBrightnessView"
         android:title="@string/show_brightness_view"
@@ -130,6 +142,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="asyncLoadImage"
         android:title="@string/async_load_image"
@@ -137,6 +150,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="noAnimScrollPage"
         android:title="@string/no_anim_scroll_page"
@@ -144,6 +158,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="previewImageByClick"
         android:title="@string/preview_image_by_click"
@@ -157,6 +172,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="disableReturnKey"
         android:title="@string/disable_return_key"
@@ -170,6 +186,7 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="expandTextMenu"
         android:title="@string/expand_text_menu"
@@ -177,11 +194,13 @@
         app:isBottomBackground="true" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="showReadTitleAddition"
         android:title="@string/show_read_title_addition" />
 
     <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="false"
         android:key="readBarStyleFollowPage"
         android:title="@string/read_bar_style_follow_page" />

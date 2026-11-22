@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    风格 L 列表项：纸白底 + 底部分隔线（浅灰 1dp，左右内缩），按下整行黑底。
+    无圆角、无外描边。用于书架/搜索/发现/管理/目录/书源/替换/阅读记录/书签统一分隔线行。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF000000" />
+        </shape>
+    </item>
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/today_paper" />
+                </shape>
+            </item>
+            <item android:gravity="bottom" android:left="16dp" android:right="16dp">
+                <shape android:shape="rectangle">
+                    <size android:height="1dp" />
+                    <solid android:color="@color/today_rule" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

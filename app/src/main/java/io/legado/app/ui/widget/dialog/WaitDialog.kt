@@ -13,6 +13,8 @@ class WaitDialog(context: Context) : Dialog(context) {
     init {
         setCanceledOnTouchOutside(false)
         setContentView(binding.root)
+        window?.setBackgroundDrawableResource(io.legado.app.R.drawable.bg_eink_panel_d)
+        window?.setDimAmount(0f)
     }
 
     fun setText(text: String): WaitDialog {

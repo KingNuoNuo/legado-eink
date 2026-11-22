@@ -16,7 +16,6 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.ActivityTodaySettingsBinding
 import io.legado.app.databinding.ItemTodayAppBinding
-import io.legado.app.help.config.AppConfig
 import io.legado.app.service.WebService
 import io.legado.app.ui.about.AboutActivity
 import io.legado.app.ui.about.ReadRecordActivity
@@ -97,6 +96,7 @@ class TodaySettingsActivity : AppCompatActivity() {
         binding.llRows.post { render() }
 
         observeEvent<String>(EventBus.RECREATE) { recreate() }
+        observeEvent<String>(EventBus.WEB_SERVICE) { refreshWebServiceSummary() }
     }
 
     private fun buildSections(): List<Section> = listOf(
@@ -223,14 +223,8 @@ class TodaySettingsActivity : AppCompatActivity() {
                 ),
                 SettingRow(
                     getString(R.string.today_web_service),
-                    {
-                        if (WebService.isRun) {
-                            "运行中 · 端口 ${AppConfig.webPort}"
-                        } else {
-                            "已关闭"
-                        }
-                    },
-                    { toggleWebService() }
+                    ::webServiceSummary,
+                    ::toggleWebService
                 ),
                 SettingRow(
                     getString(R.string.today_file_manage),
@@ -269,7 +263,14 @@ class TodaySettingsActivity : AppCompatActivity() {
      * 行高不写死——标题行和普通行高度不同，展开字号步进后更高，
      * 所以先把视图建出来量一遍高度，再按可视高度贪心装页，避免截断。
      */
+    private var rowContext: Context? = null
+
     private fun render() {
+        val config = android.content.res.Configuration().apply {
+            fontScale = AppContextWrapper.getFontScale(this@TodaySettingsActivity)
+        }
+        rowContext = createConfigurationContext(config)
+        val rowInflater = layoutInflater.cloneInContext(rowContext!!)
         val width = rowsWidth()
         val budget = rowsHeight()
         val items = ArrayList<PageItem>()
@@ -279,7 +280,7 @@ class TodaySettingsActivity : AppCompatActivity() {
             section.rows.forEach { row ->
                 val rowIndex = ++index
                 items.add(measureItem(width) {
-                    val item = ItemTodayAppBinding.inflate(layoutInflater, binding.llRows, false)
+                    val item = ItemTodayAppBinding.inflate(rowInflater, binding.llRows, false)
                     bindSettingRow(item, rowIndex, row)
                     item.root
                 })
@@ -299,8 +300,8 @@ class TodaySettingsActivity : AppCompatActivity() {
     private fun rowsWidth(): Int = binding.llRows.width.takeIf { it > 0 }
         ?: (resources.displayMetrics.widthPixels - dp(40))
 
-    private fun rowsHeight(): Int = binding.llRows.height.takeIf { it > 0 }
-        ?: (resources.displayMetrics.heightPixels - dp(180))
+    private fun rowsHeight(): Int = (binding.llRows.height.takeIf { it > 0 }
+        ?: (resources.displayMetrics.heightPixels - dp(180))) - dp(8)
 
     private fun renderPage() {
         val layout = pageLayout
@@ -368,11 +369,23 @@ class TodaySettingsActivity : AppCompatActivity() {
             }
         } else {
             item.tvSub.text = row.value()
+            if (row.title == getString(R.string.today_web_service)) {
+                item.tvSub.tag = EventBus.WEB_SERVICE
+            }
             EinkRefresh.attachTap(item.root, feedback = EinkRefresh.Feedback.ROW) { row.action() }
         }
     }
 
     private fun measureHeight(view: android.view.View, width: Int): Int {
+        val lp = view.layoutParams
+        // 固定高度的部件（如 32dp 分组标题）按声明值计，避免 UNSPECIFIED 只量内容
+        // 导致 packPages 低估占用、最后一行被 llRows 裁切。
+        val fixedHeight = lp?.height?.takeIf { it > 0 }
+        if (fixedHeight != null) {
+            val margins = (lp as? android.view.ViewGroup.MarginLayoutParams)
+                ?.let { it.topMargin + it.bottomMargin } ?: 0
+            return fixedHeight + margins
+        }
         view.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(
                 width, android.view.View.MeasureSpec.EXACTLY
@@ -403,13 +416,15 @@ class TodaySettingsActivity : AppCompatActivity() {
     }
 
     private fun buildSectionHeader(title: String): TextView {
-        return TextView(this).apply {
+        return TextView(rowContext ?: this).apply {
             text = title
-            textSize = 11f
-            letterSpacing = 0.18f
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
+            gravity = android.view.Gravity.CENTER_VERTICAL
             setTextColor(ContextCompat.getColor(this@TodaySettingsActivity, R.color.today_ink2))
-            setPadding(0, dp(14), 0, dp(2))
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(32)
+            )
         }
     }
 
@@ -479,14 +494,14 @@ class TodaySettingsActivity : AppCompatActivity() {
     private fun formatScale(raw: Int): String =
         "%.1f 倍".format(Locale.CHINA, raw / 10f)
 
-    /** 「− 1.2 倍 +」三个 44dp 触控块，无动画、无弹层 */
+    /** 「− 1.2 倍 +」三个 48dp 触控块，无动画、无弹层 */
     private fun buildFontStepper(): android.widget.LinearLayout {
         val row = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
         row.addView(buildStepButton("－") { stepFont(-1) })
-        row.addView(TextView(this).apply {
+        row.addView(TextView(rowContext ?: this).apply {
             text = formatScale(currentFontRaw())
             textSize = 16f
             setTextColor(ContextCompat.getColor(this@TodaySettingsActivity, R.color.today_ink))
@@ -498,12 +513,12 @@ class TodaySettingsActivity : AppCompatActivity() {
     }
 
     private fun buildStepButton(label: String, onClick: () -> Unit): TextView =
-        TextView(this).apply {
+        TextView(rowContext ?: this).apply {
             text = label
-            textSize = 22f
+            textSize = 16f
             setTextColor(android.graphics.Color.BLACK)
             gravity = android.view.Gravity.CENTER
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(48), dp(48))
             background = ContextCompat.getDrawable(
                 this@TodaySettingsActivity, R.drawable.bg_touch_frame
             )
@@ -517,19 +532,8 @@ class TodaySettingsActivity : AppCompatActivity() {
         applyFontScaleLive(next)
     }
 
-    /**
-     * 实时生效：写入偏好后直接改当前 Resources 的 fontScale，再重建本页行，
-     * 让新创建的 TextView 按新比例测量 sp，避免整页 recreate 把交互打断。
-     */
-    @Suppress("DEPRECATION")
     private fun applyFontScaleLive(raw: Int) {
         putPrefInt(PreferKey.fontScale, raw)
-        val scale = raw / 10f
-        runCatching {
-            val cfg = android.content.res.Configuration(resources.configuration)
-            cfg.fontScale = scale
-            resources.updateConfiguration(cfg, resources.displayMetrics)
-        }
         render()
     }
 
@@ -539,6 +543,21 @@ class TodaySettingsActivity : AppCompatActivity() {
                 .putExtra("configTag", configTag)
         )
         overridePendingTransition(0, 0)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshWebServiceSummary()
+    }
+
+    private fun webServiceSummary(): String = if (WebService.isRun) {
+        WebService.hostAddress
+    } else {
+        "已关闭"
+    }
+
+    private fun refreshWebServiceSummary() {
+        binding.llRows.findViewWithTag<TextView>(EventBus.WEB_SERVICE)?.text = webServiceSummary()
     }
 
     /** Android Go(8.1+) 后台服务受限，用 startForegroundService 启动才稳 */
@@ -555,7 +574,6 @@ class TodaySettingsActivity : AppCompatActivity() {
                 }
             }
         }
-        render()
     }
 
     private fun dp(value: Int): Int =

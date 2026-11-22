@@ -3,6 +3,9 @@ package io.legado.app.ui.book.read.config
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.Gravity
+import android.graphics.Typeface
+import android.graphics.Paint
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.EventBus
@@ -10,6 +13,7 @@ import io.legado.app.databinding.DialogTipConfigBinding
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.config.ReadTipConfig
 import io.legado.app.lib.dialogs.selector
+import io.legado.app.ui.widget.eink.applyEinkDWindow
 import io.legado.app.utils.*
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
@@ -20,12 +24,34 @@ class TipConfigDialog : BaseDialogFragment(R.layout.dialog_tip_config) {
 
     override fun onStart() {
         super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        applyEinkDWindow()
+        dialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog?.window?.setGravity(Gravity.BOTTOM)
+        setLayout(0.96f, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         initView()
         initEvent()
+        initTabs()
+    }
+
+    private fun initTabs() = binding.run {
+        fun select(index: Int) {
+            sectionBody.visibility = if (index == 0) View.VISIBLE else View.GONE
+            sectionHeader.visibility = if (index == 1) View.VISIBLE else View.GONE
+            sectionFooter.visibility = if (index == 2) View.VISIBLE else View.GONE
+            listOf(tabBody, tabHeader, tabFooter).forEachIndexed { i, tab ->
+                tab.setTypeface(null, if (i == index) Typeface.BOLD else Typeface.NORMAL)
+                tab.paintFlags = if (i == index) tab.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+                    else tab.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+                tab.isSelected = i == index
+            }
+        }
+        tabBody.setOnClickListener { select(0) }
+        tabHeader.setOnClickListener { select(1) }
+        tabFooter.setOnClickListener { select(2) }
+        select(0)
     }
 
     private fun initView() {

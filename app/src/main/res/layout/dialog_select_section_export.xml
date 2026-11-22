@@ -19,8 +19,8 @@
 
             <io.legado.app.ui.widget.checkbox.SmoothCheckBox
                 android:id="@+id/cb_all_export"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:layout_marginStart="6dp"
                 android:layout_marginEnd="16dp" />
 
@@ -41,8 +41,8 @@
 
             <io.legado.app.ui.widget.checkbox.SmoothCheckBox
                 android:id="@+id/cb_select_export"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:layout_marginStart="6dp"
                 android:layout_marginEnd="16dp" />
 

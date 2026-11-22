@@ -1,24 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- L 风格书签行：章节名 14sp 加粗为主，书签原句与正文摘要 13sp 次要。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:padding="8dp"
-    android:background="@drawable/bg_touch_frame">
+    android:background="@drawable/bg_eink_item_l">
 
     <TextView
         android:id="@+id/tv_chapter_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="4dp"
-        android:singleLine="true" />
+        android:singleLine="true"
+        android:textColor="@color/primaryText"
+        android:textSize="14sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tv_book_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="4dp"
-        android:textSize="16sp"
+        android:textColor="@color/secondaryText"
+        android:textSize="13sp"
         android:singleLine="true" />
 
     <TextView
@@ -26,7 +31,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="4dp"
-        android:textSize="16sp"
+        android:textColor="@color/tv_text_summary"
+        android:textSize="13sp"
         android:singleLine="true" />
 
 </LinearLayout>

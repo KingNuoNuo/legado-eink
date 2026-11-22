@@ -1,5 +1,6 @@
 package io.legado.app.ui.main.explore
 
+import io.legado.app.ui.widget.eink.attachMeasuredPager
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -117,6 +118,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         EinkSearch.paperList(binding.rvFind, requireContext())
         binding.rvFind.layoutManager = linearLayoutManager
         binding.rvFind.adapter = adapter
+        // 风格 L：固定条数分页，翻页代替滚动，禁滑动
+        binding.rvFind.attachMeasuredPager(binding.tvPage, binding.btnPrev, binding.btnNext)
         adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
 
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
@@ -186,7 +189,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     override fun scrollTo(pos: Int) {
-        (binding.rvFind.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, 0)
+        binding.rvFind.scrollToPosition(pos)
     }
 
     override fun openExplore(sourceUrl: String, title: String, exploreUrl: String?) {

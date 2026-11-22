@@ -5,7 +5,7 @@
     android:id="@+id/root_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/translucent"
+    android:background="@drawable/bg_eink_panel_d"
     android:padding="3dp"
     android:orientation="vertical"
     tools:ignore="NestedWeights">
@@ -28,7 +28,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/click_regional_config"
-            android:textColor="@color/white" />
+            android:textColor="@color/primaryText"
+            android:textStyle="bold"
+            android:textSize="16sp" />
 
         <ImageView
             android:id="@+id/iv_close"
@@ -36,9 +38,16 @@
             android:layout_height="wrap_content"
             android:contentDescription="@string/close"
             android:src="@drawable/ic_baseline_close"
-            app:tint="@color/white" />
+            app:tint="@color/primaryText" />
 
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:layout_marginLeft="3dp"
+        android:layout_marginRight="3dp"
+        android:background="@drawable/bg_eink_title_underline" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -54,7 +63,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:text="上一页" />
 
         <TextView
@@ -65,7 +74,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:text="上一页" />
 
         <TextView
@@ -76,7 +85,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:text="下一页" />
 
     </LinearLayout>
@@ -95,7 +104,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:text="上一页" />
 
         <TextView
@@ -107,7 +116,7 @@
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
             android:text="@string/menu"
-            android:textColor="@color/white" />
+            android:textColor="@color/primaryText" />
 
         <TextView
             android:id="@+id/tv_middle_right"
@@ -117,7 +126,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:text="下一页" />
 
     </LinearLayout>
@@ -136,7 +145,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:ignore="NestedWeights"
             tools:text="上一页" />
 
@@ -148,7 +157,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:text="下一页" />
 
         <TextView
@@ -159,7 +168,7 @@
             android:layout_weight="1"
             android:background="@drawable/shape_translucent_card"
             android:gravity="center"
-            android:textColor="@color/white"
+            android:textColor="@color/primaryText"
             tools:text="下一页" />
 
     </LinearLayout>

@@ -51,13 +51,14 @@ class ReadAloudConfigDialog : DialogFragment() {
         // D 标准标题栏 + 下划线
         val title = TextView(ctx).apply {
             text = getString(R.string.aloud_config)
-            textSize = 16f
+            textSize = 17f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_VERTICAL
             setPadding(4.dpToPx(), 0, 0, 4.dpToPx())
         }
         root.addView(title, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 30.dpToPx()))
+            ViewGroup.LayoutParams.MATCH_PARENT, 32.dpToPx()))
         root.addView(View(ctx).apply { setBackgroundResource(R.drawable.bg_eink_title_underline) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
         val listContainer = LinearLayout(ctx).apply {
@@ -113,7 +114,7 @@ class ReadAloudConfigDialog : DialogFragment() {
             listView.post {
                 val adapter = listView.adapter ?: return@post
                 io.legado.app.ui.today.EinkListPager(
-                    listView, tvPage, btnPrev, btnNext, rowHeightDp = 60
+                    listView, tvPage, btnPrev, btnNext, rowHeightDp = 40
                 ).attach(adapter)
             }
         }

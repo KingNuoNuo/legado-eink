@@ -16,7 +16,7 @@
         android:theme="?attr/actionBarStyle"
         app:layout_constraintTop_toTopOf="parent">
 
-        <!-- 方案 A：三行顶栏 —— 书源 / 章节名 / 网址（整行可点） -->
+        <!-- 方案 A：双行顶栏 —— 书源与关闭 / 章节名与原文 -->
         <LinearLayout
             android:id="@+id/title_bar_addition"
             android:layout_width="match_parent"
@@ -27,20 +27,26 @@
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="48dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/tv_source_action"
-                    android:layout_width="0dp"
+                    android:background="@drawable/bg_reader_source_a"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:paddingHorizontal="8dp"
+                    android:textStyle="bold"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:text="@string/book_source"
-                    android:textColor="@color/today_ink3"
-                    android:textSize="12sp" />
+                    android:textColor="@color/today_ink"
+                    android:textSize="14sp" />
+
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
                 <TextView
                     android:id="@+id/tv_menu_close"
@@ -51,7 +57,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:minWidth="44dp"
-                    android:minHeight="44dp"
+                    android:minHeight="48dp"
                     android:paddingLeft="12dp"
                     android:paddingRight="12dp"
                     android:text="@string/close"
@@ -59,45 +65,42 @@
                     android:textSize="16sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tv_chapter_name"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:textColor="@color/primaryText"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <!-- 网址：40dp 整行触控，单击打开浏览器、长按选打开方式 -->
-            <LinearLayout
-                android:id="@+id/ll_chapter_url"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_touch_frame"
-                android:clickable="true"
-                android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/tv_chapter_url"
+                    android:id="@+id/tv_chapter_name"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:ellipsize="middle"
+                    android:ellipsize="end"
                     android:singleLine="true"
-                    android:textColor="@color/today_ink3"
-                    android:textSize="12sp" />
+                    android:textColor="@color/primaryText"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
 
-                <TextView
+                <LinearLayout
+                    android:id="@+id/ll_chapter_url"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="↗"
-                    android:textColor="@color/today_ink2"
-                    android:textSize="13sp" />
+                    android:layout_height="48dp"
+                    android:paddingHorizontal="8dp"
+                    android:background="@drawable/bg_touch_frame"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center">
+
+                    <TextView
+                        android:id="@+id/tv_chapter_url"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/reader_open_original"
+                        android:textColor="@color/today_ink"
+                        android:textSize="13sp" />
+                </LinearLayout>
             </LinearLayout>
 
         </LinearLayout>
@@ -118,7 +121,7 @@
         <!--底部设置栏（顶部 2dp 黑线由 bg_eink_panel_top 提供，不再叠 1dp 灰线）-->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="100dp"
+            android:layout_height="wrap_content"
             android:importantForAccessibility="no">
 
             <LinearLayout
@@ -142,7 +145,7 @@
                     <TextView
                         android:id="@+id/tv_pre"
                         android:layout_width="72dp"
-                        android:layout_height="40dp"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:enabled="false"
@@ -150,16 +153,16 @@
                         android:gravity="center"
                         android:text="@string/previous_chapter"
                         android:textColor="@color/primaryText"
-                        android:textSize="16sp" />
+                        android:textSize="18sp" />
 
                     <!-- 亮度组合：− 亮度 xx% + -->
                     <LinearLayout
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="48dp"
                         android:layout_marginStart="6dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_eink_field"
+                        android:background="@android:color/transparent"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -172,31 +175,18 @@
                             android:gravity="center"
                             android:text="−"
                             android:textColor="@color/primaryText"
-                            android:textSize="18sp" />
+                            android:textSize="20sp" />
 
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/tv_brightness_value"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:gravity="center"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.1"
-                                android:text="@string/brightness"
-                                android:textColor="@color/today_ink3"
-                                android:textSize="11sp" />
-
-                            <TextView
-                                android:id="@+id/tv_brightness_value"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="@color/primaryText"
-                                android:textSize="13sp"
-                                tools:text="100%" />
-                        </LinearLayout>
+                            android:singleLine="true"
+                            android:textColor="@color/primaryText"
+                            android:textSize="15sp"
+                            tools:text="亮度 30%" />
 
                         <TextView
                             android:id="@+id/tv_brightness_plus"
@@ -207,13 +197,13 @@
                             android:gravity="center"
                             android:text="+"
                             android:textColor="@color/primaryText"
-                            android:textSize="18sp" />
+                            android:textSize="20sp" />
                     </LinearLayout>
 
                     <TextView
                         android:id="@+id/tv_next"
                         android:layout_width="72dp"
-                        android:layout_height="40dp"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:enabled="false"
@@ -221,7 +211,7 @@
                         android:gravity="center"
                         android:text="@string/next_chapter"
                         android:textColor="@color/primaryText"
-                        android:textSize="16sp" />
+                        android:textSize="18sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -240,21 +230,21 @@
                     <!--目录按钮-->
                     <LinearLayout
                         android:id="@+id/ll_catalog"
-                        android:layout_width="60dp"
-                        android:layout_height="50dp"
+                        android:layout_width="0dp" android:layout_weight="6"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/chapter_list"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:paddingBottom="7dp"
+                        android:orientation="horizontal" android:gravity="center"
+                        
                         tools:ignore="VisualLintBounds">
 
                         <androidx.appcompat.widget.AppCompatImageView
                             android:id="@+id/iv_catalog"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            
                             android:contentDescription="@string/chapter_list"
                             android:src="@drawable/ic_toc"
                             app:tint="@color/primaryText"
@@ -264,13 +254,13 @@
                             android:id="@+id/tv_catalog"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="center_horizontal"
-                            android:layout_marginTop="3dp"
+                            
+                            android:layout_marginStart="4dp"
                             android:ellipsize="middle"
                             android:singleLine="true"
                             android:text="@string/chapter_list"
                             android:textColor="@color/primaryText"
-                            android:textSize="16sp" />
+                            android:textSize="17sp" />
                     </LinearLayout>
 
                     <View
@@ -282,21 +272,21 @@
                     <!--调节按钮-->
                     <LinearLayout
                         android:id="@+id/ll_read_aloud"
-                        android:layout_width="60dp"
-                        android:layout_height="50dp"
+                        android:layout_width="0dp" android:layout_weight="6"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/read_aloud"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:paddingBottom="7dp"
+                        android:orientation="horizontal" android:gravity="center"
+                        
                         tools:ignore="VisualLintBounds">
 
                         <androidx.appcompat.widget.AppCompatImageView
                             android:id="@+id/iv_read_aloud"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            
                             android:contentDescription="@string/read_aloud"
                             android:src="@drawable/ic_read_aloud"
                             app:tint="@color/primaryText"
@@ -306,13 +296,13 @@
                             android:id="@+id/tv_read_aloud"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="center_horizontal"
-                            android:layout_marginTop="3dp"
+                            
+                            android:layout_marginStart="4dp"
                             android:ellipsize="middle"
                             android:singleLine="true"
                             android:text="@string/read_aloud"
                             android:textColor="@color/primaryText"
-                            android:textSize="16sp" />
+                            android:textSize="17sp" />
                     </LinearLayout>
 
                     <View
@@ -324,21 +314,21 @@
                     <!--界面按钮-->
                     <LinearLayout
                         android:id="@+id/ll_font"
-                        android:layout_width="60dp"
-                        android:layout_height="50dp"
+                        android:layout_width="0dp" android:layout_weight="6"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/interface_setting"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:paddingBottom="7dp"
+                        android:orientation="horizontal" android:gravity="center"
+                        
                         tools:ignore="VisualLintBounds">
 
                         <androidx.appcompat.widget.AppCompatImageView
                             android:id="@+id/iv_font"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            
                             android:contentDescription="@string/interface_setting"
                             android:src="@drawable/ic_interface_setting"
                             app:tint="@color/primaryText"
@@ -348,13 +338,13 @@
                             android:id="@+id/tv_font"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="center_horizontal"
-                            android:layout_marginTop="3dp"
+                            
+                            android:layout_marginStart="4dp"
                             android:ellipsize="middle"
                             android:singleLine="true"
                             android:text="@string/interface_setting"
                             android:textColor="@color/primaryText"
-                            android:textSize="16sp" />
+                            android:textSize="17sp" />
                     </LinearLayout>
 
                     <View
@@ -366,21 +356,21 @@
                     <!--设置按钮-->
                     <LinearLayout
                         android:id="@+id/ll_setting"
-                        android:layout_width="60dp"
-                        android:layout_height="50dp"
+                        android:layout_width="0dp" android:layout_weight="6"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_touch_frame"
                         android:clickable="true"
                         android:contentDescription="@string/setting"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:paddingBottom="7dp"
+                        android:orientation="horizontal" android:gravity="center"
+                        
                         tools:ignore="VisualLintBounds">
 
                         <androidx.appcompat.widget.AppCompatImageView
                             android:id="@+id/iv_setting"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            
                             android:contentDescription="@string/more"
                             android:src="@drawable/ic_more"
                             app:tint="@color/primaryText"
@@ -390,13 +380,13 @@
                             android:id="@+id/tv_setting"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="center_horizontal"
-                            android:layout_marginTop="3dp"
+                            
+                            android:layout_marginStart="4dp"
                             android:ellipsize="middle"
                             android:singleLine="true"
                             android:text="@string/more"
                             android:textColor="@color/primaryText"
-                            android:textSize="16sp" />
+                            android:textSize="17sp" />
                     </LinearLayout>
 
                     <View

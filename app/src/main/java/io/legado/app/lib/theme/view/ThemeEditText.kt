@@ -3,8 +3,7 @@ package io.legado.app.lib.theme.view
 import android.content.Context
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatEditText
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.utils.applyTint
+import io.legado.app.R
 
 class ThemeEditText @JvmOverloads constructor(
     context: Context,
@@ -12,8 +11,7 @@ class ThemeEditText @JvmOverloads constructor(
 ) : AppCompatEditText(context, attrs) {
 
     init {
-        if (!isInEditMode) {
-            applyTint(context.accentColor)
-        }
+        // D 标准：全 App 输入框统一 2dp 圆角黑描边纸白底，去掉彩色 tint
+        setBackgroundResource(R.drawable.bg_eink_field_d)
     }
 }

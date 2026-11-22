@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.search
 
+import io.legado.app.ui.widget.eink.attachMeasuredPager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -44,7 +45,6 @@ import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
-import io.legado.app.ui.today.EinkListPager
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.conflate
@@ -220,13 +220,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         binding.recyclerView.adapter = adapter
         binding.recyclerView.itemAnimator = null
         // C11：固定条数分页，翻页代替滚动；行高由首行实测
-        EinkListPager(
-            binding.recyclerView,
-            binding.tvPage,
-            binding.btnPrev,
-            binding.btnNext,
-            rowHeightDp = 140
-        ).attach(adapter)
+        binding.recyclerView.attachMeasuredPager(binding.tvPage, binding.btnPrev, binding.btnNext)
         adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
             override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
                 super.onItemRangeInserted(positionStart, itemCount)

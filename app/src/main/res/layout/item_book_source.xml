@@ -4,8 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_touch_frame"
-    android:padding="16dp">
+    android:background="@drawable/bg_eink_item_l" android:padding="8dp" >
 
     <io.legado.app.lib.theme.view.ThemeCheckBox
         android:id="@+id/cb_book_source"
@@ -19,7 +18,7 @@
         app:layout_constraintRight_toLeftOf="@id/swt_enabled"
         app:layout_constraintTop_toTopOf="parent"
         tools:ignore="TouchTargetSizeCheck"
-        tools:text="@string/book_source" />
+        tools:text="@string/book_source" android:minHeight="48dp" />
 
     <io.legado.app.lib.theme.view.ThemeSwitch
         android:id="@+id/swt_enabled"
@@ -30,12 +29,12 @@
         app:layout_constraintBottom_toTopOf="@id/iv_debug_text"
         app:layout_constraintRight_toLeftOf="@id/iv_edit"
         app:layout_constraintTop_toTopOf="parent"
-        tools:ignore="RtlHardcoded,RtlSymmetry,TouchTargetSizeCheck" />
+        tools:ignore="RtlHardcoded,RtlSymmetry,TouchTargetSizeCheck" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/iv_edit"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:layout_gravity="center"
         android:background="@drawable/bg_touch_frame"
         android:contentDescription="@string/edit"
@@ -48,8 +47,8 @@
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/iv_menu_more"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="@drawable/bg_touch_frame"
         android:padding="6dp"
         android:src="@drawable/ic_more_vert"

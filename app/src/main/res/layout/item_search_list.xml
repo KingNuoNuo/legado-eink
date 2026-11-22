@@ -4,8 +4,7 @@
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_touch_frame"
-    android:padding="12dp">
+    android:background="@drawable/bg_eink_item_l" android:padding="8dp" >
 
     <TextView
         android:id="@+id/tv_search_result"

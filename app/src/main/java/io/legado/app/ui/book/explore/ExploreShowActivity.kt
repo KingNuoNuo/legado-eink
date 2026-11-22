@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.explore
 
+import io.legado.app.ui.widget.eink.attachMeasuredPager
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -20,7 +21,6 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.ui.book.group.GroupSelectDialog
 import io.legado.app.ui.book.info.BookInfoActivity
-import io.legado.app.ui.today.EinkListPager
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.ui.widget.recycler.LoadMoreView
 import io.legado.app.ui.widget.recycler.VerticalDivider
@@ -70,13 +70,7 @@ class ExploreShowActivity : VMBaseActivity<ActivityExploreShowBinding, ExploreSh
         }
         // 墨水屏规范 C13：禁止滚动触发加载更多。只保留底部「加载更多」按钮显式点击。
         // C11：固定条数分页，底部纯文字翻页条；行高由首行实测。
-        EinkListPager(
-            binding.recyclerView,
-            binding.tvPage,
-            binding.btnPrev,
-            binding.btnNext,
-            rowHeightDp = 140
-        ).attach(adapter)
+        binding.recyclerView.attachMeasuredPager(binding.tvPage, binding.btnPrev, binding.btnNext)
     }
 
     private fun scrollToBottom() {

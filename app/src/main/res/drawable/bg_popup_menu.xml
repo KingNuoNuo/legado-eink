@@ -4,6 +4,9 @@
 
     <solid android:color="@color/background_menu"/>
 
+    <!-- D 标准：2dp 黑描边 -->
+    <stroke android:width="2dp" android:color="#FF000000"/>
+
     <corners android:radius="2dp"/>
 
 </shape>

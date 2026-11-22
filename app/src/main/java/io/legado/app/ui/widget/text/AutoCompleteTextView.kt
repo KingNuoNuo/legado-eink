@@ -12,8 +12,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView
 import io.legado.app.R
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.utils.applyTint
 import io.legado.app.utils.gone
 import io.legado.app.utils.visible
 
@@ -27,7 +25,8 @@ class AutoCompleteTextView @JvmOverloads constructor(
     var delCallBack: ((value: String) -> Unit)? = null
 
     init {
-        applyTint(context.accentColor)
+        // 墨水化：D 标准输入框，去掉 accent 彩色下划线
+        setBackgroundResource(R.drawable.bg_eink_field_d)
     }
 
     override fun enoughToFilter(): Boolean {

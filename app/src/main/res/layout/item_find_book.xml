@@ -5,7 +5,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/today_paper"
+    android:background="@drawable/bg_eink_item_l"
     android:focusable="true"
     android:orientation="vertical">
 
@@ -16,9 +16,9 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="20dp"
-        android:paddingTop="14dp"
+        android:paddingTop="8dp"
         android:paddingEnd="20dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/tv_name"
@@ -43,8 +43,8 @@
 
         <ImageView
             android:id="@+id/iv_status"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:src="@drawable/ic_arrow_right"
             app:tint="@color/today_ink3"
             tools:ignore="ContentDescription" />
@@ -69,3 +69,4 @@
         app:flexWrap="wrap" />
 
 </LinearLayout>
+

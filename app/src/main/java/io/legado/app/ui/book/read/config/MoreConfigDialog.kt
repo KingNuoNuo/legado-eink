@@ -18,16 +18,14 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.lib.prefs.fragment.PreferenceFragment
 import io.legado.app.lib.theme.bottomBackground
-import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
-import io.legado.app.ui.today.EinkListPager
+import io.legado.app.ui.widget.eink.attachEinkPager
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.postEvent
-import io.legado.app.utils.setEdgeEffectColor
 
 class MoreConfigDialog : DialogFragment() {
     private val readPreferTag = "readPreferenceFragment"
@@ -62,13 +60,14 @@ class MoreConfigDialog : DialogFragment() {
         // D 标准标题栏 + 下划线
         val title = TextView(ctx).apply {
             text = getString(R.string.setting)
-            textSize = 16f
+            textSize = 17f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_VERTICAL
             setPadding(4.dpToPx(), 0, 0, 4.dpToPx())
         }
         root.addView(title, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 30.dpToPx()))
+            ViewGroup.LayoutParams.MATCH_PARENT, 32.dpToPx()))
         root.addView(View(ctx).apply { setBackgroundResource(R.drawable.bg_eink_title_underline) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
         val listContainer = LinearLayout(ctx).apply {
@@ -111,16 +110,7 @@ class MoreConfigDialog : DialogFragment() {
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
-            listView.setEdgeEffectColor(primaryColor)
-            // 全局统一按钮翻页：关掉滚动，按固定条数整页跳转
-            val root = parentFragment?.view ?: return
-            val tvPage = root.findViewById<TextView>(R.id.eink_pager_page) ?: return
-            val btnPrev = root.findViewById<TextView>(R.id.eink_pager_prev) ?: return
-            val btnNext = root.findViewById<TextView>(R.id.eink_pager_next) ?: return
-            listView.post {
-                val adapter = listView.adapter ?: return@post
-                EinkListPager(listView, tvPage, btnPrev, btnNext, rowHeightDp = 60).attach(adapter)
-            }
+            parentFragment?.view?.let { attachEinkPager(it) }
         }
 
         override fun onResume() {

@@ -20,6 +20,7 @@ import io.legado.app.R
 import io.legado.app.lib.theme.elevation
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.utils.activity
+import io.legado.app.utils.dpToPx
 import io.legado.app.utils.navigationBarHeight
 import io.legado.app.utils.statusBarHeight
 
@@ -161,6 +162,13 @@ class TitleBar @JvmOverloads constructor(
 
             stateListAnimator = null
             elevation = context.elevation
+
+            // D 标准：标题栏下方统一 2dp 纯黑下划线，全 App 页面风格一致
+            addView(View(context).apply {
+                setBackgroundResource(R.drawable.bg_eink_title_underline)
+            }, LayoutParams(LayoutParams.MATCH_PARENT, 2.dpToPx()).apply {
+                gravity = android.view.Gravity.BOTTOM
+            })
         }
         a.recycle()
     }

@@ -2,53 +2,87 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:gravity="center">
+    android:layout_height="48dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
 
     <TextView
         android:id="@+id/tv_seek_title"
-        android:layout_width="60dp"
-        android:layout_height="wrap_content"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
         android:singleLine="true"
         android:text="seek"
         android:textColor="@color/primaryText"
+        android:textSize="15sp"
         tools:ignore="HardcodedText" />
 
-    <androidx.appcompat.widget.AppCompatImageView
-        android:id="@+id/iv_seek_reduce"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:contentDescription="@string/reduce"
-        android:src="@drawable/ic_reduce"
-        android:background="@drawable/bg_touch_frame"
-        android:tint="@color/primaryText" />
+    <!-- D 标准：独立图标按钮容器 40dp，drawable 24dp，scaleType=center 不拉伸 -->
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_weight="1">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_seek_reduce"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center"
+            android:scaleType="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/reduce"
+            android:src="@drawable/ic_reduce"
+            android:tint="@color/primaryText" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tv_seek_value"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:singleLine="true"
+        android:text="0"
+        android:textColor="@color/primaryText"
+        android:textSize="15sp"
+        tools:ignore="HardcodedText" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_weight="1">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_seek_plus"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center"
+            android:scaleType="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/plus"
+            android:src="@drawable/ic_add"
+            android:tint="@color/primaryText" />
+    </FrameLayout>
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1" />
 
     <io.legado.app.lib.theme.view.ThemeSeekBar
         android:id="@+id/seek_bar"
         android:layout_width="0dp"
-        android:layout_height="25dp"
-        android:layout_gravity="center_vertical"
-        android:layout_weight="4"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        android:layout_weight="0"
         android:max="10" />
-
-    <androidx.appcompat.widget.AppCompatImageView
-        android:id="@+id/iv_seek_plus"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:contentDescription="@string/plus"
-        android:src="@drawable/ic_add"
-        android:background="@drawable/bg_touch_frame"
-        android:tint="@color/primaryText" />
-
-    <TextView
-        android:id="@+id/tv_seek_value"
-        android:layout_width="60dp"
-        android:layout_height="wrap_content"
-        android:gravity="right"
-        android:singleLine="true"
-        android:text="0"
-        android:textColor="@color/primaryText"
-        tools:ignore="HardcodedText,RtlHardcoded" />
 
 </LinearLayout>

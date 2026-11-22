@@ -97,7 +97,13 @@ class ReadStyleDialog : BaseDialogFragment(R.layout.dialog_read_book_style),
             callBack?.showPaddingConfig()
         }
         tvTip.setOnClickListener {
-            TipConfigDialog().show(childFragmentManager, "tipConfigDialog")
+            val manager = parentFragmentManager
+            dismissAllowingStateLoss()
+            val infoDialog = TipConfigDialog()
+            infoDialog.setOnDismissListener {
+                ReadStyleDialog().show(manager, "readStyleDialog")
+            }
+            infoDialog.show(manager, "tipConfigDialog")
         }
         dsbTextSize.onChanged = {
             ReadBookConfig.textSize = it + 5

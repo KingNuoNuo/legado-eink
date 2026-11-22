@@ -78,6 +78,7 @@
         <attr name="title" format="string" />
         <attr name="max" format="integer" />
         <attr name="isBottomBackground" />
+        <attr name="rowHeight" format="dimension" />
     </declare-styleable>
 
     <declare-styleable name="SmoothCheckBox">

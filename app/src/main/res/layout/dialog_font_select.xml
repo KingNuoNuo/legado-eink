@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="vertical"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_eink_panel_d">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/tool_bar"
@@ -12,6 +13,11 @@
         android:theme="?attr/actionBarStyle"
         app:titleTextAppearance="@style/ToolbarTitle"
         app:popupTheme="@style/AppTheme.PopupOverlay" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@drawable/bg_eink_title_underline" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view"

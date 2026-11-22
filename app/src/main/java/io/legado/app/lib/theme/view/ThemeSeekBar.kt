@@ -1,19 +1,21 @@
 package io.legado.app.lib.theme.view
 
 import android.content.Context
+import android.graphics.Color
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatSeekBar
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.utils.applyTint
 
 /**
- * @author Aidan Follestad (afollestad)
+ * 墨水化：滑块与进度纯黑白，无 accent 彩色、无动画光晕。
  */
 class ThemeSeekBar(context: Context, attrs: AttributeSet) : AppCompatSeekBar(context, attrs) {
 
     init {
         if (!isInEditMode) {
-            applyTint(context.accentColor)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.BLACK)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.BLACK)
+            secondaryProgressTintList = android.content.res.ColorStateList.valueOf(0xFFBBBBBB.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFFDDDDDD.toInt())
         }
     }
 }

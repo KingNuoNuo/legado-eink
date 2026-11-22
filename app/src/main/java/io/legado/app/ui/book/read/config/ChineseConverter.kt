@@ -14,7 +14,7 @@ import io.legado.app.ui.widget.text.StrokeTextView
 
 class ChineseConverter(context: Context, attrs: AttributeSet?) : StrokeTextView(context, attrs) {
 
-    private val spannableString = SpannableString("简/繁")
+    private val spannableString = SpannableString("简繁")
     private var enabledSpan: ForegroundColorSpan = ForegroundColorSpan(context.accentColor)
     private var onChanged: (() -> Unit)? = null
 
@@ -32,7 +32,7 @@ class ChineseConverter(context: Context, attrs: AttributeSet?) : StrokeTextView(
         spannableString.removeSpan(enabledSpan)
         when (type) {
             1 -> spannableString.setSpan(enabledSpan, 0, 1, Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
-            2 -> spannableString.setSpan(enabledSpan, 2, 3, Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
+            2 -> spannableString.setSpan(enabledSpan, 1, 2, Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
         }
         text = spannableString
     }

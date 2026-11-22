@@ -15,7 +15,7 @@ import io.legado.app.ui.widget.text.StrokeTextView
 class TextFontWeightConverter(context: Context, attrs: AttributeSet?) :
     StrokeTextView(context, attrs) {
 
-    private val spannableString = SpannableString("中/粗/细")
+    private val spannableString = SpannableString("字重")
     private var enabledSpan: ForegroundColorSpan = ForegroundColorSpan(context.accentColor)
     private var onChanged: (() -> Unit)? = null
 
@@ -32,10 +32,8 @@ class TextFontWeightConverter(context: Context, attrs: AttributeSet?) :
     @Suppress("MemberVisibilityCanBePrivate")
     fun upUi(type: Int) {
         spannableString.removeSpan(enabledSpan)
-        when (type) {
-            0 -> spannableString.setSpan(enabledSpan, 0, 1, Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
-            1 -> spannableString.setSpan(enabledSpan, 2, 3, Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
-            2 -> spannableString.setSpan(enabledSpan, 4, 5, Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
+        if (type != 0) {
+            spannableString.setSpan(enabledSpan, 0, spannableString.length, Spannable.SPAN_INCLUSIVE_EXCLUSIVE)
         }
         text = spannableString
     }

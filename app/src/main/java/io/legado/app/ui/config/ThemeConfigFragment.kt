@@ -7,6 +7,7 @@ import io.legado.app.base.AppContextWrapper
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.lib.prefs.fragment.PreferenceFragment
+import io.legado.app.ui.widget.eink.attachEinkPager
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.utils.*
 
@@ -23,6 +24,11 @@ class ThemeConfigFragment : PreferenceFragment() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.pref_config_theme)
         upPreferenceSummary(PreferKey.fontScale)
+    }
+
+    override fun onViewCreated(view: android.view.View, savedInstanceState: android.os.Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        attachEinkPager()
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {

@@ -43,7 +43,16 @@ class DetailSeekBar @JvmOverloads constructor(
             typedArray.getBoolean(R.styleable.DetailSeekBar_isBottomBackground, false)
         binding.tvSeekTitle.text = typedArray.getText(R.styleable.DetailSeekBar_title)
         binding.seekBar.max = typedArray.getInteger(R.styleable.DetailSeekBar_max, 0)
+        val defaultRowHeight = (48 * resources.displayMetrics.density).toInt()
+        val rowHeight = typedArray.getDimension(
+            R.styleable.DetailSeekBar_rowHeight,
+            defaultRowHeight.toFloat()
+        ).toInt()
         typedArray.recycle()
+        binding.root.layoutParams = binding.root.layoutParams.apply { height = rowHeight }
+        // 只缩放文字列；+- 图标由 40dp 固定框承载，保持 D 标准图标尺寸不随行高拉伸
+        listOf(binding.tvSeekTitle, binding.tvSeekValue)
+            .forEach { child -> child.layoutParams = child.layoutParams.apply { height = rowHeight } }
         if (isBottomBackground && !isInEditMode) {
             val isLight = ColorUtils.isColorLight(context.bottomBackground)
             val textColor = context.getPrimaryTextColor(isLight)

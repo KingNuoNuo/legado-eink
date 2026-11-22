@@ -8,9 +8,9 @@
     android:background="@drawable/bg_touch_frame"
     android:ellipsize="end"
     android:maxLines="1"
-    android:paddingTop="8dp"
-    android:paddingEnd="18dp"
-    android:paddingBottom="8dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="4dp"
     android:textColor="@color/today_ink"
     android:textSize="16sp"
     tools:ignore="UnusedAttribute" />

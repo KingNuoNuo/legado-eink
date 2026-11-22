@@ -121,6 +121,10 @@ class NumberPickerDialog(private val context: Context) {
         }
 
         val dialog = builder.show().applyTint()
+        // D 标准：2dp 圆角黑描边外框 + 按钮纯黑，无遮罩
+        dialog.window?.setBackgroundDrawableResource(R.drawable.bg_eink_panel_d)
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)
+            .forEach { dialog.getButton(it)?.setTextColor(Color.BLACK) }
         // F20：禁止半透明遮罩
         dialog.window?.setDimAmount(0f)
     }

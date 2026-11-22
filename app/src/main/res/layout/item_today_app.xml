@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 纯文字行：序号 + 名称 + 次要信息。按下时整行瞬时反色，无波纹 -->
+<!-- G 风格统一尺寸（桌面设置页）：行 minHeight 40dp、标题 16sp、摘要 13sp。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/itemRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="40dp"
     android:background="@drawable/today_row_line"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="4dp"
-    android:paddingTop="13dp"
+    android:paddingTop="4dp"
     android:paddingEnd="4dp"
-    android:paddingBottom="13dp">
+    android:paddingBottom="4dp">
 
     <TextView
         android:id="@+id/tvIdx"
@@ -18,7 +19,7 @@
         android:layout_height="wrap_content"
         android:fontFamily="monospace"
         android:textColor="@color/today_ink3"
-        android:textSize="16sp"
+        android:textSize="13sp"
         android:visibility="gone" />
 
     <TextView
@@ -41,6 +42,6 @@
         android:maxWidth="210dp"
         android:maxLines="1"
         android:textColor="@color/today_ink3"
-        android:textSize="11sp" />
+        android:textSize="13sp" />
 
 </LinearLayout>

@@ -12,7 +12,7 @@
     <TextView
         android:id="@id/eink_pager_prev"
         android:layout_width="72dp"
-        android:layout_height="44dp"
+        android:layout_height="48dp"
         android:gravity="center"
         android:text="上一页"
         android:textColor="@color/today_ink"
@@ -34,7 +34,7 @@
     <TextView
         android:id="@id/eink_pager_next"
         android:layout_width="72dp"
-        android:layout_height="44dp"
+        android:layout_height="48dp"
         android:gravity="center"
         android:text="下一页"
         android:textColor="@color/today_ink"

@@ -11,8 +11,6 @@ import android.widget.ProgressBar
 import androidx.appcompat.widget.AppCompatSeekBar
 import androidx.core.view.ViewCompat
 import io.legado.app.R
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.utils.applyTint
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
@@ -57,7 +55,10 @@ class VerticalSeekBar @JvmOverloads constructor(context: Context, attrs: Attribu
 
     init {
         if (!isInEditMode) {
-            applyTint(context.accentColor)
+            // 墨水化：纯黑白，无 accent 彩色
+            thumbTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.BLACK)
+            progressTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.BLACK)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFFDDDDDD.toInt())
         }
         ViewCompat.setLayoutDirection(this, ViewCompat.LAYOUT_DIRECTION_LTR)
 

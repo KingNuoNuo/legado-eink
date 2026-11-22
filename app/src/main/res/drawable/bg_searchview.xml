@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 搜索框 · 墨水屏版：直角纸白底 + 2dp 墨框，无圆角、无阴影、无填充色块 -->
+<!-- 搜索框 · D 标准：2dp 圆角 + 2dp 墨框 + 纸白底，无阴影、无填充色块 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/today_paper" />
     <stroke
         android:color="@color/today_ink"
         android:width="2dp" />
+    <corners android:radius="2dp" />
 </shape>

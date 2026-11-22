@@ -177,9 +177,9 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
             AppConfig.ttsTimer
         }
         tvTimer.text = if (minute <= 0) {
-            getString(R.string.timer_off)
+            getString(R.string.aloud_timer_zero)
         } else {
-            getString(R.string.timer_m, minute)
+            getString(R.string.aloud_timer_minutes, minute)
         }
         ivTimerReduce.isEnabled = minute > 0
         ivTimerAdd.isEnabled = minute < TIMER_MAX

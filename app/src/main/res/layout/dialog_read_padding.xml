@@ -2,171 +2,71 @@
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:overScrollMode="never">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:paddingHorizontal="10dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
 
-        <LinearLayout
-            android:id="@+id/ll_header_padding"
+        <TextView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingBottom="10dp">
-
-                <io.legado.app.ui.widget.text.AccentTextView
-                    android:id="@+id/tv_header_padding"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/header"
-                    android:textSize="18sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/showLine" />
-
-                <io.legado.app.ui.widget.checkbox.SmoothCheckBox
-                    android:id="@+id/cb_show_top_line"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_margin="6dp" />
-
-            </LinearLayout>
-
-            <io.legado.app.ui.widget.DetailSeekBar
-                android:id="@+id/dsb_header_padding_top"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:max="100"
-                app:title="@string/padding_top" />
-
-            <io.legado.app.ui.widget.DetailSeekBar
-                android:id="@+id/dsb_header_padding_bottom"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:max="100"
-                app:title="@string/padding_bottom" />
-
-            <io.legado.app.ui.widget.DetailSeekBar
-                android:id="@+id/dsb_header_padding_left"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:max="100"
-                app:title="@string/padding_left" />
-
-            <io.legado.app.ui.widget.DetailSeekBar
-                android:id="@+id/dsb_header_padding_right"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:max="100"
-                app:title="@string/padding_right" />
-
-        </LinearLayout>
-
-        <io.legado.app.ui.widget.text.AccentTextView
-            android:id="@+id/tv_body_padding"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
-            android:text="@string/main_body"
-            android:textSize="18sp" />
-
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_padding_top"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="200"
-            app:title="@string/padding_top" />
-
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_padding_bottom"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="100"
-            app:title="@string/padding_bottom" />
-
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_padding_left"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="100"
-            app:title="@string/padding_left" />
-
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_padding_right"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="100"
-            app:title="@string/padding_right" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="32dp"
             android:gravity="center_vertical"
+            android:text="@string/padding"
+            android:textColor="@color/primaryText"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:background="@drawable/bg_eink_title_underline" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
             android:orientation="horizontal">
-
-            <io.legado.app.ui.widget.text.AccentTextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:paddingTop="10dp"
-                android:paddingBottom="10dp"
-                android:text="@string/footer"
-                android:textSize="18sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/showLine" />
-
-            <io.legado.app.ui.widget.checkbox.SmoothCheckBox
-                android:id="@+id/cb_show_bottom_line"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_margin="6dp" />
-
+            <TextView android:id="@+id/tab_body" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:gravity="center" android:paddingHorizontal="4dp" android:text="@string/main_body" android:textColor="@color/primaryText" android:textSize="16sp" />
+            <TextView android:id="@+id/tab_header" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp" android:background="@android:color/transparent" android:gravity="center" android:paddingHorizontal="4dp" android:text="@string/header" android:textColor="@color/primaryText" android:textSize="16sp" />
+            <TextView android:id="@+id/tab_footer" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="4dp" android:background="@android:color/transparent" android:gravity="center" android:paddingHorizontal="4dp" android:text="@string/footer" android:textColor="@color/primaryText" android:textSize="16sp" />
         </LinearLayout>
 
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_footer_padding_top"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="100"
-            app:title="@string/padding_top" />
+        <LinearLayout android:id="@+id/section_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp">
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_padding_top" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="200" app:title="@string/padding_top" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_padding_bottom" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_bottom" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_padding_left" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_left" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_padding_right" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_right" />
+        </LinearLayout>
 
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_footer_padding_bottom"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="100"
-            app:title="@string/padding_bottom" />
+        <LinearLayout android:id="@+id/section_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:paddingTop="4dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <io.legado.app.ui.widget.text.AccentTextView android:id="@+id/tv_header_padding" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/header" android:textSize="15sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/showLine" />
+                <io.legado.app.ui.widget.checkbox.SmoothCheckBox android:id="@+id/cb_show_top_line" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="6dp" />
+            </LinearLayout>
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_header_padding_top" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_top" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_header_padding_bottom" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_bottom" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_header_padding_left" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_left" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_header_padding_right" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_right" />
+        </LinearLayout>
 
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_footer_padding_left"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="100"
-            app:title="@string/padding_left" />
-
-        <io.legado.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_footer_padding_right"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="100"
-            app:title="@string/padding_right" />
-
+        <LinearLayout android:id="@+id/section_footer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:paddingTop="4dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <io.legado.app.ui.widget.text.AccentTextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/footer" android:textSize="15sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/showLine" />
+                <io.legado.app.ui.widget.checkbox.SmoothCheckBox android:id="@+id/cb_show_bottom_line" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="6dp" />
+            </LinearLayout>
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_footer_padding_top" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_top" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_footer_padding_bottom" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_bottom" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_footer_padding_left" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_left" />
+            <io.legado.app.ui.widget.DetailSeekBar android:id="@+id/dsb_footer_padding_right" android:layout_width="match_parent" android:layout_height="48dp" app:rowHeight="48dp" app:max="100" app:title="@string/padding_right" />
+        </LinearLayout>
     </LinearLayout>
-
 </androidx.core.widget.NestedScrollView>

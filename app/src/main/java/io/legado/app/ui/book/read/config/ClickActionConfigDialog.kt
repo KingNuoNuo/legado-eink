@@ -12,6 +12,7 @@ import io.legado.app.databinding.DialogClickActionConfigBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.widget.eink.applyEinkDWindow
 import io.legado.app.utils.getCompatColor
 import io.legado.app.utils.putPrefInt
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -42,9 +43,10 @@ class ClickActionConfigDialog : BaseDialogFragment(R.layout.dialog_click_action_
     override fun onStart() {
         super.onStart()
         dialog?.window?.run {
-            setBackgroundDrawableResource(R.color.transparent)
+            setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
+        applyEinkDWindow()
     }
 
     override fun onDismiss(dialog: DialogInterface) {

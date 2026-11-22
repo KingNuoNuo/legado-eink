@@ -1,8 +1,6 @@
 package io.legado.app.ui.book.toc
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import io.legado.app.R
@@ -28,7 +26,7 @@ class ChapterListAdapter(context: Context, val callback: Callback) :
 
     val cacheFileNames = hashSetOf<String>()
     private val displayTitleMap = ConcurrentHashMap<String, String>()
-    private val handler = Handler(Looper.getMainLooper())
+    fun rowHeightKey(position: Int): Int = if (getItem(position)?.let { !it.isVolume && !it.tag.isNullOrEmpty() } == true) 1 else 0
 
     override val diffItemCallback: DiffUtil.ItemCallback<BookChapter>
         get() = object : DiffUtil.ItemCallback<BookChapter>() {
@@ -74,33 +72,21 @@ class ChapterListAdapter(context: Context, val callback: Callback) :
             val replaceRules = ContentProcessor.get(book.name, book.origin).getTitleReplaceRules()
             val useReplace = AppConfig.tocUiUseReplace && book.getUseReplaceRule()
             val items = getItems()
-            launch {
-                for (i in startIndex until items.size) {
-                    val item = items[i]
-                    if (displayTitleMap[item.title] == null) {
-                        ensureActive()
-                        val displayTitle = item.getDisplayTitle(replaceRules, useReplace)
-                        ensureActive()
-                        displayTitleMap[item.title] = displayTitle
-                        handler.post {
-                            notifyItemChanged(i, true)
-                        }
-                    }
+            val start = startIndex.coerceIn(0, items.size)
+            val order = (start until items.size).asSequence() + (start - 1 downTo 0).asSequence()
+            var changed = false
+            for (i in order) {
+                ensureActive()
+                val item = items[i]
+                if (!displayTitleMap.containsKey(item.title)) {
+                    val title = item.getDisplayTitle(replaceRules, useReplace)
+                    ensureActive()
+                    displayTitleMap[item.title] = title
+                    changed = true
                 }
             }
-            launch {
-                for (i in startIndex downTo 0) {
-                    val item = items[i]
-                    if (displayTitleMap[item.title] == null) {
-                        ensureActive()
-                        val displayTitle = item.getDisplayTitle(replaceRules, useReplace)
-                        ensureActive()
-                        displayTitleMap[item.title] = displayTitle
-                        handler.post {
-                            notifyItemChanged(i, true)
-                        }
-                    }
-                }
+            if (changed) withContext(Dispatchers.Main) {
+                notifyItemRangeChanged(0, itemCount, true)
             }
         }
     }

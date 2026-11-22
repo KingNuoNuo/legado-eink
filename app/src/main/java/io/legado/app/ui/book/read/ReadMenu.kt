@@ -45,7 +45,7 @@ class ReadMenu @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
     companion object {
         /** 亮度按钮步进（约 10%），范围 1..255 */
-        private const val BRIGHTNESS_STEP = 26
+        private const val BRIGHTNESS_STEP = 5
         private const val BRIGHTNESS_MIN = 1
         private const val BRIGHTNESS_MAX = 255
     }
@@ -111,6 +111,7 @@ class ReadMenu @JvmOverloads constructor(
         val title = android.widget.TextView(context).apply {
             text = context.getString(R.string.book_source)
             textSize = 17f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ink)
             setPadding(6.dpToPx(), 4.dpToPx(), 6.dpToPx(), 6.dpToPx())
         }
@@ -285,20 +286,24 @@ class ReadMenu @JvmOverloads constructor(
         upBrightnessText()
     }
 
-    /** 亮度按钮：按 10% 步进（1..255） */
+    /** 亮度按钮：每次调整 5 个百分点，存储仍用 0..255。 */
     private fun stepBrightness(delta: Int) {
-        val next = (AppConfig.readBrightness + delta)
+        val percent = (brightnessPercent() + delta).coerceIn(0, 100)
+        val next = ((percent * BRIGHTNESS_MAX + 50) / 100)
             .coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-        if (next == AppConfig.readBrightness) return
+        if (next == AppConfig.readBrightness && !brightnessAuto()) return
+        context.putPrefBoolean("brightnessAuto", false)
         AppConfig.readBrightness = next
         setScreenBrightness(next.toFloat())
         upBrightnessText()
         EinkRefresh.partial(binding.tvBrightnessValue)
     }
 
+    private fun brightnessPercent() = (AppConfig.readBrightness * 100 + BRIGHTNESS_MAX / 2) / BRIGHTNESS_MAX
+
     private fun upBrightnessText() {
         binding.tvBrightnessValue.text =
-            "${(AppConfig.readBrightness * 100f / BRIGHTNESS_MAX).toInt()}%"
+            "${context.getString(R.string.brightness)} ${brightnessPercent()}%"
     }
 
     /**
@@ -356,10 +361,10 @@ class ReadMenu @JvmOverloads constructor(
                 return@OnClickListener
             }
             if (AppConfig.readUrlInBrowser) {
-                context.openUrl(tvChapterUrl.text.toString().substringBefore(",{"))
+                context.openUrl((tvChapterUrl.tag as? String).orEmpty().substringBefore(",{"))
             } else {
                 context.startActivity<WebViewActivity> {
-                    val url = tvChapterUrl.text.toString()
+                    val url = (tvChapterUrl.tag as? String).orEmpty()
                     putExtra("title", tvChapterName.text)
                     putExtra("url", url)
                     IntentData.put(url, ReadBook.bookSource?.getHeaderMap(true))
@@ -450,6 +455,7 @@ class ReadMenu @JvmOverloads constructor(
         val title = android.widget.TextView(context).apply {
             text = context.getString(R.string.more)
             textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ink)
             gravity = Gravity.CENTER_VERTICAL
             setPadding(8.dpToPx(), 8.dpToPx(), 8.dpToPx(), 12.dpToPx())
@@ -519,7 +525,7 @@ class ReadMenu @JvmOverloads constructor(
         // 方案 A 顶栏三行：书源 / 章节名 / 网址（网址整行可点）
         binding.titleBar.title = ""
         binding.tvSourceAction.text =
-            ReadBook.bookSource?.bookSourceName ?: context.getString(R.string.book_source)
+            context.getString(R.string.reader_source_button, ReadBook.bookSource?.bookSourceName ?: "—")
         binding.tvSourceAction.isGone = ReadBook.isLocalBook
         ReadBook.curTextChapter?.let {
             binding.tvChapterName.text = it.title
@@ -527,7 +533,7 @@ class ReadMenu @JvmOverloads constructor(
             if (ReadBook.isLocalBook) {
                 binding.llChapterUrl.gone()
             } else {
-                binding.tvChapterUrl.text = it.chapter.getAbsoluteURL()
+                binding.tvChapterUrl.tag = it.chapter.getAbsoluteURL()
                 // tvChapterUrl 可能在「无章节」分支被 gone 过，这里必须显式恢复
                 binding.tvChapterUrl.visible()
                 binding.llChapterUrl.visible()

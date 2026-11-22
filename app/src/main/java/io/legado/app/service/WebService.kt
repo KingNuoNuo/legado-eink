@@ -25,7 +25,9 @@ class WebService : BaseService() {
 
     companion object {
         var isRun = false
+            private set
         var hostAddress = ""
+            private set
 
         fun start(context: Context) {
             context.startService<WebService>()
@@ -49,6 +51,7 @@ class WebService : BaseService() {
                 setReferenceCounted(false)
             }
     }
+    private var activePort: Int? = null
     private var httpServer: HttpServer? = null
     private var webSocketServer: WebSocketServer? = null
     private var notificationContent = appCtx.getString(R.string.service_starting)
@@ -59,22 +62,18 @@ class WebService : BaseService() {
     override fun onCreate() {
         super.onCreate()
         if (useWakeLock) wakeLock.acquire(10 * 60 * 1000L /*10 minutes*/)
-        isRun = true
-        upTile(true)
-        networkChangedListener.register()
         networkChangedListener.onNetworkChanged = {
-            val address = NetworkUtils.getLocalIPAddress()
-            if (address == null) {
-                hostAddress = getString(R.string.network_connection_unavailable)
-                notificationContent = hostAddress
-                upNotification()
-            } else {
-                hostAddress = getString(R.string.http_ip, address.hostAddress, getPort())
-                notificationContent = hostAddress
-                upNotification()
-            }
-            postEvent(EventBus.WEB_SERVICE, hostAddress)
+            activePort?.let { publishAddress(NetworkUtils.getLocalIPAddress()?.hostAddress, it) }
         }
+        networkChangedListener.register()
+    }
+
+    private fun publishAddress(address: String?, port: Int) {
+        hostAddress = if (address != null) getString(R.string.http_ip, address, port)
+        else getString(R.string.network_connection_unavailable)
+        notificationContent = hostAddress
+        upNotification()
+        postEvent(EventBus.WEB_SERVICE, hostAddress)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -89,9 +88,11 @@ class WebService : BaseService() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (useWakeLock) wakeLock.release()
+        if (useWakeLock && wakeLock.isHeld) wakeLock.release()
         networkChangedListener.unRegister()
         isRun = false
+        activePort = null
+        hostAddress = ""
         if (httpServer?.isAlive == true) {
             httpServer?.stop()
         }
@@ -117,11 +118,10 @@ class WebService : BaseService() {
             try {
                 httpServer?.start()
                 webSocketServer?.start(1000 * 30) // 通信超时设置
-                hostAddress = getString(R.string.http_ip, address.hostAddress, port)
+                activePort = port
                 isRun = true
-                postEvent(EventBus.WEB_SERVICE, hostAddress)
-                notificationContent = hostAddress
-                upNotification()
+                publishAddress(address.hostAddress, port)
+                upTile(true)
             } catch (e: IOException) {
                 toastOnUi(e.localizedMessage ?: "")
                 e.printOnDebug()

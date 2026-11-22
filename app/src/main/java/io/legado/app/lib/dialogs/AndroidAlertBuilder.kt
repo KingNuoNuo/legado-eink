@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable
 import android.view.KeyEvent
 import android.view.View
 import androidx.appcompat.app.AlertDialog
+import io.legado.app.ui.widget.eink.applyDStyle
 import io.legado.app.utils.applyTint
 
 internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<AlertDialog> {
@@ -146,8 +147,9 @@ internal class AndroidAlertBuilder(override val ctx: Context) : AlertBuilder<Ale
     /**
      * 墨水屏硬约束 F20：禁止半透明遮罩。
      * rgba 黑遮罩在电子纸上表现为满屏灰噪点并触发整屏重绘，一律关掉。
+     * D 标准：所有 selector / alert 二级弹窗统一 2dp 圆角黑描边外框、按钮纯黑。
      */
     private fun AlertDialog.noDim() {
-        window?.setDimAmount(0f)
+        applyDStyle()
     }
 }

@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- G 风格统一尺寸：设置行 minHeight 40dp（wrap_content 容纳长摘要）、图标 24dp、标题 16sp、摘要 13sp。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:background="@drawable/bg_prefs_color"
+    android:background="@drawable/bg_eink_item_l"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingLeft="16dp"
-    android:paddingTop="10dp"
+    android:paddingTop="4dp"
     android:paddingRight="16dp"
-    android:paddingBottom="10dp"
-    android:minHeight="60dp"
+    android:paddingBottom="4dp"
+    android:minHeight="40dp"
     android:clickable="true"
     android:orientation="horizontal"
     android:gravity="center_vertical"
@@ -41,12 +42,12 @@
 
         <TextView
             android:id="@+id/preference_desc"
-            android:textSize="16sp"
+            android:textSize="13sp"
             android:textColor="@color/tv_text_summary"
             android:text="@string/default1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" />
+            android:layout_marginTop="2dp" />
 
     </LinearLayout>
 
@@ -55,8 +56,8 @@
         android:orientation="vertical"
         android:layout_gravity="center"
         android:layout_marginLeft="8dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
         android:visibility="gone"
         android:gravity="right|center_vertical"
         android:layout_width="wrap_content"

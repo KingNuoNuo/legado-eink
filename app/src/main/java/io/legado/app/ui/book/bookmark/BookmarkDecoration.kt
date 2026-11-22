@@ -16,7 +16,7 @@ import kotlin.math.min
 
 class BookmarkDecoration(val adapter: BookmarkAdapter) : RecyclerView.ItemDecoration() {
 
-    private val headerLeft = 16f.dpToPx()
+    private val headerLeft = 12f.dpToPx()
     private val headerHeight = 32f.dpToPx()
 
     private val headerPaint = Paint().apply {
@@ -25,6 +25,7 @@ class BookmarkDecoration(val adapter: BookmarkAdapter) : RecyclerView.ItemDecora
     private val textPaint = TextPaint().apply {
         textSize = 16f.spToPx()
         color = appCtx.accentColor
+        isFakeBoldText = true
         isAntiAlias = true
     }
     private val textRect = Rect()

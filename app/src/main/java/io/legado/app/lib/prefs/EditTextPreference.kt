@@ -6,15 +6,14 @@ import android.widget.TextView
 import androidx.preference.EditTextPreference.OnBindEditTextListener
 import androidx.preference.PreferenceViewHolder
 import io.legado.app.R
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.utils.applyTint
 
 class EditTextPreference(context: Context, attrs: AttributeSet) :
     androidx.preference.EditTextPreference(context, attrs) {
 
     private var mOnBindEditTextListener: OnBindEditTextListener? = null
     private val onBindEditTextListener = OnBindEditTextListener { editText ->
-        editText.applyTint(context.accentColor)
+        // G 标准墨水化：输入框 2dp 圆角黑描边纸白底，去掉 accent 彩色下划线
+        editText.setBackgroundResource(R.drawable.bg_eink_field_d)
         mOnBindEditTextListener?.onBindEditText(editText)
     }
 
