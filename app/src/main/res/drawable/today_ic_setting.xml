@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设置：三条滑杆 + 圆点（线性 1.8 stroke，24dp viewport） -->
+<!-- 设置：三条滑杆 + 三个等距圆点（圆心精确落在杆上），线性 1.8 stroke，24dp viewport -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- 三条杆 -->
     <path
         android:fillColor="@android:color/transparent"
         android:strokeColor="#000000"
         android:strokeWidth="1.8"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
         android:pathData="M3,7 H21 M3,12 H21 M3,17 H21" />
+    <!-- 圆点：两段半圆弧闭合成实心圆，圆心分别在 (8,7) (12,12) (16,17)，等距 -->
     <path
         android:fillColor="#000000"
-        android:pathData="M8,7 A2,2 0 1,1 7.99,7 Z" />
+        android:pathData="M6,7 A2,2 0 1,0 10,7 A2,2 0 1,0 6,7 Z" />
     <path
         android:fillColor="#000000"
-        android:pathData="M12,12 A2,2 0 1,1 11.99,12 Z" />
+        android:pathData="M10,12 A2,2 0 1,0 14,12 A2,2 0 1,0 10,12 Z" />
     <path
         android:fillColor="#000000"
-        android:pathData="M16,17 A2,2 0 1,1 15.99,17 Z" />
+        android:pathData="M14,17 A2,2 0 1,0 18,17 A2,2 0 1,0 14,17 Z" />
 </vector>
