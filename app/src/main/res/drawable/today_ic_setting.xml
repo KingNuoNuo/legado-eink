@@ -1,8 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置：三条滑杆 + 圆点（线性 1.8 stroke，24dp viewport） -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="@android:color/transparent"
-        android:strokeColor="#000000" android:strokeWidth="1.8"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M12,9.2 A2.8,2.8 0 1,1 11.99,9.2 Z M12,2.6 V5 M12,19 V21.4 M2.6,12 H5 M19,12 H21.4 M5.3,5.3 L7,7 M17,17 L18.7,18.7 M18.7,5.3 L17,7 M7,17 L5.3,18.7" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M3,7 H21 M3,12 H21 M3,17 H21" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M8,7 A2,2 0 1,1 7.99,7 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M12,12 A2,2 0 1,1 11.99,12 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M16,17 A2,2 0 1,1 15.99,17 Z" />
 </vector>

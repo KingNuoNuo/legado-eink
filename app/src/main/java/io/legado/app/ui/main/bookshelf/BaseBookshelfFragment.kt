@@ -181,54 +181,70 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
     @SuppressLint("InflateParams")
     fun configBookshelf() {
-        alert(titleResource = R.string.bookshelf_layout) {
-            val bookshelfLayout = AppConfig.bookshelfLayout
-            val bookshelfSort = AppConfig.bookshelfSort
-            val alertBinding =
-                DialogBookshelfConfigBinding.inflate(layoutInflater)
-                    .apply {
-                        spGroupStyle.setSelection(AppConfig.bookGroupStyle)
-                        swShowUnread.isChecked = AppConfig.showUnread
-                        swShowLastUpdateTime.isChecked = AppConfig.showLastUpdateTime
-                        swShowWaitUpBooks.isChecked = AppConfig.showWaitUpCount
-                        swShowBookshelfFastScroller.isChecked = AppConfig.showBookshelfFastScroller
-                        rgLayout.checkByIndex(bookshelfLayout)
-                        rgSort.checkByIndex(bookshelfSort)
-                    }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.apply {
-                    if (AppConfig.bookGroupStyle != spGroupStyle.selectedItemPosition) {
-                        AppConfig.bookGroupStyle = spGroupStyle.selectedItemPosition
-                        postEvent(EventBus.NOTIFY_MAIN, false)
-                    }
-                    if (AppConfig.showUnread != swShowUnread.isChecked) {
-                        AppConfig.showUnread = swShowUnread.isChecked
-                        postEvent(EventBus.BOOKSHELF_REFRESH, "")
-                    }
-                    if (AppConfig.showLastUpdateTime != swShowLastUpdateTime.isChecked) {
-                        AppConfig.showLastUpdateTime = swShowLastUpdateTime.isChecked
-                        postEvent(EventBus.BOOKSHELF_REFRESH, "")
-                    }
-                    if (AppConfig.showWaitUpCount != swShowWaitUpBooks.isChecked) {
-                        AppConfig.showWaitUpCount = swShowWaitUpBooks.isChecked
-                        activityViewModel.postUpBooksLiveData(true)
-                    }
-                    if (AppConfig.showBookshelfFastScroller != swShowBookshelfFastScroller.isChecked) {
-                        AppConfig.showBookshelfFastScroller = swShowBookshelfFastScroller.isChecked
-                        postEvent(EventBus.BOOKSHELF_REFRESH, "")
-                    }
-                    if (bookshelfSort != rgSort.getCheckedIndex()) {
-                        AppConfig.bookshelfSort = rgSort.getCheckedIndex()
-                        upSort()
-                    }
-                    if (bookshelfLayout != rgLayout.getCheckedIndex()) {
-                        AppConfig.bookshelfLayout = rgLayout.getCheckedIndex()
-                        postEvent(EventBus.RECREATE, "")
-                    }
-                }
+        // 书架固定为列表：清除历史网格值，弹窗不再提供视图切换
+        if (AppConfig.bookshelfLayout != 0) {
+            AppConfig.bookshelfLayout = 0
+            postEvent(EventBus.RECREATE, "")
+        }
+        val bookshelfSort = AppConfig.bookshelfSort
+        val alertBinding = DialogBookshelfConfigBinding.inflate(layoutInflater).apply {
+            spGroupStyle.setSelection(AppConfig.bookGroupStyle)
+            swShowUnread.isChecked = AppConfig.showUnread
+            swShowLastUpdateTime.isChecked = AppConfig.showLastUpdateTime
+            swShowWaitUpBooks.isChecked = AppConfig.showWaitUpCount
+            swShowBookshelfFastScroller.isChecked = AppConfig.showBookshelfFastScroller
+            spSort.setSelection(bookshelfSort)
+        }
+        // D 风格面板：内容根自带标题栏与下划线，窗口只提供一层外框；贴顶靠右、收窄、无遮罩。
+        val builder = io.legado.app.lib.dialogs.AndroidAlertBuilder(requireContext())
+        builder.apply {
+            setCustomView(alertBinding.root)
+            positiveButton(android.R.string.ok) { _ ->
+                applyBookshelfConfig(alertBinding, bookshelfSort)
             }
-            cancelButton()
+            negativeButton(android.R.string.cancel) { _ -> }
+        }
+        val dialog = builder.show()
+        dialog.window?.run {
+            // 从右上角溢出菜单打开，贴顶靠右；下移状态栏 + 工具栏高度，避免压住顶部标签栏
+            setGravity(android.view.Gravity.TOP or android.view.Gravity.END)
+            val attr = attributes
+            attr.y = requireContext().statusBarHeight + 52.dpToPx()
+            attributes = attr
+            val screenWidth = requireContext().resources.displayMetrics.widthPixels
+            setLayout(
+                (screenWidth * 0.72f).toInt(),
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+    }
+
+    private fun applyBookshelfConfig(binding: DialogBookshelfConfigBinding, bookshelfSort: Int) {
+        binding.apply {
+            if (AppConfig.bookGroupStyle != spGroupStyle.selectedItemPosition) {
+                AppConfig.bookGroupStyle = spGroupStyle.selectedItemPosition
+                postEvent(EventBus.NOTIFY_MAIN, false)
+            }
+            if (AppConfig.showUnread != swShowUnread.isChecked) {
+                AppConfig.showUnread = swShowUnread.isChecked
+                postEvent(EventBus.BOOKSHELF_REFRESH, "")
+            }
+            if (AppConfig.showLastUpdateTime != swShowLastUpdateTime.isChecked) {
+                AppConfig.showLastUpdateTime = swShowLastUpdateTime.isChecked
+                postEvent(EventBus.BOOKSHELF_REFRESH, "")
+            }
+            if (AppConfig.showWaitUpCount != swShowWaitUpBooks.isChecked) {
+                AppConfig.showWaitUpCount = swShowWaitUpBooks.isChecked
+                activityViewModel.postUpBooksLiveData(true)
+            }
+            if (AppConfig.showBookshelfFastScroller != swShowBookshelfFastScroller.isChecked) {
+                AppConfig.showBookshelfFastScroller = swShowBookshelfFastScroller.isChecked
+                postEvent(EventBus.BOOKSHELF_REFRESH, "")
+            }
+            if (bookshelfSort != spSort.selectedItemPosition) {
+                AppConfig.bookshelfSort = spSort.selectedItemPosition
+                upSort()
+            }
         }
     }
 

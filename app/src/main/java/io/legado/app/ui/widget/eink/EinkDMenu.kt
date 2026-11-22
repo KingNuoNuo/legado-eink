@@ -83,6 +83,17 @@ object EinkDMenu {
                 setBackgroundDrawableResource(R.drawable.bg_eink_panel_d)
                 setDimAmount(0f)
                 setGravity(Gravity.TOP or Gravity.END)
+                // 按最长条目文字测量窗口宽度，避免默认近全屏宽度导致右侧大片留白
+                val paint = android.graphics.Paint().apply { textSize = 14f * context.resources.displayMetrics.scaledDensity }
+                val maxText = maxOf(
+                    paint.measureText(title.toString()),
+                    items.maxOfOrNull { paint.measureText(it.title.toString()) } ?: 0f
+                ).toInt()
+                // 根左右 12dp*2 + 行内左右 8dp*2 + 文字右余量 16dp
+                val chrome = 24.dpToPx() + 16.dpToPx() + 16.dpToPx()
+                val desired = maxText + chrome
+                val maxWidth = (context.resources.displayMetrics.widthPixels * 0.55f).toInt()
+                setLayout(desired.coerceAtMost(maxWidth), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         }
         dialog.show()

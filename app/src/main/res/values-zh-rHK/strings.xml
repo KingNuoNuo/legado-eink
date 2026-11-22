@@ -163,9 +163,9 @@
     <string name="intro_show_null">簡介: 暫無簡介</string>
     <string name="origin_show">來源: %s</string>
     <string name="import_replace_rule">導入替換規則</string>
-    <string name="bookshelf_px_0">按閲讀時間</string>
-    <string name="bookshelf_px_1">按更新時間</string>
-    <string name="bookshelf_px_2">按書名</string>
+    <string name="bookshelf_px_0">閲讀時間</string>
+    <string name="bookshelf_px_1">更新時間</string>
+    <string name="bookshelf_px_2">書名</string>
     <string name="bookshelf_px_3">手動排序</string>
     <string name="searchHistory">搜索歷史</string>
     <string name="clear">清除</string>

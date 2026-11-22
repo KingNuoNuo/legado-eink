@@ -38,6 +38,7 @@ import io.legado.app.service.WebService
 import io.legado.app.ui.book.bookmark.AllBookmarkActivity
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.config.FnReaderConfigDialog
+import io.legado.app.ui.file.FileManageActivity
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
@@ -84,6 +85,12 @@ class TodayActivity : AppCompatActivity() {
     private var syncing = false
     private var appliedFontScale = -1f
     private var fullscreenOn = false
+    /** 数码管上次绘制的 HH:mm，避免每分钟重复 invalidate */
+    private var lastClockText: String? = null
+    /** DSEG7 Classic 数码管字体（assets/font），只含数字与冒号等 */
+    private val segmentTypeface by lazy {
+        Typeface.createFromAsset(assets, "font/DSEG7Classic-Regular.ttf")
+    }
 
     companion object {
         private const val KEY_FULLSCREEN = "todayFullscreen"
@@ -249,11 +256,12 @@ class TodayActivity : AppCompatActivity() {
     }
 
     private fun bindQuickEntries() {
-        // 继续读：不传 bookUrl，ReadBookViewModel 会回退到 appDb.bookDao.lastReadBook
-        EinkRefresh.attachTap(binding.qRead) { startActivity<ReadBookActivity>() }
+        // 继续读：主卡片整块可点；不传 bookUrl，回退到 appDb.bookDao.lastReadBook
+        EinkRefresh.attachTap(binding.qReadCard) { startActivity<ReadBookActivity>() }
         EinkRefresh.attachTap(binding.qShelf) { openMain(MainActivity.TAB_SHELF) }
         EinkRefresh.attachTap(binding.qExplore) { openMain(MainActivity.TAB_EXPLORE) }
         EinkRefresh.attachTap(binding.qMark) { startActivity<AllBookmarkActivity>() }
+        EinkRefresh.attachTap(binding.qFile) { startActivity<FileManageActivity>() }
         EinkRefresh.attachTap(binding.qSend) { toggleWebService() }
         EinkRefresh.attachTap(binding.qSetting) {
             startActivity(Intent(this, TodaySettingsActivity::class.java))
@@ -565,16 +573,22 @@ class TodayActivity : AppCompatActivity() {
             c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
         )
         val week = "日一二三四五六"[c.get(Calendar.DAY_OF_WEEK) - 1]
-        val weekText = " · 星期$week"
+        val weekText = "星期$week"
+        val lunar = ChineseCalendar.of(c)
+        val lunarDay = "农历" + ChineseCalendar.monthDayText(lunar)
+        val lunarYear = ChineseCalendar.yearZodiacText(lunar)
         val timeText = String.format(
             Locale.CHINA, "%02d:%02d",
             c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)
         )
-        // 值没变就不 setText：墨水屏上每次 setText 都会触发一次重绘/局刷，
-        // onResume 与分钟广播可能在一分钟内重复回调，这里做幂等守卫。
+        // 值没变就不重绘：墨水屏上每次刷新都会触发一次重绘/局刷。
         if (binding.tvDateBig.text.toString() != dateText) binding.tvDateBig.text = dateText
         if (binding.tvWeek.text.toString() != weekText) binding.tvWeek.text = weekText
-        if (binding.tvTime.text.toString() != timeText) {
+        if (binding.tvLunarDay.text.toString() != lunarDay) binding.tvLunarDay.text = lunarDay
+        if (binding.tvLunarYear.text.toString() != lunarYear) binding.tvLunarYear.text = lunarYear
+        if (lastClockText != timeText) {
+            lastClockText = timeText
+            binding.tvTime.typeface = segmentTypeface
             binding.tvTime.text = timeText
             EinkRefresh.partial(binding.tvTime)
         }

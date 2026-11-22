@@ -19,6 +19,8 @@
     <string name="today_gesture_right">右边缘左滑</string>
 
     <string name="today_q_read">继续阅读</string>
+    <string name="today_continue_read">继续阅读 ›</string>
+    <string name="today_q_file">文件</string>
     <string name="today_q_shelf">书架</string>
     <string name="today_q_explore">发现</string>
     <string name="today_q_mark">书签</string>

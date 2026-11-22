@@ -1,181 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- D 风格书架布局面板（紧凑版）：32dp 标题栏、40dp 开关 2x2、36dp 排序单选。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="16dp"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    android:orientation="vertical"
+    android:paddingLeft="8dp"
+    android:paddingRight="8dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="4dp">
 
+    <!-- D 标准标题栏：17sp 加粗 + 2dp 黑下划线 -->
+    <TextView
+        android:id="@+id/tv_title"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:gravity="center_vertical"
+        android:text="@string/bookshelf_layout"
+        android:textColor="@color/primaryText"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@drawable/bg_eink_title_underline" />
+
+    <!-- 分组样式：标签 16sp + Spinner，40dp 行 -->
     <LinearLayout
         android:id="@+id/ll_group_style"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        app:layout_constraintTop_toTopOf="parent">
+        android:paddingHorizontal="8dp">
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:padding="6dp"
             android:text="@string/group_style"
-            android:textColor="@color/primaryText" />
+            android:textColor="@color/primaryText"
+            android:textSize="16sp" />
 
         <androidx.appcompat.widget.AppCompatSpinner
             android:id="@+id/sp_group_style"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
             android:entries="@array/group_style"
             android:theme="@style/Spinner"
             tools:ignore="TouchTargetSizeCheck" />
-
     </LinearLayout>
 
+    <!-- 排序：与分组样式同构，左标签 16sp + 右 Spinner，40dp 行 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/sort"
+            android:textColor="@color/primaryText"
+            android:textSize="16sp" />
+
+        <androidx.appcompat.widget.AppCompatSpinner
+            android:id="@+id/sp_sort"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:entries="@array/bookshelf_sort_options"
+            android:theme="@style/Spinner"
+            tools:ignore="TouchTargetSizeCheck" />
+    </LinearLayout>
+
+    <!-- 四个开关：单列 40dp 行，文字一行完整显示，胶囊 44x24dp 不拉伸 -->
     <io.legado.app.lib.theme.view.ThemeSwitch
         android:id="@+id/sw_show_unread"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:padding="6dp"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
         android:text="@string/show_unread"
-        app:layout_constraintTop_toBottomOf="@+id/ll_group_style"
-        tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
+        android:textSize="14sp" />
 
     <io.legado.app.lib.theme.view.ThemeSwitch
         android:id="@+id/sw_show_last_update_time"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:padding="6dp"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
         android:text="@string/show_last_update_time"
-        app:layout_constraintTop_toBottomOf="@+id/sw_show_unread"
-        tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
+        android:textSize="14sp" />
 
     <io.legado.app.lib.theme.view.ThemeSwitch
         android:id="@+id/sw_show_wait_up_books"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:padding="6dp"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
         android:text="@string/show_wait_up_count"
-        app:layout_constraintTop_toBottomOf="@+id/sw_show_last_update_time"
-        tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
+        android:textSize="14sp" />
 
     <io.legado.app.lib.theme.view.ThemeSwitch
         android:id="@+id/sw_show_bookshelf_fast_scroller"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:padding="6dp"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
         android:text="@string/show_bookshelf_fast_scroller"
-        app:layout_constraintTop_toBottomOf="@+id/sw_show_wait_up_books"
-        tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
+        android:textSize="14sp" />
 
-    <LinearLayout
-        android:id="@+id/ll_layout"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        app:layout_constraintRight_toLeftOf="@+id/ll_sort"
-        app:layout_constraintTop_toBottomOf="@+id/sw_show_bookshelf_fast_scroller"
-        app:layout_constraintLeft_toLeftOf="parent">
-
-        <io.legado.app.ui.widget.text.AccentTextView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:padding="6dp"
-            android:text="@string/view"
-            android:textSize="16sp" />
-
-        <RadioGroup
-            android:id="@+id/rg_layout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/layout_list"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/layout_grid3"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/layout_grid4"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/layout_grid5"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/layout_grid6"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-        </RadioGroup>
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/ll_sort"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        app:layout_constraintLeft_toRightOf="@+id/ll_layout"
-        app:layout_constraintTop_toBottomOf="@id/sw_show_bookshelf_fast_scroller"
-        app:layout_constraintRight_toRightOf="parent">
-
-        <io.legado.app.ui.widget.text.AccentTextView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:padding="6dp"
-            android:text="@string/sort"
-            android:textSize="16sp" />
-
-        <RadioGroup
-            android:id="@+id/rg_sort"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/bookshelf_px_0"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/bookshelf_px_1"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/bookshelf_px_2"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/bookshelf_px_3"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-            <RadioButton
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/bookshelf_px_4"
-                tools:ignore="TouchTargetSizeCheck" android:minHeight="48dp" />
-
-        </RadioGroup>
-
-    </LinearLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>
