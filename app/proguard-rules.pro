@@ -150,6 +150,9 @@
 # 不再剥离 Log.e：错误日志是排查线上问题的唯一依据，
 # 全剥后出现异常时 logcat 里什么也看不到（保留成本仅几 KB）。
 
+# 诊断用命令行入口：需通过 Class.forName / app_process 按类名启动，不能被混淆或移除
+-keep class io.legado.app.ui.today.EinkCli { *; }
+
 # 保持js引擎调用的java类
 -keep class * extends io.legado.app.help.JsExtensions{*;}
 # 保持js引擎调用的java类
