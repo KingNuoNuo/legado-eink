@@ -9,6 +9,16 @@
     android:background="@drawable/bg_touch_frame"
     tools:ignore="UseCompoundDrawables">
 
+    <!-- 多选勾选框：默认隐藏，多选态显示（E-ink 上用实心勾，不用 alpha） -->
+    <ImageView
+        android:id="@+id/ivCheck"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:src="@drawable/selector_file_check"
+        android:visibility="gone"
+        tools:ignore="ContentDescription"
+        tools:visibility="visible" />
+
     <ImageView
         android:id="@+id/image_view"
         android:layout_width="24dp"

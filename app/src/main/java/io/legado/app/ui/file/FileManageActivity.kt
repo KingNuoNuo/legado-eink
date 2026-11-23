@@ -326,11 +326,12 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
                     binding.textView.text = item.name
                 }
             }
-            // 多选选中态：整行浅灰底（用 alpha 近似，避免引入新颜色资源）
-            binding.root.alpha = if (viewModel.multiSelect.value == true && item in viewModel.selected) {
-                0.6f
-            } else {
-                1.0f
+            // 多选态：显示勾选框（空框 / 实心勾），「..」行不显示
+            val isUpRow = item == getItemByLayoutPosition(0) && item.parentFile != null
+            val multi = viewModel.multiSelect.value == true
+            binding.ivCheck.visibility = if (multi && !isUpRow) View.VISIBLE else View.GONE
+            if (multi && !isUpRow) {
+                binding.ivCheck.isSelected = item in viewModel.selected
             }
         }
     }

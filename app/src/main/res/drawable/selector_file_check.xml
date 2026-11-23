@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 选中：实心勾 -->
+    <item android:state_selected="true" android:drawable="@drawable/ic_check" />
+    <!-- 未选：空方框 -->
+    <item android:drawable="@drawable/ic_check_box_outline" />
+</selector>
