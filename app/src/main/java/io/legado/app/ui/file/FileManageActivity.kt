@@ -55,6 +55,9 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
     }
 
     private fun initView() {
+        binding.tabWebDav.setOnClickListener {
+            startActivity(android.content.Intent(this, WebDavFileManageActivity::class.java))
+        }
         binding.rvPath.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         binding.rvPath.adapter = pathAdapter
         binding.recyclerView.layoutManager = LinearLayoutManager(this)

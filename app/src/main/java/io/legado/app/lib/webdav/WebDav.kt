@@ -402,6 +402,39 @@ open class WebDav(
     }
 
     /**
+     * WebDAV 原生 MOVE：移动到目标 URL。
+     * 目标必须是完整 URL。overwrite=true 时覆盖同名目标。
+     */
+    suspend fun moveTo(destinationUrl: String, overwrite: Boolean = false): Boolean {
+        val url = httpUrl ?: return false
+        return kotlin.runCatching {
+            webDavClient.newCallResponse {
+                url(url)
+                addHeader("Destination", destinationUrl)
+                addHeader("Overwrite", if (overwrite) "T" else "F")
+                method("MOVE", null)
+            }.use { checkResult(it) }
+        }.onFailure {
+            AppLog.put("WebDav移动失败\n${it.localizedMessage}", it)
+        }.isSuccess
+    }
+
+    /** WebDAV 原生 COPY：复制到目标 URL。 */
+    suspend fun copyTo(destinationUrl: String, overwrite: Boolean = false): Boolean {
+        val url = httpUrl ?: return false
+        return kotlin.runCatching {
+            webDavClient.newCallResponse {
+                url(url)
+                addHeader("Destination", destinationUrl)
+                addHeader("Overwrite", if (overwrite) "T" else "F")
+                method("COPY", null)
+            }.use { checkResult(it) }
+        }.onFailure {
+            AppLog.put("WebDav复制失败\n${it.localizedMessage}", it)
+        }.isSuccess
+    }
+
+    /**
      * 检测返回结果是否正确
      */
     private fun checkResult(response: Response) {

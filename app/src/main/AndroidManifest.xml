@@ -61,8 +61,14 @@
         <!-- E-ink 能力探针：临时诊断页，验证能否调用厂商 SwtconControl（adb am start 触发） -->
         <activity
             android:name=".ui.today.EinkProbeActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/TodayTheme" />
+        <!-- WebDAV 文件管理（从本地文件管理的 WebDAV Tab 进入） -->
+        <activity
+            android:name=".ui.file.WebDavFileManageActivity"
+            android:configChanges="orientation|screenSize"
+            android:exported="false"
+            android:hardwareAccelerated="true" />
         <!-- 今日设置：纯文字选项，无动画 -->
         <activity
             android:name=".ui.today.TodaySettingsActivity"

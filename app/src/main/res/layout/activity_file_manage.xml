@@ -13,6 +13,38 @@
         app:contentInsetRight="24dp"
         app:contentLayout="@layout/view_search" />
 
+    <!-- 存储源 Tab -->
+    <LinearLayout
+        android:id="@+id/llTabs"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/background_card"
+        app:layout_constraintTop_toBottomOf="@+id/titleBar">
+
+        <TextView
+            android:id="@+id/tabLocal"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="本地"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink" />
+
+        <TextView
+            android:id="@+id/tabWebDav"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="WebDAV"
+            android:textSize="16sp"
+            android:textColor="@color/today_ink3" />
+    </LinearLayout>
+
     <!--path-->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_path"
@@ -21,7 +53,7 @@
         android:paddingLeft="10dp"
         android:paddingRight="10dp"
         android:background="@color/background_card"
-        app:layout_constraintTop_toBottomOf="@+id/titleBar" />
+        app:layout_constraintTop_toBottomOf="@+id/llTabs" />
 
     <!-- 剪贴板粘贴提示条（粘贴待命态显示） -->
     <LinearLayout

@@ -109,6 +109,18 @@ class FileManageViewModel(application: Application) : BaseViewModel(application)
         clipFiles = files
         clipMode = mode
         clipboardChanged.value = files.size
+        // 写入全局剪贴板，供切到 WebDAV Tab 后跨源粘贴
+        FileClipboard.set(
+            files.map {
+                FileClipboard.Entry(
+                    source = FileClipboard.Source.LOCAL,
+                    name = it.name,
+                    isDir = it.isDirectory,
+                    localFile = it
+                )
+            },
+            if (mode == ClipMode.COPY) FileClipboard.Mode.COPY else FileClipboard.Mode.MOVE
+        )
         exitMultiSelect()
     }
 
@@ -116,6 +128,7 @@ class FileManageViewModel(application: Application) : BaseViewModel(application)
         clipFiles = emptyList()
         clipMode = null
         clipboardChanged.value = 0
+        FileClipboard.clear()
     }
 
     /**
@@ -123,33 +136,15 @@ class FileManageViewModel(application: Application) : BaseViewModel(application)
      * @param onConflict 冲突时回调，返回 true=覆盖，false=跳过（简化版：一律自动重命名避免覆盖）
      */
     fun paste(targetDir: File, onDone: (Int, Int) -> Unit) {
-        val mode = clipMode ?: return
-        val src = clipFiles.filter { it.exists() }
-        if (src.isEmpty()) return
+        if (FileClipboard.isEmpty) {
+            // 兼容：若全局为空但本地 VM 有旧数据（理论上不会发生）
+            if (clipFiles.isEmpty()) return
+            setClipboard(clipFiles, clipMode ?: ClipMode.COPY)
+        }
         execute {
-            var ok = 0
-            var fail = 0
-            for (f in src) {
-                runCatching {
-                    when (mode) {
-                        ClipMode.COPY -> copyRecursively(f, uniqueTarget(f, targetDir))
-                        ClipMode.MOVE -> {
-                            val dest = uniqueTarget(f, targetDir)
-                            if (f.renameTo(dest)) {
-                                ok++
-                            } else {
-                                // 跨存储无法 rename，退化为复制+删除
-                                copyRecursively(f, dest)
-                                f.deleteRecursively()
-                            }
-                        }
-                    }
-                    if (mode == ClipMode.COPY) ok++
-                }.onFailure { fail++ }
-            }
-            ok to fail
+            FileClipboard.pasteToLocal(targetDir)
         }.onSuccess { (ok, fail) ->
-            if (mode == ClipMode.MOVE) clearClipboard()
+            if (FileClipboard.mode == FileClipboard.Mode.MOVE) clearClipboard()
             refresh()
             onDone(ok, fail)
         }.onError {
