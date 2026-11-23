@@ -47,6 +47,8 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         initView()
         initSearchView()
+        viewModel.initPathChain(viewModel.rootDoc)
+        pathAdapter.setItems(viewModel.subDocs)
         viewModel.upFiles(viewModel.rootDoc)
     }
 
@@ -57,7 +59,8 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
         binding.recyclerView.addItemDecoration(VerticalDivider(this))
         binding.recyclerView.adapter = fileAdapter
         onBackPressedDispatcher.addCallback(this) {
-            if (viewModel.lastDir != viewModel.rootDoc) {
+            // 只要能上溯就返回上级，到文件系统根才退出
+            if (viewModel.canGoUp) {
                 gotoLastDir()
                 return@addCallback
             }
@@ -96,6 +99,7 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
     }
 
     private fun gotoLastDir() {
+        if (viewModel.subDocs.size <= 1) return
         viewModel.subDocs.removeLastOrNull()
         pathAdapter.setItems(viewModel.subDocs)
         viewModel.upFiles(viewModel.lastDir)
@@ -119,12 +123,13 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
         init {
             addHeaderView {
                 ItemPathPickerBinding.inflate(inflater, it, false).apply {
-                    textView.text = "root"
+                    // 面包屑首段代表文件系统根
+                    textView.text = "/"
                     imageView.setImageDrawable(arrowIcon)
                     root.setOnClickListener {
                         viewModel.subDocs.clear()
                         setItems(viewModel.subDocs)
-                        viewModel.upFiles(viewModel.rootDoc)
+                        viewModel.upFiles(viewModel.fsRoot)
                     }
                 }
             }
