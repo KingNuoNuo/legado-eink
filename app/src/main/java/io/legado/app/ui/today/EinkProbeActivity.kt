@@ -1,6 +1,7 @@
 package io.legado.app.ui.today
 
 import android.annotation.SuppressLint
+import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcel
@@ -11,10 +12,14 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 /**
- * E-ink 能力探针（临时诊断页，用于验证普通三方应用能否调用厂商 SwtconControl）。
+ * E-ink 能力探针（临时诊断页）。
  *
- * 只做只读探测 + 一次 GL16 局部刷新，不调用 forceRefresh，避免触发整屏刷新。
- * 结果同时写入 logcat（tag=EinkProbe），便于 adb 抓取。
+ * 目标：确认普通/特权应用在和厂商 SwtconControl 交互时，到底哪些波形模式真正生效。
+ * 结论必须看系统日志（LIBSWTCON "update start wf_mode=X (NAME)"），因为
+ * setWaveformMode 对无效模式也返回 OK，不能作为生效依据。
+ *
+ * 注意：release 版 R8 会剥离 Log.i/w/d/v，所以本页用 Log.e 输出（e 已从剥离列表中移除），
+ * 同时把结果写进界面，避免只能依赖 logcat。
  */
 class EinkProbeActivity : AppCompatActivity() {
 
@@ -23,7 +28,9 @@ class EinkProbeActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "EinkProbe"
+        private const val CB_DESCRIPTOR = "com.eink.swtcon.ISwtconCallback"
         private const val DESCRIPTOR = "com.eink.swtcon.ISwtconControl"
+
         // AIDL 真实 transaction code（非声明顺序）
         private const val TX_REGISTER_CB = 1
         private const val TX_UNREGISTER_CB = 2
@@ -32,94 +39,103 @@ class EinkProbeActivity : AppCompatActivity() {
         private const val TX_SET_HANDWRITE_RECTS = 5
         private const val TX_FORCE_REFRESH = 6
         private const val TX_GET_DESCRIPTOR = 1598968902
-        // 厂商波形模式
+
         private const val WF_A2 = 6
         private const val WF_GLD16 = 5
         private const val WF_GC16 = 2
     }
 
+    /** 回调 Binder：接收系统下发的 handleMessage(msg) */
+    private val callback = object : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code == 1) {
+                data.enforceInterface(CB_DESCRIPTOR)
+                val msg = data.readInt()
+                log("[cb] handleMessage($msg)")
+                return true
+            }
+            return super.onTransact(code, data, reply, flags)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tv = TextView(this).apply {
-            textSize = 13f
-            setPadding(16, 16, 16, 16)
+            textSize = 12f
+            setPadding(12, 12, 12, 12)
             setTextColor(0xFF000000.toInt())
         }
         setContentView(ScrollView(this).apply { addView(tv) })
-        runProbe()
+        // 后台线程执行，避免 sleep 阻塞主线程触发 ANR
+        Thread {
+            runCatching { runProbe() }
+                .onFailure { log("探针异常: ${it.javaClass.simpleName}: ${it.message}") }
+        }.start()
     }
 
+    @SuppressLint("SetTextI18n")
     private fun log(line: String) {
         sb.append(line).append('\n')
-        Log.i(TAG, line)
-        tv.text = sb.toString()
+        Log.e(TAG, line)
+        runOnUiThread { tv.text = sb.toString() }
     }
 
     @SuppressLint("PrivateApi")
     private fun runProbe() {
         log("=== EinkProbe 开始 ===")
-        log("BRAND=${android.os.Build.BRAND}  MODEL=${android.os.Build.MODEL}  SDK=${android.os.Build.VERSION.SDK_INT}")
-        log("本应用 uid=${android.os.Process.myUid()}  pkg=$packageName")
+        log("BRAND=${android.os.Build.BRAND} MODEL=${android.os.Build.MODEL} SDK=${android.os.Build.VERSION.SDK_INT}")
+        log("uid=${android.os.Process.myUid()}  pkg=$packageName")
 
-        // 1) 反射拿 ServiceManager.getService("SwtconControl")
         val binder: IBinder? = runCatching {
             val sm = Class.forName("android.os.ServiceManager")
-            val m = sm.getMethod("getService", String::class.java)
-            m.invoke(null, "SwtconControl") as? IBinder
-        }.onFailure { log("反射 ServiceManager 失败: ${it.javaClass.simpleName}: ${it.message}") }
-            .getOrNull()
+            sm.getMethod("getService", String::class.java)
+                .invoke(null, "SwtconControl") as? IBinder
+        }.onFailure { log("反射 ServiceManager 失败: ${it.javaClass.simpleName}") }.getOrNull()
 
         if (binder == null) {
-            log("[1] getService(\"SwtconControl\") = null  → 不可达")
+            log("[1] getService = null → 不可达")
             return
         }
-        log("[1] getService OK, binder=${binder.javaClass.name}, alive=${binder.isBinderAlive}")
+        log("[1] getService OK, alive=${binder.isBinderAlive}")
+        log("[2] " + call(binder, TX_GET_DESCRIPTOR) { })
 
-        // 2) 读接口描述符（只读，最安全）
-        log("[2] descriptor: " + call(binder, TX_GET_DESCRIPTOR) { })
-        log("    期望值: $DESCRIPTOR")
+        // ---- A. 注册回调前的基线：GC16 应当不执行 ----
+        log("\n--- A. 注册回调前 ---")
+        log("GC16(2): " + call(binder, TX_SET_WAVEFORM) { it.writeInt(WF_GC16); it.writeInt(0) })
+        Thread.sleep(600)
 
-        // 3) setWaveformMode(GL16=5, dither=1) —— 阅文翻页/滚动用的就是这一档
-        log("[3] setWaveformMode(GL16=5, dither=1) -> " +
-            call(binder, TX_SET_WAVEFORM) { it.writeInt(WF_GLD16); it.writeInt(1) })
+        // ---- B. 注册 ISwtconCallback ----
+        log("\n--- B. 注册 ISwtconCallback ---")
+        log("registerCallback: " + call(binder, TX_REGISTER_CB) { it.writeStrongBinder(callback) })
+        Thread.sleep(600)
 
-        // 4) setWaveformMode(GC16=2, dither=0) —— 全刷档，会整屏闪一下
-        log("[4] setWaveformMode(GC16=2, dither=0) -> " +
-            call(binder, TX_SET_WAVEFORM) { it.writeInt(WF_GC16); it.writeInt(0) })
+        // ---- C. 注册后重测关键模式 ----
+        log("\n--- C. 注册回调后重测 ---")
+        for ((name, mode) in listOf(
+            "GC16" to WF_GC16,
+            "GLD16" to WF_GLD16,
+            "A2" to WF_A2,
+        )) {
+            log("$name($mode): " + call(binder, TX_SET_WAVEFORM) { it.writeInt(mode); it.writeInt(0) })
+            Thread.sleep(500)
+        }
 
-        // 5) 恢复 GL16，避免把屏幕留在全刷档
-        log("[5] restore setWaveformMode(GL16=5, dither=1) -> " +
-            call(binder, TX_SET_WAVEFORM) { it.writeInt(WF_GLD16); it.writeInt(1) })
+        // ---- D. 扩展扫描 1..20，找 INIT / DU 等未知编号 ----
+        log("\n--- D. 模式扫描 1..20 (dither=1) ---")
+        for (mode in 1..20) {
+            call(binder, TX_SET_WAVEFORM) { it.writeInt(mode); it.writeInt(1) }
+            log("已发送 mode=$mode")
+            Thread.sleep(250)
+        }
 
-        // 6) setHandwrite(0) —— 关闭手写模式（不改实际观感）
-        log("[6] setHandwrite(0) -> " +
-            call(binder, TX_SET_HANDWRITE) { it.writeInt(0) })
-
-        // 7) 读 sys.eink.gc.mode（只读）
-        log("[7] gc.mode = " + runCatching {
-            Settings.System.getInt(contentResolver, "sys.eink.gc.mode", -999)
-        }.onFailure { log("    读 gc.mode 异常: ${it.javaClass.simpleName}") }.getOrDefault(-999))
-
-        // 8) 写 sys.eink.gc.mode（关键权限测试：连续写同值，避免摘锁）
-        val cur = runCatching {
-            Settings.System.getInt(contentResolver, "sys.eink.gc.mode", 0)
-        }.getOrDefault(0)
-        log("[8] Settings.System.putInt(gc.mode=$cur) -> " + runCatching {
-            Settings.System.putInt(contentResolver, "sys.eink.gc.mode", cur); "OK"
-        }.onFailure { "异常: ${it.javaClass.simpleName}: ${it.message}" }.getOrDefault("?"))
-
-        log("[9] canWrite(Settings.System) = " + Settings.System.canWrite(this))
-
-        // 10) 只探测不执行：forceRefresh 会整屏刷
-        log("[10] forceRefresh 未调用（默认跳过；见 [12]）")
-        log("[11] registerCallback/手写区域 未测试（观察无必要）")
-
-        // 12) forceRefresh：系统是否给了第三方应用一个「强制全刷」入口
-        log("[12] forceRefresh() -> " + call(binder, TX_FORCE_REFRESH) { })
-        log("=== EinkProbe 结束 ===")
+        // ---- E. 收尾 ----
+        log("\n--- E. 收尾 ---")
+        call(binder, TX_SET_WAVEFORM) { it.writeInt(WF_GLD16); it.writeInt(1) }
+        log("unregisterCallback: " + call(binder, TX_UNREGISTER_CB) { it.writeStrongBinder(callback) })
+        log("=== EinkProbe 结束（请对照系统日志 LIBSWTCON 记录）===")
     }
 
-    /** 统一 Binder 调用，返回 OK / 异常摘要；reply.readException() 会把服务端异常抛回来 */
+    /** 统一 Binder 调用；reply.readException() 会把服务端异常抛回 */
     private fun call(binder: IBinder, code: Int, writeArgs: (Parcel) -> Unit): String {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -128,8 +144,7 @@ class EinkProbeActivity : AppCompatActivity() {
             writeArgs(data)
             val handled = binder.transact(code, data, reply, 0)
             if (code == TX_GET_DESCRIPTOR) {
-                val desc = reply.readString()
-                "OK handled=$handled descriptor=$desc"
+                "OK desc=${reply.readString()}"
             } else {
                 reply.readException()
                 "OK handled=$handled"

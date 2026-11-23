@@ -146,8 +146,9 @@
     public static int i(...);
     public static int w(...);
     public static int d(...);
-    public static int e(...);
 }
+# 不再剥离 Log.e：错误日志是排查线上问题的唯一依据，
+# 全剥后出现异常时 logcat 里什么也看不到（保留成本仅几 KB）。
 
 # 保持js引擎调用的java类
 -keep class * extends io.legado.app.help.JsExtensions{*;}
