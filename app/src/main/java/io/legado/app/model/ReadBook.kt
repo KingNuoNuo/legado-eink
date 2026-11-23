@@ -325,13 +325,40 @@ object ReadBook : CoroutineScope by MainScope() {
      * @param resetPageOffset 滚动阅读是否重置滚动位置
      * @param success 当前章节加载完成回调
      */
+    /** 本轮打开书是否已经触发过相邻章预加载，避免 success 回调与兜底延迟重复触发 */
+    @Volatile
+    private var adjacentPreloadScheduled = false
+
     fun loadContent(
         resetPageOffset: Boolean,
         success: (() -> Unit)? = null
     ) {
-        loadContent(durChapterIndex, resetPageOffset = resetPageOffset) {
+        // 墨水屏/低端设备 CPU 弱，原来三章排版是「同时并发发起」，
+        // 三者互相抢核，导致当前章也被拖慢（实测单章 600ms，并发时涨到 900ms+）。
+        // 改为：当前章独占 CPU 排版并显示完成后，再补相邻章（后台进行，不阻塞阅读）。
+        adjacentPreloadScheduled = false
+        val started = loadContent(durChapterIndex, resetPageOffset = resetPageOffset) {
             success?.invoke()
+            if (!adjacentPreloadScheduled) {
+                adjacentPreloadScheduled = true
+                preloadAdjacentChapters(resetPageOffset)
+            }
         }
+        if (!started) {
+            // 当前章已在加载队列中或已缓存：延迟补相邻章，让当前章先排完。
+            // 若此刻立即调用会与当前章并发争抢 CPU。
+            Coroutine.async {
+                delay(1000)
+                if (!adjacentPreloadScheduled) {
+                    adjacentPreloadScheduled = true
+                    preloadAdjacentChapters(resetPageOffset)
+                }
+            }
+        }
+    }
+
+    /** 后台补相邻章（当前章完成后再执行，避免与当前章争抢 CPU） */
+    private fun preloadAdjacentChapters(resetPageOffset: Boolean) {
         loadContent(durChapterIndex + 1, resetPageOffset = resetPageOffset)
         loadContent(durChapterIndex - 1, resetPageOffset = resetPageOffset)
     }
@@ -342,13 +369,14 @@ object ReadBook : CoroutineScope by MainScope() {
      * @param upContent 是否更新视图
      * @param resetPageOffset 滚动阅读是否重置滚动位置
      * @param success 加载完成回调
+     * @return true 表示本次真正发起了加载；false 表示已在加载中（被 addLoading 拦下）
      */
     fun loadContent(
         index: Int,
         upContent: Boolean = true,
         resetPageOffset: Boolean = false,
         success: (() -> Unit)? = null
-    ) {
+    ): Boolean {
         if (addLoading(index)) {
             Coroutine.async {
                 val book = book!!
@@ -373,7 +401,9 @@ object ReadBook : CoroutineScope by MainScope() {
                 removeLoading(index)
                 AppLog.put("加载正文出错\n${it.localizedMessage}")
             }
+            return true
         }
+        return false
     }
 
     /**

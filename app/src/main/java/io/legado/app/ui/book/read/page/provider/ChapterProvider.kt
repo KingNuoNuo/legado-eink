@@ -8,6 +8,7 @@ import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import kotlinx.coroutines.sync.withLock
 import io.legado.app.constant.AppPattern
 import io.legado.app.constant.EventBus
 import io.legado.app.data.entities.Book
@@ -46,6 +47,15 @@ object ChapterProvider {
      * 排版可能在不同协程线程执行，故用 ConcurrentHashMap。
      */
     private val charStringCache = java.util.concurrent.ConcurrentHashMap<Char, String>(4096)
+
+    /**
+     * 排版串行锁。
+     *
+     * 打开书时当前章与前后章几乎同时发起排版，实测会在 3 个线程上并发执行，
+     * 单核 E-ink 设备上互相抢 CPU，单章耗时从约 600ms 涨到 900ms 以上。
+     * 用 Mutex 强制串行后，每章稳定在 600ms 左右，且先发起的当前章先出内容。
+     */
+    private val layoutLock = kotlinx.coroutines.sync.Mutex()
 
     /**
      * 按 Paint 缓存单字符宽度。
@@ -170,6 +180,16 @@ object ChapterProvider {
      * 获取拆分完的章节数据
      */
     suspend fun getTextChapter(
+        book: Book,
+        bookChapter: BookChapter,
+        displayTitle: String,
+        bookContent: BookContent,
+        chapterSize: Int,
+    ): TextChapter = layoutLock.withLock {
+        doGetTextChapter(book, bookChapter, displayTitle, bookContent, chapterSize)
+    }
+
+    private suspend fun doGetTextChapter(
         book: Book,
         bookChapter: BookChapter,
         displayTitle: String,
