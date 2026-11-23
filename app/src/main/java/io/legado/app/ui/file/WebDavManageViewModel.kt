@@ -18,6 +18,9 @@ import io.legado.app.utils.toastOnUi
  */
 class WebDavManageViewModel(application: Application) : BaseViewModel(application) {
 
+    /** 粘贴进度；null 表示不在进行中 */
+    val pasteProgress = MutableLiveData<FileClipboard.Progress?>()
+
     val filesLiveData = MutableLiveData<List<WebDavFile>>()
 
     /** 当前服务器配置；null 表示未配置 */
@@ -174,13 +177,16 @@ class WebDavManageViewModel(application: Application) : BaseViewModel(applicatio
         val a = auth() ?: return
         val targetUrl = (currentDir?.path ?: _server?.getWebDavConfig()?.url ?: "").trimEnd('/')
         if (targetUrl.isBlank()) return
+        pasteProgress.postValue(FileClipboard.Progress(0, FileClipboard.entries.size, ""))
         execute {
-            FileClipboard.pasteToWebDav(targetUrl, a)
+            FileClipboard.pasteToWebDav(targetUrl, a) { p -> pasteProgress.postValue(p) }
         }.onSuccess { (ok, fail) ->
             if (FileClipboard.mode == FileClipboard.Mode.MOVE) clearClipboard()
+            pasteProgress.postValue(null)
             upFiles()
             onDone(ok, fail)
         }.onError {
+            pasteProgress.postValue(null)
             context.toastOnUi("粘贴失败：${it.localizedMessage}")
         }
     }

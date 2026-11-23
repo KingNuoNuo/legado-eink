@@ -159,6 +159,11 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
                 binding.tvClipboardInfo.text = "剪贴板：$n 项（$mode）"
             }
         }
+        val barWidthPx = 80.dpToPx()
+        viewModel.pasteProgress.observe(this) { p ->
+            val verb = if (viewModel.clipMode == FileManageViewModel.ClipMode.MOVE) "移动" else "复制"
+            renderProgress(binding.llProgress, binding.tvProgressText, binding.progressBar, barWidthPx, p, verb)
+        }
     }
 
     private fun showMoreMenu(anchor: View) {
@@ -171,8 +176,8 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
                         viewModel.mkdir(name) { ok -> if (!ok) toast("创建失败") }
                     }
                     1 -> viewModel.refresh()
-                    2 -> viewModel.selectAll(currentFiles)
-                    3 -> viewModel.invertSelect(currentFiles)
+                    2 -> viewModel.selectAll(if (viewModel.canGoUp) currentFiles.drop(1) else currentFiles)
+                    3 -> viewModel.invertSelect(if (viewModel.canGoUp) currentFiles.drop(1) else currentFiles)
                     4 -> viewModel.exitMultiSelect()
                 }
             }

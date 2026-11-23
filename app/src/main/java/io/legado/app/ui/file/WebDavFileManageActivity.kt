@@ -127,6 +127,11 @@ class WebDavFileManageActivity :
                 binding.tvClipboardInfo.text = "剪贴板：$n 项（$mode）"
             }
         }
+        val barWidthPx = 80.dpToPx()
+        viewModel.pasteProgress.observe(this) { p ->
+            val verb = if (viewModel.clipMode == WebDavManageViewModel.ClipMode.MOVE) "移动" else "复制"
+            renderProgress(binding.llProgress, binding.tvProgressText, binding.progressBar, barWidthPx, p, verb)
+        }
     }
 
     override fun observeLiveBus() {

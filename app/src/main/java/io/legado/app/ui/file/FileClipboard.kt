@@ -1,5 +1,7 @@
 package io.legado.app.ui.file
 
+import android.view.View
+import android.widget.TextView
 import io.legado.app.lib.webdav.Authorization
 import io.legado.app.lib.webdav.WebDav
 import io.legado.app.lib.webdav.WebDavFile
@@ -16,6 +18,27 @@ import java.io.File
  *   - 本地 -> 本地：文件复制/移动
  *   - 本地 -> WebDAV：需要服务端支持 PUT；当前测试服务器不支持，会给明确失败提示
  */
+/** 把进度渲染到状态条（E-ink：静态宽度，无动画）。barContainerWidth 是进度条轨道总宽 px */
+fun renderProgress(
+    container: View,
+    text: TextView,
+    bar: View,
+    barWidthPx: Int,
+    progress: FileClipboard.Progress?,
+    verb: String
+) {
+    if (progress == null || progress.total == 0) {
+        container.visibility = View.GONE
+        return
+    }
+    container.visibility = View.VISIBLE
+    text.text = "正在$verb ${progress.current + 1} / ${progress.total} · ${progress.name}"
+    val ratio = (progress.current + 1).toFloat() / progress.total
+    val lp = bar.layoutParams
+    lp.width = (barWidthPx * ratio).toInt().coerceAtLeast(2)
+    bar.layoutParams = lp
+}
+
 object FileClipboard {
     enum class Source { LOCAL, WEBDAV }
     enum class Mode { COPY, MOVE }
@@ -50,15 +73,24 @@ object FileClipboard {
         webDavAuthorization = null
     }
 
+    /** 进度信息：current=已完成项数，total=总项数，name=当前处理项名 */
+    data class Progress(val current: Int, val total: Int, val name: String)
+
     /**
      * 把剪贴板内容粘贴到本地目录。
+     * @param onProgress 进度回调（在调用方线程执行）
      * @return Pair(成功数, 失败数)
      */
-    suspend fun pasteToLocal(targetDir: File): Pair<Int, Int> {
+    suspend fun pasteToLocal(
+        targetDir: File,
+        onProgress: (Progress) -> Unit = {}
+    ): Pair<Int, Int> {
         val m = mode ?: return 0 to 0
         var ok = 0
         var fail = 0
-        for (e in entries) {
+        val total = entries.size
+        entries.forEachIndexed { index, e ->
+            onProgress(Progress(index, total, e.name))
             runCatching {
                 val dest = uniqueTarget(File(targetDir, e.name), targetDir)
                 when (e.source) {
@@ -98,11 +130,17 @@ object FileClipboard {
      * @param targetDirUrl 目标目录完整 URL
      * @return Pair(成功数, 失败数)
      */
-    suspend fun pasteToWebDav(targetDirUrl: String, auth: Authorization): Pair<Int, Int> {
+    suspend fun pasteToWebDav(
+        targetDirUrl: String,
+        auth: Authorization,
+        onProgress: (Progress) -> Unit = {}
+    ): Pair<Int, Int> {
         val m = mode ?: return 0 to 0
         var ok = 0
         var fail = 0
-        for (e in entries) {
+        val total = entries.size
+        entries.forEachIndexed { index, e ->
+            onProgress(Progress(index, total, e.name))
             runCatching {
                 val dest = "$targetDirUrl/${e.name}".replace("//", "/").replace(":/", "://")
                 when (e.source) {
