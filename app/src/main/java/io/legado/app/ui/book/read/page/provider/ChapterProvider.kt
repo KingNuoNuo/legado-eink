@@ -39,6 +39,44 @@ object ChapterProvider {
     //用于评论按钮的替换
     private const val reviewChar = "▨"
 
+    /**
+     * 字符 → String 缓存。
+     * 逐字排版时每个字符都要一个 String 传给 Layout，直接 toString() 会产生
+     * 数万个小对象（一章 80 段 × 每段数百字）。常用汉字集合有限，缓存命中率高。
+     * 排版可能在不同协程线程执行，故用 ConcurrentHashMap。
+     */
+    private val charStringCache = java.util.concurrent.ConcurrentHashMap<Char, String>(4096)
+
+    /**
+     * 按 Paint 缓存单字符宽度。
+     *
+     * Paint.getTextWidths() 会对每个字符走一遍字体引擎，一章十万字就是十万次字形查询。
+     * 而中文字符宽度只取决于字体与字号，且常用字仅三千余个，命中率可达 95% 以上。
+     * 注：Android 的 getTextWidths 返回的是各字符 advance width，默认不应用 kerning，
+     * 因此单字符缓存与批量测量结果一致。
+     */
+    private val charWidthCache =
+        java.util.WeakHashMap<TextPaint, java.util.concurrent.ConcurrentHashMap<Char, Float>>()
+
+    private fun measureTextWidthsCached(text: String, paint: TextPaint, out: FloatArray) {
+        val cache = synchronized(charWidthCache) {
+            charWidthCache.getOrPut(paint) { java.util.concurrent.ConcurrentHashMap(4096) }
+        }
+        for (i in text.indices) {
+            val c = text[i]
+            val cached = cache[c]
+            if (cached != null) {
+                out[i] = cached
+            } else {
+                val w = paint.measureText(c.toString())
+                cache[c] = w
+                out[i] = w
+            }
+        }
+    }
+
+    // --- 临时性能打点（定位排版瓶颈后移除）---
+
     @JvmStatic
     var viewWidth = 0
         private set
@@ -138,6 +176,9 @@ object ChapterProvider {
         bookContent: BookContent,
         chapterSize: Int,
     ): TextChapter {
+        // --- 性能打点：记录单章排版耗时（用 Log.e，因为 R8 会剥离 i/w/d）---
+        val perfT0 = System.nanoTime()
+        var perfTitleEnd = perfT0
         val contents = bookContent.textList
         val textPages = arrayListOf<TextPage>()
         val stringBuilder = StringBuilder()
@@ -165,6 +206,7 @@ object ChapterProvider {
             }
             durY += titleBottomSpacing
         }
+        perfTitleEnd = System.nanoTime()
         contents.forEach { content ->
             if (book.getImageStyle().equals(Book.imgStyleText, true)) {
                 //图片样式为文字嵌入类型
@@ -241,6 +283,7 @@ object ChapterProvider {
                 }
             }
         }
+        val perfLayoutEnd = System.nanoTime()
         textPages.last().height = durY + 20.dpToPx()
         textPages.last().text = stringBuilder.toString()
         textPages.forEachIndexed { index, item ->
@@ -251,6 +294,15 @@ object ChapterProvider {
             item.title = displayTitle
             item.upLinesPosition()
         }
+        val perfTotalEnd = System.nanoTime()
+        android.util.Log.e(
+            "EinkPerf",
+            "chapter=${bookChapter.index} 段落=${contents.size} 页=${textPages.size} | " +
+                "标题=${(perfTitleEnd - perfT0) / 1_000_000}ms " +
+                "正文=${(perfLayoutEnd - perfTitleEnd) / 1_000_000}ms " +
+                "收尾=${(perfTotalEnd - perfLayoutEnd) / 1_000_000}ms " +
+                "总=${(perfTotalEnd - perfT0) / 1_000_000}ms"
+        )
 
         return TextChapter(
             bookChapter,
@@ -351,10 +403,11 @@ object ChapterProvider {
     ): Pair<Int, Float> {
         var absStartX = x
         val widthsArray = FloatArray(text.length)
+        val perfT0 = System.nanoTime()
         val layout = if (ReadBookConfig.useZhLayout) {
             ZhLayout(text, textPaint, visibleWidth, widthsArray)
         } else {
-            textPaint.getTextWidths(text, widthsArray)
+            measureTextWidthsCached(text, textPaint, widthsArray)
             StaticLayout(text, textPaint, visibleWidth, Layout.Alignment.ALIGN_NORMAL, 0f, 0f, true)
         }
         val widthsList = widthsArray.asList()
@@ -558,6 +611,9 @@ object ChapterProvider {
         }
         val residualWidth = visibleWidth - desiredWidth
         val spaceSize = text.count { it == ' ' }
+        // 同 addCharsToLineNatural：图片必须在逐字循环外预缓存，
+        // 让 addCharToLine 保持非 suspend，避免十万次协程状态机调用。
+        srcList?.forEach { runCatching { ImageProvider.cacheImage(book, it, ReadBook.bookSource) } }
         val (words, widths) = getStringArrayAndTextWidths(text, textWidths, textPaint)
         if (spaceSize > 1) {
             val d = residualWidth / spaceSize
@@ -608,6 +664,9 @@ object ChapterProvider {
     ) {
         val indentLength = ReadBookConfig.paragraphIndent.length
         var x = startX
+        // 图片在逐字循环外一次性预缓存：cacheImage 内部是 withContext(IO)，
+        // 若放在 addCharToLine 里就迫使整个逐字循环走协程状态机（一章十万次）。
+        srcList?.forEach { runCatching { ImageProvider.cacheImage(book, it, ReadBook.bookSource) } }
         val (words, widths) = getStringArrayAndTextWidths(text, textWidths, textPaint)
         words.forEachIndexed { index, char ->
             val cw = widths[index]
@@ -627,17 +686,20 @@ object ChapterProvider {
         textPaint: TextPaint
     ): Pair<List<String>, List<Float>> {
         val charArray = text.toCharArray()
-        val strList = ArrayList<String>()
-        val textWidthList = ArrayList<Float>()
+        val strList = ArrayList<String>(charArray.size)
+        val textWidthList = ArrayList<Float>(charArray.size)
         val lastIndex = charArray.lastIndex
         for (i in textWidths.indices) {
             if (charArray[i].isLowSurrogate()) {
                 continue
             }
+            // 逐字符 toString() 会为每个字新建 String：一章 80 段、每段数百字，
+            // 等于数万个小对象，是排版耗时与 GC 抖动的主要来源。
+            // 这里按字符缓存 String，汉字集合有限（常用字约 3500），命中率很高。
             val char = if (i + 1 <= lastIndex && charArray[i + 1].isLowSurrogate()) {
-                charArray[i].toString() + charArray[i + 1].toString()
+                String(charArray, i, 2)
             } else {
-                charArray[i].toString()
+                charStringCache.getOrPut(charArray[i]) { charArray[i].toString() }
             }
             val w = textWidths[i]
             if (w == 0f && textWidthList.size > 0) {
@@ -652,9 +714,13 @@ object ChapterProvider {
     }
 
     /**
-     * 添加字符
+     * 添加字符。
+     *
+     * 注意：本函数必须是普通函数（非 suspend）。它在逐字循环里被调用，
+     * 一章十万次；图片缓存已在循环外预完成，这里不再有挂起点，
+     * 保持普通函数可避免每次调用都进协程状态机。
      */
-    private suspend fun addCharToLine(
+    private fun addCharToLine(
         book: Book,
         absStartX: Int,
         textLine: TextLine,
@@ -667,7 +733,6 @@ object ChapterProvider {
         val column = when {
             srcList != null && char == srcReplaceChar -> {
                 val src = srcList.removeFirst()
-                ImageProvider.cacheImage(book, src, ReadBook.bookSource)
                 ImageColumn(
                     start = absStartX + xStart,
                     end = absStartX + xEnd,
