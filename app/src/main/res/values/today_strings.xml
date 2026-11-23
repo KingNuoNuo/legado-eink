@@ -40,7 +40,6 @@
     <string name="today_section_content">内容</string>
     <string name="today_section_sync">同步与数据</string>
     <string name="today_section_about">关于</string>
-    <string name="today_manual_full">立即全刷</string>
     <string name="today_other_settings">其他设置</string>
     <string name="today_book_source">书源管理</string>
     <string name="today_replace_rule">替换规则</string>

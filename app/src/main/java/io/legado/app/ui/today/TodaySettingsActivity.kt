@@ -104,24 +104,6 @@ class TodaySettingsActivity : AppCompatActivity() {
             getString(R.string.today_section_desktop),
             listOf(
                 SettingRow(
-                    getString(R.string.today_full_threshold),
-                    { "每 ${EinkRefresh.threshold(this)} 次局部刷新" },
-                    {
-                        val cur = EinkRefresh.threshold(this)
-                        val next = thresholds.firstOrNull { it > cur } ?: thresholds.first()
-                        putPrefInt("todayFullRefreshThreshold", next)
-                        render()
-                    }
-                ),
-                SettingRow(
-                    getString(R.string.today_manual_full),
-                    { "清除残影" },
-                    {
-                        EinkRefresh.manualFull(this)
-                        render()
-                    }
-                ),
-                SettingRow(
                     getString(R.string.today_fullscreen),
                     { if (getPrefBoolean("todayFullscreen", false)) "已开启 · 隐藏状态栏" else "已关闭 · 显示状态栏" },
                     {
@@ -165,6 +147,16 @@ class TodaySettingsActivity : AppCompatActivity() {
                         render()
                     },
                     stepper = true
+                ),
+                SettingRow(
+                    getString(R.string.today_full_threshold),
+                    { "每翻 ${EinkRefresh.threshold(this)} 页触发一次" },
+                    {
+                        val cur = EinkRefresh.threshold(this)
+                        val next = thresholds.firstOrNull { it > cur } ?: thresholds.first()
+                        putPrefInt("todayFullRefreshThreshold", next)
+                        render()
+                    }
                 ),
                 SettingRow(
                     getString(R.string.today_other_settings),
