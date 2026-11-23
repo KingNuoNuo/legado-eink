@@ -95,12 +95,18 @@ class WebDavFileManageActivity :
                 .setMessage("删除 ${files.size} 项？此操作不可恢复")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("删除") { _, _ ->
-                    viewModel.delete(files) { n -> toast("已删除 $n 项") }
+                    viewModel.delete(files) { n ->
+                        if (n == files.size) toast("已删除 $n 项")
+                        else toast("删除 ${files.size} 项：成功 $n，失败 ${files.size - n}（文件可能被服务器锁定）")
+                    }
                 }.show()
         }
         binding.btnMore.setOnClickListener { showMoreMenu() }
         binding.btnPaste.setOnClickListener {
-            viewModel.paste { ok, fail -> toast("粘贴完成：成功 $ok，失败 $fail") }
+            viewModel.paste { ok, fail ->
+                if (fail == 0) toast("粘贴完成：成功 $ok 项")
+                else toast("粘贴：成功 $ok，失败 $fail（目标可能被服务器锁定，稍后重试）")
+            }
         }
         binding.btnClearClipboard.setOnClickListener { viewModel.clearClipboard() }
         binding.btnSetup.setOnClickListener { showConfigDialog() }
