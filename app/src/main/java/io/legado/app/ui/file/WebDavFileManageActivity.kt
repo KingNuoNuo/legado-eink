@@ -1,6 +1,7 @@
 package io.legado.app.ui.file
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -15,12 +16,12 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
-import io.legado.app.data.appDb
-import io.legado.app.data.entities.Server
 import io.legado.app.databinding.ActivityWebdavFileManageBinding
 import io.legado.app.databinding.ItemWebdavFileBinding
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.webdav.WebDavFile
+import io.legado.app.ui.config.ConfigActivity
+import io.legado.app.ui.config.ConfigTag
 import io.legado.app.ui.today.EinkRefresh
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.ui.file.utils.FilePickerIcon
@@ -41,14 +42,12 @@ class WebDavFileManageActivity :
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         initView()
         initActions()
-        // 加载已保存的 WebDAV 服务器（取第一个）
-        val servers = runCatching { appDb.serverDao.all }.getOrDefault(emptyList())
-            .filter { it.type == Server.TYPE.WEBDAV }
-        if (servers.isNotEmpty()) {
-            viewModel.initServer(servers.first())
+        // 直接使用「备份与服务」里的 WebDAV 配置（SharedPreferences）
+        if (viewModel.isConfigured) {
             viewModel.upFiles(null)
         } else {
             binding.llSetup.visibility = View.VISIBLE
+            binding.tvSetupHint.text = "请先在「备份与服务」中配置 WebDAV"
         }
     }
 
@@ -109,7 +108,7 @@ class WebDavFileManageActivity :
             }
         }
         binding.btnClearClipboard.setOnClickListener { viewModel.clearClipboard() }
-        binding.btnSetup.setOnClickListener { showConfigDialog() }
+        binding.btnSetup.setOnClickListener { openBackupConfig() }
 
         viewModel.multiSelect.observe(this) { multi ->
             binding.llActions.visibility = if (multi) View.VISIBLE else View.GONE
@@ -158,39 +157,18 @@ class WebDavFileManageActivity :
                     2 -> viewModel.selectAll(currentFiles)
                     3 -> viewModel.invertSelect(currentFiles)
                     4 -> viewModel.exitMultiSelect()
-                    5 -> showConfigDialog()
+                    5 -> openBackupConfig()
                 }
             }.show()
     }
 
-    private fun showConfigDialog() {
-        val etUrl = EditText(this).apply { hint = "http://host:port/path/"; setText(viewModel.currentServer?.getWebDavConfig()?.url ?: "http://10.0.0.5:5005/"); textSize = 15f }
-        val etUser = EditText(this).apply { hint = "用户名"; setText(viewModel.currentServer?.getWebDavConfig()?.username ?: ""); textSize = 15f }
-        val etPass = EditText(this).apply { hint = "密码"; setText(viewModel.currentServer?.getWebDavConfig()?.password ?: ""); textSize = 15f }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = 16.dpToPx()
-            setPadding(p, p, p, p)
-            addView(etUrl); addView(etUser); addView(etPass)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("WebDAV 服务器")
-            .setView(box)
-            .setNegativeButton("取消", null)
-            .setPositiveButton("保存并连接") { _, _ ->
-                val cfg = Server.WebDavConfig(
-                    etUrl.text.toString().trim(),
-                    etUser.text.toString().trim(),
-                    etPass.text.toString()
-                )
-                val s = viewModel.currentServer ?: Server().apply { type = Server.TYPE.WEBDAV }
-                s.name = "WebDAV"
-                s.type = Server.TYPE.WEBDAV
-                s.config = io.legado.app.utils.GSON.toJson(cfg)
-                runCatching { appDb.serverDao.insert(s) }
-                viewModel.initServer(s)
-                viewModel.upFiles(null)
-            }.show()
+    /** 跳转到「备份与服务」里的 WebDAV 配置（应用内统一入口） */
+    private fun openBackupConfig() {
+        startActivity(
+            Intent(this, ConfigActivity::class.java)
+                .putExtra("configTag", ConfigTag.BACKUP_CONFIG)
+        )
+        overridePendingTransition(0, 0)
     }
 
     private fun showNameDialog(title: String, initial: String, onOk: (String) -> Unit) {

@@ -3,17 +3,18 @@ package io.legado.app.ui.file
 import android.app.Application
 import androidx.lifecycle.MutableLiveData
 import io.legado.app.base.BaseViewModel
-import io.legado.app.data.appDb
-import io.legado.app.data.entities.Server
+import io.legado.app.constant.PreferKey
+import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.webdav.Authorization
 import io.legado.app.lib.webdav.WebDav
 import io.legado.app.lib.webdav.WebDavFile
+import io.legado.app.utils.getPrefString
 import io.legado.app.utils.toastOnUi
 
 /**
  * WebDAV 文件管理 ViewModel（独立于本地 ViewModel，避免互相污染）。
  *
- * 配置存 Server 表（TYPE.WEBDAV + WebDavConfig{url,username,password}）。
+ * 配置直接复用「备份与服务」里的 WebDAV 设置（SharedPreferences：web_dav_url / web_dav_account / web_dav_password / webDavDir），不再单独配置。
  * 文件树用 WebDavFile.path（完整 URL）作为 id。
  */
 class WebDavManageViewModel(application: Application) : BaseViewModel(application) {
@@ -23,8 +24,6 @@ class WebDavManageViewModel(application: Application) : BaseViewModel(applicatio
 
     val filesLiveData = MutableLiveData<List<WebDavFile>>()
 
-    /** 当前服务器配置；null 表示未配置 */
-    private var _server: Server? = null
     /** 当前目录（null 表示根） */
     var currentDir: WebDavFile? = null
     /** 目录栈，root 为 null */
@@ -41,27 +40,28 @@ class WebDavManageViewModel(application: Application) : BaseViewModel(applicatio
     var clipFiles: List<WebDavFile> = emptyList()
     val clipboardChanged = MutableLiveData<Int>()
 
-    /** 是否已配置 */
-    val isConfigured: Boolean get() = _server != null
-    /** 供 UI 读取当前配置（只读） */
-    val currentServer: Server? get() = _server
+    /** WebDAV 根 URL：与 AppWebDav 的拼接规则一致（web_dav_url + webDavDir/） */
+    private val rootUrl: String
+        get() {
+            var url = context.getPrefString(PreferKey.webDavUrl)?.trim().takeUnless { it.isNullOrEmpty() }
+                ?: "https://dav.jianguoyun.com/dav/"
+            if (!url.endsWith("/")) url = "$url/"
+            val dir = AppConfig.webDavDir?.trim()
+            if (!dir.isNullOrEmpty()) url = "$url$dir/"
+            return url
+        }
 
-    fun initServer(s: Server) {
-        _server = s
-        currentDir = null
-        dirStack.clear()
-    }
+    /** 是否已配置（账号密码非空） */
+    val isConfigured: Boolean
+        get() = !context.getPrefString(PreferKey.webDavAccount).isNullOrBlank() &&
+                !context.getPrefString(PreferKey.webDavPassword).isNullOrBlank()
 
+    /** 复用备份与服务的账号密码构造授权 */
     private fun auth(): Authorization? {
-        val cfg = _server?.getWebDavConfig() ?: return null
-        return runCatching { Authorization(cfg) }.getOrNull()
-    }
-
-    /** 构造当前目录的 WebDav 对象 */
-    private fun currentDav(): WebDav? {
-        val a = auth() ?: return null
-        val url = currentDir?.path ?: _server?.getWebDavConfig()?.url?.trimEnd('/')?.plus("/") ?: return null
-        return WebDav(url, a)
+        val account = context.getPrefString(PreferKey.webDavAccount)
+        val password = context.getPrefString(PreferKey.webDavPassword)
+        if (account.isNullOrBlank() || password.isNullOrBlank()) return null
+        return runCatching { Authorization(account, password) }.getOrNull()
     }
 
     fun upFiles(dir: WebDavFile? = currentDir) {
@@ -70,7 +70,7 @@ class WebDavManageViewModel(application: Application) : BaseViewModel(applicatio
             filesLiveData.postValue(emptyList())
             return
         }
-        val url = dir?.path ?: _server?.getWebDavConfig()?.url?.trimEnd('/')?.plus("/")
+        val url = dir?.path ?: rootUrl
         if (url.isNullOrBlank()) {
             filesLiveData.postValue(emptyList())
             return
@@ -169,13 +169,13 @@ class WebDavManageViewModel(application: Application) : BaseViewModel(applicatio
 
     /** 拼接目标 URL */
     private fun childUrl(parent: WebDavFile?, name: String): String {
-        val base = (parent?.path ?: _server?.getWebDavConfig()?.url ?: "").trimEnd('/')
+        val base = (parent?.path ?: rootUrl).trimEnd('/')
         return "$base/$name"
     }
 
     fun paste(onDone: (Int, Int) -> Unit) {
         val a = auth() ?: return
-        val targetUrl = (currentDir?.path ?: _server?.getWebDavConfig()?.url ?: "").trimEnd('/')
+        val targetUrl = (currentDir?.path ?: rootUrl).trimEnd('/')
         if (targetUrl.isBlank()) return
         pasteProgress.postValue(FileClipboard.Progress(0, FileClipboard.entries.size, ""))
         execute {
