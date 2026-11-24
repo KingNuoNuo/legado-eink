@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 工具栏按钮文字色：enabled=纯黑，disabled=次要灰 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:color="@color/today_ink3" />
+    <item android:color="@color/today_ink" />
+</selector>

@@ -2,14 +2,14 @@ package io.legado.app.ui.file
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.PopupMenu
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.widget.SearchView
 import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -21,13 +21,12 @@ import io.legado.app.constant.AppConst
 import io.legado.app.databinding.ActivityFileManageBinding
 import io.legado.app.databinding.ItemFileBinding
 import io.legado.app.databinding.ItemPathPickerBinding
-import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.ui.file.utils.FilePickerIcon
-import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.ui.today.EinkRefresh
+import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.dpToPx
-import io.legado.app.utils.applyTint
+import io.legado.app.utils.statusBarHeight
 import io.legado.app.utils.openFileUri
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -37,17 +36,17 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
 
     override val binding by viewBinding(ActivityFileManageBinding::inflate)
     override val viewModel by viewModels<FileManageViewModel>()
-    private val dirParent = ".."
-    private val searchView: SearchView by lazy {
-        binding.titleBar.findViewById(R.id.search_view)
-    }
+
     private val pathAdapter by lazy { PathAdapter() }
     private val fileAdapter by lazy { FileAdapter() }
     private val currentFiles = arrayListOf<File>()
+    // TitleBar 的 contentLayout 是 inflate 进 TitleBar 内部的，ViewBinding 不覆盖，用 findViewById
+    private val btnSearch: View by lazy { binding.root.findViewById(R.id.btnSearch) }
+    private val btnNewFolder: View by lazy { binding.root.findViewById(R.id.btnNewFolder) }
+    private val btnMore: View by lazy { binding.root.findViewById(R.id.btnMore) }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         initView()
-        initSearchView()
         initActions()
         viewModel.initPathChain(viewModel.rootDoc)
         pathAdapter.setItems(viewModel.subDocs)
@@ -55,70 +54,109 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
     }
 
     private fun initView() {
+        binding.btnBack.setOnClickListener { finish() }
+        // 避开系统状态栏（E-ink 定制系统 fullScreen 未必生效）
+        val sbH = statusBarHeight
+        binding.llTitleBar.setPadding(
+            binding.llTitleBar.paddingLeft, sbH,
+            binding.llTitleBar.paddingRight, binding.llTitleBar.paddingBottom
+        )
+        binding.llTitleBar.layoutParams.height = 48.dpToPx() + sbH
+        // Tab：本地反色块（当前），点击 WebDAV 进入独立 Activity
+        binding.tabLocal.background = getDrawable(R.drawable.bg_tab_active)
+        binding.tabLocal.setTextColor(getColor(R.color.today_paper))
+        binding.tabWebDav.background = getDrawable(R.drawable.bg_tab_inactive)
+        binding.tabWebDav.setTextColor(getColor(R.color.today_ink3))
         binding.tabWebDav.setOnClickListener {
             startActivity(android.content.Intent(this, WebDavFileManageActivity::class.java))
         }
-        binding.rvPath.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-        binding.rvPath.adapter = pathAdapter
+
         binding.recyclerView.layoutManager = LinearLayoutManager(this)
         binding.recyclerView.addItemDecoration(VerticalDivider(this))
         binding.recyclerView.adapter = fileAdapter
+
+        binding.btnUp.setOnClickListener { gotoLastDir() }
+        updatePathText()
+
+        // 返回键：返回上级 > 退出（不再拦截剪贴板/多选）
         onBackPressedDispatcher.addCallback(this) {
-            when {
-                viewModel.clipFiles.isNotEmpty() -> viewModel.clearClipboard()
-                viewModel.multiSelect.value == true -> viewModel.exitMultiSelect()
-                viewModel.canGoUp -> gotoLastDir()
-                else -> finish()
-            }
+            if (viewModel.canGoUp) gotoLastDir() else finish()
         }
-    }
 
-    override fun observeLiveBus() {
-        viewModel.filesLiveData.observe(this) {
-            searchView.setQuery("", false)
-            currentFiles.clear()
-            currentFiles.addAll(it)
-            updateFiles()
+        // 搜索：点「搜索」就地展开输入框，不新增行
+        btnSearch.setOnClickListener {
+            binding.etSearch.visibility = View.VISIBLE
+            binding.tvPath.visibility = View.GONE
+            binding.etSearch.requestFocus()
         }
-    }
-
-    private fun initSearchView() {
-        searchView.applyTint(primaryTextColor)
-        searchView.queryHint = getString(R.string.screen) + " • " + getString(R.string.file_manage)
-        searchView.onActionViewExpanded()
-        searchView.isSubmitButtonEnabled = true
-        searchView.clearFocus()
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean = false
-            override fun onQueryTextChange(newText: String?): Boolean {
-                updateFiles()
-                return false
-            }
+        binding.etSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { updateFiles() }
+            override fun afterTextChanged(s: Editable?) {}
         })
+        binding.etSearch.setOnEditorActionListener { _, _, _ ->
+            binding.etSearch.visibility = View.GONE
+            binding.tvPath.visibility = View.VISIBLE
+            binding.etSearch.setText("")
+            true
+        }
     }
 
-    /** 绑定多选操作栏与粘贴条 */
+    private fun updatePathText() {
+        val chain = viewModel.subDocs.map { it.name }
+        // 内部存储根（…/storage/emulated/0）只显示「内部存储」，更深目录才逐段列出
+        val atOrBelowRoot = viewModel.lastDir.absolutePath.startsWith(viewModel.rootDoc.absolutePath)
+        val parts = if (atOrBelowRoot) {
+            val rootIdx = chain.indexOf("0")
+            chain.drop(rootIdx + 1)
+        } else {
+            chain.takeLast(2)
+        }
+        binding.tvPath.text = (listOf("内部存储") + parts).joinToString(" › ")
+    }
+
+    private fun updateSelectionUi() {
+        val n = viewModel.selected.size
+        // 标题追加「已选 N 项」，不替换标题
+        binding.tvTitle.text = if (n > 0) "${getString(R.string.file_manage)}   已选 $n 项"
+        else getString(R.string.file_manage)
+        // 底部按钮启用态：复制/剪切/重命名/删除需有选中
+        binding.btnCopy.isEnabled = n > 0
+        binding.btnCut.isEnabled = n > 0
+        binding.btnRename.isEnabled = n == 1
+        binding.btnDeleteSel.isEnabled = n > 0
+        // 粘贴：有剪贴板即可用（带项数角标）
+        val clipN = viewModel.clipFiles.size
+        binding.btnPaste.isEnabled = clipN > 0
+        binding.btnPaste.text = if (clipN > 0) "粘贴 $clipN" else "粘贴"
+        fileAdapter.notifyDataSetChanged()
+    }
+
     private fun initActions() {
         binding.btnCopy.setOnClickListener {
             if (viewModel.selected.isNotEmpty()) {
                 viewModel.setClipboard(viewModel.selected.toList(), FileManageViewModel.ClipMode.COPY)
                 toast("已复制 ${viewModel.clipFiles.size} 项")
+                updateSelectionUi()
             }
         }
         binding.btnCut.setOnClickListener {
             if (viewModel.selected.isNotEmpty()) {
                 viewModel.setClipboard(viewModel.selected.toList(), FileManageViewModel.ClipMode.MOVE)
                 toast("已剪切 ${viewModel.clipFiles.size} 项")
+                updateSelectionUi()
+            }
+        }
+        binding.btnPaste.setOnClickListener {
+            viewModel.paste(viewModel.lastDir) { ok, fail ->
+                toast("粘贴完成：成功 $ok 项，失败 $fail 项")
+                updateSelectionUi()
             }
         }
         binding.btnRename.setOnClickListener {
             val one = viewModel.selected.singleOrNull()
             if (one != null) showNameDialog("重命名", one.name) { name ->
-                viewModel.rename(one, name) { ok ->
-                    if (!ok) toast("重命名失败（名称为空或已存在）")
-                }
-            } else {
-                toast("重命名仅支持选中一项")
+                viewModel.rename(one, name) { ok -> if (!ok) toast("重命名失败（名称为空或已存在）") }
             }
         }
         binding.btnDeleteSel.setOnClickListener {
@@ -130,65 +168,55 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
                 .setNegativeButton("取消", null)
                 .setPositiveButton("删除") { _, _ ->
                     viewModel.deleteFiles(files) { n -> toast("已删除 $n 项") }
-                }
-                .show()
+                }.show()
         }
-        binding.btnMore.setOnClickListener { showMoreMenu(it) }
-        binding.btnPaste.setOnClickListener {
-            viewModel.paste(viewModel.lastDir) { ok, fail ->
-                toast("粘贴完成：成功 $ok 项，失败 $fail 项")
+        btnNewFolder.setOnClickListener {
+            showNameDialog("新建文件夹", "") { name ->
+                viewModel.mkdir(name) { ok -> if (!ok) toast("创建失败") }
             }
         }
-        binding.btnClearClipboard.setOnClickListener { viewModel.clearClipboard() }
+        btnMore.setOnClickListener { showMoreMenu() }
 
-        viewModel.multiSelect.observe(this) { multi ->
-            binding.llActions.visibility = if (multi) View.VISIBLE else View.GONE
-            binding.titleBar.title = if (multi) "已选 ${viewModel.selected.size} 项" else getString(R.string.file_manage)
-            // 多选态隐藏搜索框（searchView 在 TitleBar 的 contentLayout 中）
-            searchView.visibility = if (multi) View.GONE else View.VISIBLE
-            fileAdapter.notifyDataSetChanged()
-        }
-        viewModel.selectionChanged.observe(this) { n ->
-            binding.titleBar.title = "已选 $n 项"
-            fileAdapter.notifyDataSetChanged()
-        }
-        viewModel.clipboardChanged.observe(this) { n ->
-            binding.llClipboard.visibility = if (n > 0) View.VISIBLE else View.GONE
-            if (n > 0) {
-                val mode = if (viewModel.clipMode == FileManageViewModel.ClipMode.MOVE) "移动" else "复制"
-                binding.tvClipboardInfo.text = "剪贴板：$n 项（$mode）"
-            }
-        }
+        viewModel.selectionChanged.observe(this) { updateSelectionUi() }
+        viewModel.clipboardChanged.observe(this) { updateSelectionUi() }
         val barWidthPx = 80.dpToPx()
         viewModel.pasteProgress.observe(this) { p ->
             val verb = if (viewModel.clipMode == FileManageViewModel.ClipMode.MOVE) "移动" else "复制"
             renderProgress(binding.llProgress, binding.tvProgressText, binding.progressBar, barWidthPx, p, verb)
         }
+        updateSelectionUi()
     }
 
-    private fun showMoreMenu(anchor: View) {
-        val menu = arrayOf("新建文件夹", "刷新", "全选", "反选", "退出多选")
+    override fun observeLiveBus() {
+        viewModel.filesLiveData.observe(this) {
+            binding.etSearch.setText("")
+            currentFiles.clear()
+            currentFiles.addAll(it)
+            updatePathText()
+            updateFiles()
+        }
+    }
+
+    private fun showMoreMenu() {
+        val menu = arrayOf("刷新", "全选", "反选", "清空选中", "清空剪贴板")
         AlertDialog.Builder(this)
             .setTitle("更多操作")
             .setItems(menu) { _, which ->
                 when (which) {
-                    0 -> showNameDialog("新建文件夹", "") { name ->
-                        viewModel.mkdir(name) { ok -> if (!ok) toast("创建失败") }
-                    }
-                    1 -> viewModel.refresh()
-                    2 -> viewModel.selectAll(if (viewModel.canGoUp) currentFiles.drop(1) else currentFiles)
-                    3 -> viewModel.invertSelect(if (viewModel.canGoUp) currentFiles.drop(1) else currentFiles)
-                    4 -> viewModel.exitMultiSelect()
+                    0 -> viewModel.refresh()
+                    1 -> viewModel.selectAll(if (viewModel.canGoUp) currentFiles.drop(1) else currentFiles)
+                    2 -> viewModel.invertSelect(if (viewModel.canGoUp) currentFiles.drop(1) else currentFiles)
+                    3 -> viewModel.exitMultiSelect()
+                    4 -> viewModel.clearClipboard()
                 }
-            }
-            .show()
+            }.show()
     }
 
     private fun showNameDialog(title: String, initial: String, onOk: (String) -> Unit) {
         val et = EditText(this).apply {
             setText(initial)
             setSelection(text.length)
-            setTextColor(primaryTextColor)
+            setTextColor(getColor(R.color.today_ink))
             textSize = 16f
         }
         val pad = 20.dpToPx()
@@ -204,12 +232,10 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
     private fun toast(msg: String) = application.toastOnUi(msg)
 
     private fun updateFiles() {
-        if (searchView.query.isNotEmpty() && currentFiles.isNotEmpty()) {
-            // 「..」行（首项）始终保留，其余按关键字过滤
-            val upRow = if (currentFiles.first().parentFile != null) listOf(currentFiles.first()) else emptyList()
-            fileAdapter.setItems(upRow + currentFiles.drop(1).filter {
-                it.name.contains(searchView.query)
-            })
+        val q = binding.etSearch.text?.toString().orEmpty()
+        if (q.isNotEmpty() && currentFiles.isNotEmpty()) {
+            val upRow = if (viewModel.canGoUp) listOf(currentFiles.first()) else emptyList()
+            fileAdapter.setItems(upRow + currentFiles.drop(1).filter { it.name.contains(q) })
         } else {
             fileAdapter.setItems(currentFiles)
         }
@@ -217,25 +243,20 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
 
     private fun gotoLastDir() {
         if (viewModel.subDocs.isEmpty()) return
-        viewModel.exitMultiSelect()
         viewModel.subDocs.removeLastOrNull()
         pathAdapter.setItems(viewModel.subDocs)
         viewModel.upFiles(viewModel.lastDir)
     }
 
     @SuppressLint("SetTextI18n")
-    inner class PathAdapter :
-        RecyclerAdapter<File, ItemPathPickerBinding>(this@FileManageActivity) {
-
+    inner class PathAdapter : RecyclerAdapter<File, ItemPathPickerBinding>(this@FileManageActivity) {
         private val arrowIcon = ConvertUtils.toDrawable(FilePickerIcon.getArrow())
-
         init {
             addHeaderView {
                 ItemPathPickerBinding.inflate(inflater, it, false).apply {
                     textView.text = "/"
                     imageView.setImageDrawable(arrowIcon)
                     root.setOnClickListener {
-                        viewModel.exitMultiSelect()
                         viewModel.subDocs.clear()
                         setItems(viewModel.subDocs)
                         viewModel.upFiles(viewModel.fsRoot)
@@ -243,29 +264,17 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
                 }
             }
         }
-
-        override fun getViewBinding(parent: ViewGroup): ItemPathPickerBinding {
-            return ItemPathPickerBinding.inflate(inflater, parent, false).apply {
-                imageView.setImageDrawable(arrowIcon)
-            }
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemPathPickerBinding) {
-            binding.root.setOnClickListener {
-                viewModel.exitMultiSelect()
+        override fun getViewBinding(parent: ViewGroup): ItemPathPickerBinding =
+            ItemPathPickerBinding.inflate(inflater, parent, false).apply { imageView.setImageDrawable(arrowIcon) }
+        override fun registerListener(holder: ItemViewHolder, b: ItemPathPickerBinding) {
+            b.root.setOnClickListener {
                 viewModel.subDocs = viewModel.subDocs.subList(0, holder.layoutPosition)
                 setItems(viewModel.subDocs)
                 viewModel.upFiles(viewModel.lastDir)
             }
         }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemPathPickerBinding,
-            item: File,
-            payloads: MutableList<Any>
-        ) {
-            binding.textView.text = item.name
+        override fun convert(holder: ItemViewHolder, b: ItemPathPickerBinding, item: File, payloads: MutableList<Any>) {
+            b.textView.text = item.name
         }
     }
 
@@ -274,73 +283,64 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
         private val folderIcon = ConvertUtils.toDrawable(FilePickerIcon.getFolder())!!
         private val fileIcon = ConvertUtils.toDrawable(FilePickerIcon.getFile())!!
 
-        override fun getViewBinding(parent: ViewGroup): ItemFileBinding {
-            return ItemFileBinding.inflate(inflater, parent, false)
-        }
+        override fun getViewBinding(parent: ViewGroup): ItemFileBinding =
+            ItemFileBinding.inflate(inflater, parent, false)
 
-        override fun registerListener(holder: ItemViewHolder, binding: ItemFileBinding) {
-            binding.root.setOnClickListener {
+        override fun registerListener(holder: ItemViewHolder, b: ItemFileBinding) {
+            // 点勾选框：切换选中
+            b.ivCheck.setOnClickListener {
                 val item = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
-                if (viewModel.multiSelect.value == true && item != getItemByLayoutPosition(0)) {
-                    // 多选态：点选切换（排除「..」行，即列表首元素）
-                    viewModel.toggleSelect(item)
-                    EinkRefresh.partial(binding.root)
-                    return@setOnClickListener
-                }
-                if (item == getItemByLayoutPosition(0) && item.parentFile != null) { // .. 行
+                if (isUpRow(holder.layoutPosition, item)) return@setOnClickListener
+                viewModel.toggleSelect(item)
+                EinkRefresh.partial(b.root)
+                updateSelectionUi()
+            }
+            // 点行：打开目录 / 文件
+            b.root.setOnClickListener {
+                val item = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
+                if (isUpRow(holder.layoutPosition, item)) {
                     gotoLastDir()
                 } else if (item.isDirectory) {
-                    viewModel.exitMultiSelect()
                     viewModel.subDocs.add(item)
                     pathAdapter.setItems(viewModel.subDocs)
                     viewModel.upFiles(item)
                 } else {
-                    openFileUri(
-                        FileProvider.getUriForFile(
-                            this@FileManageActivity,
-                            AppConst.authority,
-                            item
-                        )
-                    )
+                    openFileUri(FileProvider.getUriForFile(
+                        this@FileManageActivity, AppConst.authority, item))
                 }
-            }
-            binding.root.setOnLongClickListener { view ->
-                val item = getItemByLayoutPosition(holder.layoutPosition)
-                if (item != null && item != getItemByLayoutPosition(0)) {
-                    viewModel.enterMultiSelect(item)
-                    EinkRefresh.partial(binding.root)
-                }
-                true
             }
         }
 
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemFileBinding,
-            item: File,
-            payloads: MutableList<Any>
-        ) {
+        /** 「..」行 = 列表首项且当前可上溯 */
+        private fun isUpRow(pos: Int, item: File): Boolean =
+            pos == 0 && viewModel.canGoUp && item == currentFiles.firstOrNull()
+
+        override fun convert(holder: ItemViewHolder, b: ItemFileBinding, item: File, payloads: MutableList<Any>) {
+            val up = isUpRow(holder.layoutPosition, item)
             when {
-                item == getItemByLayoutPosition(0) && item.parentFile != null -> {
-                    binding.imageView.setImageDrawable(upIcon)
-                    binding.textView.text = dirParent
+                up -> {
+                    b.imageView.setImageDrawable(upIcon)
+                    b.textView.text = "返回上级"
+                    b.tvSub.text = ""
                 }
                 item.isDirectory -> {
-                    binding.imageView.setImageDrawable(folderIcon)
-                    binding.textView.text = item.name
+                    b.imageView.setImageDrawable(folderIcon); b.textView.text = item.name
+                    b.tvSub.text = "${item.listFiles()?.size ?: 0} 项"
                 }
                 else -> {
-                    binding.imageView.setImageDrawable(fileIcon)
-                    binding.textView.text = item.name
+                    b.imageView.setImageDrawable(fileIcon); b.textView.text = item.name
+                    b.tvSub.text = formatSize(item.length())
                 }
             }
-            // 多选态：显示勾选框（空框 / 实心勾），「..」行不显示
-            val isUpRow = item == getItemByLayoutPosition(0) && item.parentFile != null
-            val multi = viewModel.multiSelect.value == true
-            binding.ivCheck.visibility = if (multi && !isUpRow) View.VISIBLE else View.GONE
-            if (multi && !isUpRow) {
-                binding.ivCheck.isSelected = item in viewModel.selected
-            }
+            // 勾选框常驻；「..」行不显示（INVISIBLE 保持占位对齐）
+            b.ivCheck.visibility = if (up) View.INVISIBLE else View.VISIBLE
+            if (!up) b.ivCheck.isSelected = item in viewModel.selected
+        }
+
+        private fun formatSize(s: Long): String = when {
+            s < 1024 -> "$s B"
+            s < 1024 * 1024 -> "%.1f KB".format(s / 1024f)
+            else -> "%.1f MB".format(s / 1024f / 1024f)
         }
     }
 }

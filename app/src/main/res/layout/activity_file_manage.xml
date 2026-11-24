@@ -5,15 +5,110 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <io.legado.app.ui.widget.TitleBar
-        android:id="@+id/titleBar"
+    <!-- 顶部栏：返回 + 标题 + 搜索/新建/更多 按钮框 -->
+    <LinearLayout
+        android:id="@+id/llTitleBar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:layout_constraintTop_toTopOf="parent"
-        app:contentInsetRight="24dp"
-        app:contentLayout="@layout/view_search" />
+        android:layout_height="48dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:background="@color/background_card"
+        app:layout_constraintTop_toTopOf="parent">
 
-    <!-- 存储源 Tab -->
+        <TextView
+            android:id="@+id/btnBack"
+            android:layout_width="40dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="←"
+            android:textSize="22sp"
+            android:textColor="@color/today_ink"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink"
+            android:singleLine="true"
+            tools:text="文件管理" />
+
+        <TextView
+            android:id="@+id/btnSearch"
+            android:layout_width="60dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:background="@drawable/bg_tool_btn"
+            android:text="搜索"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/btnNewFolder"
+            android:layout_width="60dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:background="@drawable/bg_tool_btn"
+            android:text="新建"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/btnMore"
+            android:layout_width="60dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:background="@drawable/bg_tool_btn"
+            android:text="更多"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
+
+    <!-- 顶部栏下方 2dp 纯黑下划线 -->
+    <View
+        android:id="@+id/titleUnderline"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/today_ink"
+        app:layout_constraintTop_toBottomOf="@id/llTitleBar" />
+
+    <!-- 搜索输入（点「搜索」才展开，就地替换路径栏，不新增行） -->
+    <EditText
+        android:id="@+id/etSearch"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:hint="筛选当前目录"
+        android:textSize="15sp"
+        android:textColor="@color/today_ink"
+        android:background="@drawable/bg_tool_btn"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:singleLine="true"
+        android:imeOptions="actionSearch"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btnUp"
+        app:layout_constraintTop_toBottomOf="@id/llTabs"
+        app:layout_constraintBottom_toTopOf="@id/recycler_view" />
+
+    <!-- 存储源 Tab：选中项黑底白字反色，未选灰框灰字 -->
     <LinearLayout
         android:id="@+id/llTabs"
         android:layout_width="match_parent"
@@ -21,89 +116,79 @@
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@color/background_card"
-        app:layout_constraintTop_toBottomOf="@+id/titleBar">
+        app:layout_constraintTop_toBottomOf="@+id/titleUnderline">
 
         <TextView
             android:id="@+id/tabLocal"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="4dp"
             android:gravity="center"
+            android:background="@drawable/bg_tab_active"
             android:text="本地"
-            android:textSize="16sp"
+            android:textSize="18sp"
             android:textStyle="bold"
-            android:textColor="@color/today_ink" />
+            android:textColor="@color/today_paper"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:id="@+id/tabWebDav"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="8dp"
             android:gravity="center"
+            android:background="@drawable/bg_tab_inactive"
             android:text="WebDAV"
-            android:textSize="16sp"
-            android:textColor="@color/today_ink3" />
+            android:textSize="18sp"
+            android:textColor="@color/today_ink3"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 
-    <!--path-->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_path"
-        android:layout_width="match_parent"
-        android:layout_height="32dp"
-        android:paddingLeft="10dp"
-        android:paddingRight="10dp"
-        android:background="@color/background_card"
-        app:layout_constraintTop_toBottomOf="@+id/llTabs" />
-
-    <!-- 剪贴板粘贴提示条（粘贴待命态显示） -->
-    <LinearLayout
-        android:id="@+id/llClipboard"
-        android:layout_width="match_parent"
+    <!-- 路径栏：文字面包屑 + 固定返回上级按钮 -->
+    <TextView
+        android:id="@+id/tvPath"
+        android:layout_width="0dp"
         android:layout_height="40dp"
-        android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:background="@drawable/bg_eink_item_l"
-        android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@id/rv_path"
-        tools:visibility="visible">
+        android:paddingStart="16dp"
+        android:paddingEnd="8dp"
+        android:textSize="15sp"
+        android:textColor="@color/today_ink"
+        android:singleLine="true"
+        android:ellipsize="middle"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btnUp"
+        app:layout_constraintTop_toBottomOf="@id/llTabs"
+        tools:text="内部存储 › Download › Books" />
 
-        <TextView
-            android:id="@+id/tvClipboardInfo"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textSize="14sp"
-            android:textColor="@color/today_ink"
-            tools:text="剪贴板：3 项（移动）" />
+    <TextView
+        android:id="@+id/btnUp"
+        android:layout_width="44dp"
+        android:layout_height="36dp"
+        android:layout_marginEnd="12dp"
+        android:gravity="center"
+        android:background="@drawable/bg_tool_btn"
+        android:text="↑"
+        android:textSize="18sp"
+        android:textColor="@color/today_ink"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/llTabs"
+        android:clickable="true"
+        android:focusable="true" />
 
-        <TextView
-            android:id="@+id/btnPaste"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:gravity="center"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="粘贴到此"
-            android:textSize="14sp"
-            android:textColor="@color/today_ink" />
-
-        <TextView
-            android:id="@+id/btnClearClipboard"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:gravity="center"
-            android:text="✕"
-            android:textSize="16sp"
-            android:textColor="@color/today_ink" />
-    </LinearLayout>
-
+    <!-- 文件列表：铺满中间，勾选框常驻 -->
     <FrameLayout
+        android:id="@+id/listContainer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@id/llProgress"
-        app:layout_constraintTop_toBottomOf="@id/llClipboard">
+        app:layout_constraintTop_toBottomOf="@id/btnUp"
+        app:layout_constraintBottom_toTopOf="@id/llProgress">
 
         <io.legado.app.ui.widget.recycler.scroller.FastScrollRecyclerView
             android:id="@+id/recycler_view"
@@ -116,15 +201,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:layout_margin="16dp"
-            android:gravity="center"
             android:text="@string/empty"
-            android:visibility="gone"
-            tools:text="TextView" />
-
+            android:textSize="16sp"
+            android:textColor="@color/today_ink3"
+            android:visibility="gone" />
     </FrameLayout>
 
-    <!-- 粘贴进度条（进行中显示，E-ink 用静态填充，无动画） -->
+    <!-- 粘贴进度条（进行中显示，E-ink 静态填充无动画） -->
     <LinearLayout
         android:id="@+id/llProgress"
         android:layout_width="match_parent"
@@ -154,67 +237,87 @@
             android:background="@color/today_ink3" />
     </LinearLayout>
 
-    <!-- 多选操作栏（多选态显示，替换原翻页位置） -->
+    <!-- 底部常驻操作栏：复制/剪切/粘贴/重命名/删除，均为按钮框 -->
     <LinearLayout
         android:id="@+id/llActions"
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
         android:background="@color/background_card"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        tools:visibility="visible">
+        app:layout_constraintBottom_toBottomOf="parent">
 
         <TextView
             android:id="@+id/btnCopy"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:gravity="center"
+            android:background="@drawable/bg_tool_btn_selector"
             android:text="复制"
-            android:textSize="14sp"
-            android:textColor="@color/today_ink" />
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/tool_btn_text" />
 
         <TextView
             android:id="@+id/btnCut"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:gravity="center"
+            android:background="@drawable/bg_tool_btn_selector"
             android:text="剪切"
-            android:textSize="14sp"
-            android:textColor="@color/today_ink" />
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/tool_btn_text" />
+
+        <TextView
+            android:id="@+id/btnPaste"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:gravity="center"
+            android:background="@drawable/bg_tool_btn_selector"
+            android:text="粘贴"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/tool_btn_text" />
 
         <TextView
             android:id="@+id/btnRename"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:gravity="center"
+            android:background="@drawable/bg_tool_btn_selector"
             android:text="重命名"
-            android:textSize="14sp"
-            android:textColor="@color/today_ink" />
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/tool_btn_text" />
 
         <TextView
             android:id="@+id/btnDeleteSel"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:gravity="center"
+            android:background="@drawable/bg_tool_btn_selector"
             android:text="删除"
-            android:textSize="14sp"
-            android:textColor="@color/today_ink" />
-
-        <TextView
-            android:id="@+id/btnMore"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="更多"
-            android:textSize="14sp"
-            android:textColor="@color/today_ink" />
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/tool_btn_text" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -2,33 +2,49 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="56dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="5dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
     android:background="@drawable/bg_touch_frame"
     tools:ignore="UseCompoundDrawables">
 
-    <!-- 多选勾选框：默认隐藏，多选态显示（E-ink 上用实心勾，不用 alpha） -->
+    <!-- 勾选框常驻：点框切换选中；selector：selected=实心勾，否则空框 -->
     <ImageView
         android:id="@+id/ivCheck"
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:src="@drawable/selector_file_check"
-        android:visibility="gone"
-        tools:ignore="ContentDescription"
-        tools:visibility="visible" />
+        android:clickable="false"
+        tools:ignore="ContentDescription" />
 
     <ImageView
         android:id="@+id/image_view"
         android:layout_width="24dp"
         android:layout_height="24dp"
+        android:layout_marginStart="8dp"
         tools:ignore="ContentDescription" />
 
     <TextView
         android:id="@+id/text_view"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginStart="10dp"
+        android:gravity="center_vertical"
+        android:singleLine="true"
+        android:ellipsize="middle"
+        android:textSize="17sp"
+        android:textColor="@color/today_ink" />
+
+    <TextView
+        android:id="@+id/tvSub"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:gravity="center_vertical" />
+        android:gravity="center_vertical"
+        android:textSize="14sp"
+        android:textColor="@color/today_ink3"
+        tools:text="3.4 MB" />
 
 </LinearLayout>
