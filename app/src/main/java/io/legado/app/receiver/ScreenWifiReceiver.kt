@@ -38,26 +38,51 @@ class ScreenWifiReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val enabled = context.getPrefBoolean(KEY, false)
         val wifi = context.applicationContext
-            .getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
+            .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        android.util.Log.e("ScreenWifi", "recv=${intent.action} switch=$enabled wifiMgr=${wifi != null}")
 
+        if (wifi == null) return
         when (intent.action) {
             Intent.ACTION_SCREEN_OFF -> {
-                if (!enabled || disabledByUs) return
-                if (shouldKeepWifi(context)) return
+                if (!enabled || disabledByUs) {
+                    android.util.Log.e("ScreenWifi", "skip: enabled=$enabled disabledByUs=$disabledByUs")
+                    return
+                }
+                val exempt = shouldKeepWifi(context)
+                android.util.Log.e("ScreenWifi", "exempt=$exempt isWifiOn=${wifi.isWifiEnabled}")
+                if (exempt) return
                 if (wifi.isWifiEnabled) {
+                    // 该 ROM 上 WifiManager.setWifiEnabled 返回 false（被策略拦截），
+                    // 改走 shell 的 svc 命令（需 root）。本设备已 root。
                     @Suppress("DEPRECATION")
-                    disabledByUs = wifi.setWifiEnabled(false)
+                    val byApi = wifi.setWifiEnabled(false)
+                    val ok = if (byApi) true else runSu("svc wifi disable")
+                    android.util.Log.e("ScreenWifi", "disable: api=$byApi su=$ok")
+                    disabledByUs = ok
                 }
             }
             Intent.ACTION_SCREEN_ON -> {
+                android.util.Log.e("ScreenWifi", "screenOn disabledByUs=$disabledByUs")
                 if (disabledByUs) {
                     @Suppress("DEPRECATION")
-                    wifi.setWifiEnabled(true)
+                    val byApi = wifi.setWifiEnabled(true)
+                    if (!byApi) runSu("svc wifi enable")
+                    android.util.Log.e("ScreenWifi", "restore: api=$byApi")
                     disabledByUs = false
                 }
             }
         }
     }
+
+    /** 通过 su 执行命令；失败返回 false */
+    private fun runSu(cmd: String): Boolean = runCatching {
+        val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+        val code = p.waitFor()
+        android.util.Log.e("ScreenWifi", "su[$cmd] exit=$code")
+        code == 0
+    }.onFailure {
+        android.util.Log.e("ScreenWifi", "su[$cmd] failed: ${it.message}")
+    }.getOrDefault(false)
 
     private fun shouldKeepWifi(context: Context): Boolean {
         // 充电中不干预

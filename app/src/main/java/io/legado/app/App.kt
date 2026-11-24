@@ -29,6 +29,7 @@ import io.legado.app.help.storage.Backup
 import io.legado.app.ui.today.TodayGoMode
 import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.putPrefBoolean
 import kotlinx.coroutines.launch
 import splitties.init.appCtx
 import splitties.systemservices.notificationManager
@@ -68,6 +69,11 @@ class App : Application() {
         DefaultData.upVersion()
         Coroutine.async {
             URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))
+            // 开机启用 doze：ROM 编译期禁用了深度空闲，需每次开机用 root 重新开启。
+            // 无 root 时静默跳过。放在 IO 线程，不阻塞冷启动。
+            // 注意：结果写入 SP，避免 R8 认为调用无副作用而整体优化掉。
+            val dozeOk = io.legado.app.help.DozeHelper.ensureEnabled()
+            putPrefBoolean("dozeEnabledByApp", dozeOk)
             if (!go) {
                 // 非 Go 设备才做冷启动清理；低 RAM 设备改为按需/空闲时处理
                 appDb.cacheDao.clearDeadline(System.currentTimeMillis())
