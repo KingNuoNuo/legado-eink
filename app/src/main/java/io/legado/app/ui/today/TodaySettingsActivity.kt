@@ -232,6 +232,15 @@ class TodaySettingsActivity : AppCompatActivity() {
                     ::toggleWebService
                 ),
                 SettingRow(
+                    "息屏自动断 WiFi",
+                    { if (getPrefBoolean(io.legado.app.receiver.ScreenWifiReceiver.KEY, false)) "已开启 · 待机省电" else "已关闭 · 保持联网" },
+                    {
+                        val key = io.legado.app.receiver.ScreenWifiReceiver.KEY
+                        putPrefBoolean(key, !getPrefBoolean(key, false))
+                        render()
+                    }
+                ),
+                SettingRow(
                     getString(R.string.today_file_manage),
                     { "缓存、导入导出" },
                     { startActivity(Intent(this, FileManageActivity::class.java)) }

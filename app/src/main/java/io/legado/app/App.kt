@@ -56,6 +56,15 @@ class App : Application() {
         defaultSharedPreferences.registerOnSharedPreferenceChangeListener(AppConfig)
         // 墨水屏：接入厂商 SwtconControl 做真实波形刷新（仅 SPRD SC801/SC803，其它机型自动跳过）
         io.legado.app.ui.widget.eink.EinkSwtconBridge.install()
+        // 息屏自动断 WiFi：动态注册（SCREEN_OFF/ON 是保护广播，静态注册在部分 ROM 不生效）。
+        // 接收器首行判断开关，开关关闭时几乎零开销；不轮询、不常驻服务。
+        registerReceiver(
+            io.legado.app.receiver.ScreenWifiReceiver(),
+            android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_SCREEN_OFF)
+                addAction(android.content.Intent.ACTION_SCREEN_ON)
+            }
+        )
         DefaultData.upVersion()
         Coroutine.async {
             URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))
