@@ -27,6 +27,8 @@ import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.ui.file.utils.FilePickerIcon
 import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
@@ -48,7 +50,26 @@ class WebDavFileManageActivity :
         } else {
             binding.llSetup.visibility = View.VISIBLE
             binding.tvSetupHint.text = "请先在「备份与服务」中配置 WebDAV"
+            // 首次进入未配置时弹一次引导框（SP 标记，之后只保留静态提示）
+            if (!getPrefBoolean(KEY_WEBDAV_HINT_SHOWN)) {
+                putPrefBoolean(KEY_WEBDAV_HINT_SHOWN, true)
+                showConfigGuideDialog()
+            }
         }
+    }
+
+    /** 首次进入的 WebDAV 配置引导弹窗（只弹一次） */
+    private fun showConfigGuideDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("WebDAV 尚未配置")
+            .setMessage("请先在「备份与服务」中设置 WebDAV 服务器地址、账号和密码，然后回到这里即可浏览文件。")
+            .setNegativeButton("以后再说", null)
+            .setPositiveButton("去配置") { _, _ -> openBackupConfig() }
+            .show()
+    }
+
+    companion object {
+        private const val KEY_WEBDAV_HINT_SHOWN = "webdavManageHintShown"
     }
 
     private fun initView() {
