@@ -135,7 +135,6 @@ class SpeakEngineDialog(val callBack: CallBack) : BaseDialogFragment(R.layout.di
                 }
             }
         }
-        tvFooterLeft.setText("仅本书")
         tvFooterLeft.visible()
         tvFooterLeft.setOnClickListener {
             ReadBook.book?.setTtsEngine(ttsEngine)
@@ -143,7 +142,6 @@ class SpeakEngineDialog(val callBack: CallBack) : BaseDialogFragment(R.layout.di
             ReadAloud.upReadAloudClass()
             dismissAllowingStateLoss()
         }
-        tvOk.setText(R.string.general)
         tvOk.visible()
         tvOk.setOnClickListener {
             ReadBook.book?.setTtsEngine(null)
