@@ -68,103 +68,53 @@
         android:paddingTop="10dp"
         android:paddingBottom="10dp">
 
-        <!-- 仅本书：主标题 + 副标题说明 -->
-        <LinearLayout
+        <TextView
             android:id="@+id/tv_footer_left"
             android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_weight="1.3"
+            android:layout_height="44dp"
+            android:layout_weight="1"
             android:layout_marginEnd="6dp"
-            android:orientation="vertical"
             android:gravity="center"
             android:background="@drawable/bg_tool_btn"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tv_footer_left_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="仅本书"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="@color/today_ink" />
-
-            <TextView
-                android:id="@+id/tv_footer_left_sub"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="只对当前书生效"
-                android:textSize="11sp"
-                android:textColor="@color/today_ink3" />
-        </LinearLayout>
+            android:text="仅本书"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink"
+            android:visibility="gone" />
 
         <Space
             android:layout_width="0dp"
             android:layout_height="1dp"
-            android:layout_weight="0.4" />
+            android:layout_weight="1" />
 
-        <!-- 取消 -->
-        <LinearLayout
+        <TextView
             android:id="@+id/tv_cancel"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:layout_marginStart="6dp"
             android:layout_marginEnd="6dp"
-            android:orientation="vertical"
             android:gravity="center"
             android:background="@drawable/bg_tool_btn"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone">
+            android:text="@string/cancel"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink"
+            android:visibility="gone" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/cancel"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="@color/today_ink" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="不保存更改"
-                android:textSize="11sp"
-                android:textColor="@color/today_ink3" />
-        </LinearLayout>
-
-        <!-- 全局：设为默认引擎 -->
-        <LinearLayout
+        <TextView
             android:id="@+id/tv_ok"
             android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_weight="1.3"
+            android:layout_height="44dp"
+            android:layout_weight="1"
             android:layout_marginStart="6dp"
-            android:orientation="vertical"
             android:gravity="center"
             android:background="@drawable/bg_tool_btn"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="全局"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="@color/today_ink" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="设为默认引擎"
-                android:textSize="11sp"
-                android:textColor="@color/today_ink3" />
-        </LinearLayout>
+            android:text="全局"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="@color/today_ink"
+            android:visibility="gone" />
     </LinearLayout>
 
 </LinearLayout>
