@@ -31,19 +31,20 @@ img{border:0;vertical-align:middle}
 .s_title{padding:16px 0;box-sizing:border-box}
 .s_logo{display:inline-block;height:40px;width:30px;vertical-align:-3px}
 
-/* ---- 顶部说明 + 选择文件按钮 ---- */
-.top_cont{position:relative;padding:22px 0 22px 20px;overflow:hidden}
+/* 顶部说明区：文字左、按钮右，用 flex 避免绝对定位重叠 */
+.top_cont{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 0}
+.top_cont .info{flex:1 1 auto;min-width:0}
+.top_cont .actions{flex:0 0 auto}
 .top_cont .status{font-size:14px}
-.top_cont .type{font-size:13px;color:#888;margin-top:8px}
+.top_cont .type{font-size:13px;color:#888;margin-top:8px;word-break:break-all}
 .select_btn{
-    position:absolute;right:0;top:22px;
-    display:inline-block;line-height:50px;height:50px;width:180px;
+    display:inline-block;line-height:46px;height:46px;padding:0 24px;
     text-align:center;background:#fff;color:#000;
-    border:2px solid #000;border-radius:4px;font-size:16px;font-weight:bold;
-    cursor:pointer;
+    border:2px solid #000;border-radius:4px;font-size:15px;font-weight:bold;
+    cursor:pointer;white-space:nowrap;position:relative;
 }
-.select_btn input{position:absolute;left:0;right:0;top:0;bottom:0;width:100%;height:50px;opacity:0;cursor:pointer;filter:alpha(opacity=0)}
-.warning{color:#000;font-size:13px;margin-right:12px}
+.select_btn input{position:absolute;left:0;right:0;top:0;bottom:0;width:100%;height:100%;opacity:0;cursor:pointer;filter:alpha(opacity=0)}
+.warning{color:#000;font-size:13px}
 .btn .select_btn{margin:0}
 
 /* ---- 拖拽区 / 表格 ---- */
