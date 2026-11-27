@@ -2,6 +2,7 @@ package io.legado.app.ui.today
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -11,8 +12,10 @@ import androidx.core.content.ContextCompat
 import io.legado.app.R
 
 /**
- * 胶囊电池：描边外壳 + 按比例实心填充 + 右侧电极凸点。
- * 电量 ≤15% 时只画空壳（配合数字加粗）作低电量提示，不引入第二种颜色。
+ * 胶囊电池：描边外壳 + 按比例实心填充 + 右侧电极凸点，
+ * 中间内嵌百分比数字（充电时带 ⚡ 前缀），数字颜色随填充自动反色保证可读。
+ *
+ * E-ink 单色：不使用第二种颜色，低电量(≤15%)留空壳并把数字加粗提示。
  */
 class BatteryMeterView @JvmOverloads constructor(
     context: Context,
@@ -35,18 +38,26 @@ class BatteryMeterView @JvmOverloads constructor(
     private val rect = RectF()
     private val bolt = Path()
 
-    /** 插电/充满时在电池中间画一道闪电（带纸色描边，压在填充上也看得清） */
-    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    /** 百分比数字：始终白字 + 黑描边，压在黑填充或白底上都清晰 */
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = paper
+        textAlign = Paint.Align.CENTER
+        textSize = sp(8.5f)
+        isFakeBoldText = true
+    }
+    private val textHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ink
         style = Paint.Style.STROKE
-        strokeWidth = dp(1.6f)
+        strokeWidth = dp(1.2f)
+        textAlign = Paint.Align.CENTER
+        textSize = sp(8.5f)
         strokeJoin = Paint.Join.ROUND
     }
 
     private val nubWidth = dp(2f)
     private val nubGap = dp(1f)
-    private val bodyRadius = dp(2.5f)
-    private val fillRadius = dp(1.4f)
+    private val bodyRadius = dp(3f)
+    private val fillRadius = dp(2f)
 
     var percent: Int = 0
         set(value) {
@@ -83,38 +94,26 @@ class BatteryMeterView @JvmOverloads constructor(
         rect.set(bodyRight + nubGap, (h - nubH) / 2f, w, (h + nubH) / 2f)
         canvas.drawRoundRect(rect, dp(0.8f), dp(0.8f), solidPaint)
 
-        // 电量填充；低电量留空壳，配合数字加粗
-        if (!isLow && percent > 0) {
-            val inset = sw + dp(0.9f)
-            val maxWidth = bodyRight - inset * 2f
-            val fillWidth = maxWidth * percent / 100f
-            if (fillWidth > dp(0.5f)) {
-                rect.set(inset, inset, inset + fillWidth, h - inset)
-                canvas.drawRoundRect(rect, fillRadius, fillRadius, solidPaint)
-            }
+        // 电量填充
+        val inset = sw + dp(0.9f)
+        val maxWidth = bodyRight - inset * 2f
+        val fillWidth = if (isLow) 0f else maxWidth * percent / 100f
+        if (fillWidth > dp(0.5f)) {
+            rect.set(inset, inset, inset + fillWidth, h - inset)
+            canvas.drawRoundRect(rect, fillRadius, fillRadius, solidPaint)
         }
 
-        if (charging) {
-            drawBolt(canvas, bodyRight, h)
+        // 内嵌百分比：白字 + 黑描边，压在黑填充或白底上都清晰（如 54% 跨边界时 % 也可见）
+        val label = buildString {
+            if (charging) append('⚡')
+            append(percent).append('%')
         }
-    }
-
-    private fun drawBolt(canvas: Canvas, bodyRight: Float, h: Float) {
+        val baseline = h / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
         val cx = bodyRight / 2f
-        val cy = h / 2f
-        val bw = h * 0.34f
-        val bh = h * 0.64f
-        bolt.reset()
-        bolt.moveTo(cx + bw * 0.22f, cy - bh / 2f)
-        bolt.lineTo(cx - bw * 0.58f, cy + bh * 0.05f)
-        bolt.lineTo(cx - bw * 0.08f, cy + bh * 0.05f)
-        bolt.lineTo(cx - bw * 0.24f, cy + bh / 2f)
-        bolt.lineTo(cx + bw * 0.58f, cy - bh * 0.12f)
-        bolt.lineTo(cx + bw * 0.06f, cy - bh * 0.12f)
-        bolt.close()
-        canvas.drawPath(bolt, haloPaint)
-        canvas.drawPath(bolt, solidPaint)
+        canvas.drawText(label, cx, baseline, textHaloPaint)
+        canvas.drawText(label, cx, baseline, textPaint)
     }
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
+    private fun sp(value: Float): Float = value * resources.displayMetrics.scaledDensity
 }

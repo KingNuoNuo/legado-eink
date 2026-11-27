@@ -472,37 +472,30 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!-- 电池内嵌百分比数字（含充电闪电），无需独立文字 -->
             <io.legado.app.ui.today.BatteryMeterView
                 android:id="@+id/ivBattery"
-                android:layout_width="25dp"
-                android:layout_height="11dp" />
-
-            <TextView
-                android:id="@+id/tvBattery"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:textColor="@color/today_ink"
-                android:textSize="13sp" />
+                android:layout_width="42dp"
+                android:layout_height="16dp" />
         </LinearLayout>
 
-        <!-- WiFi 状态：紧跟电量之后，统一 13sp -->
+        <!-- 网络：仅图标，连接实心/断开灰显 -->
         <ImageView
             android:id="@+id/ivWifi"
-            android:layout_width="14dp"
-            android:layout_height="14dp"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
             android:layout_marginStart="12dp"
-            android:layout_marginEnd="4dp"
             android:contentDescription="@string/today_wifi_on"
             android:src="@drawable/today_ic_wifi" />
 
-        <TextView
-            android:id="@+id/tvWifiState"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/today_wifi_off"
-            android:textColor="@color/today_ink2"
-            android:textSize="13sp" />
+        <ImageView
+            android:id="@+id/ivSignal"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/today_net_mobile"
+            android:src="@drawable/today_ic_signal"
+            android:visibility="gone" />
 
         <View
             android:layout_width="0dp"

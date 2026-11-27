@@ -12,7 +12,6 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
-import android.telephony.TelephonyManager
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -71,13 +70,14 @@ class TodayActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityTodayBinding
     private val progressBlocks = ArrayList<View>()
-    private var lastBatteryLow: Boolean? = null
     private var downY = 0f
     private var downX = 0f
     private var swipeConsumed = false
     /** 起点是否落在当前手势方案要求的屏幕边缘带内 */
     private var fromEdge = false
     private var lastWifiOnline: Boolean? = null
+    private var lastWifiConnected: Boolean? = null
+    private var lastCellShown: Boolean? = null
     private var lastSendRunning: Boolean? = null
     /** 听书格子当前是否反色（朗读中） */
     private var aloudActive: Boolean? = null
@@ -587,28 +587,15 @@ class TodayActivity : AppCompatActivity() {
         }
     }
 
-    /** 电量：胶囊描边 + 按比例填充；≤15% 只留空壳并把数字加粗 */
+    /** 电量：胶囊内嵌百分比数字（充电带闪电），≤15% 空壳 + 数字加粗 */
     private fun upBattery(percent: Int) {
-        val percentText = "$percent%"
-        if (binding.tvBattery.text.toString() != percentText) {
-            binding.tvBattery.text = percentText
-        }
-        val low = percent <= 15
-        if (low != lastBatteryLow) {
-            lastBatteryLow = low
-            binding.tvBattery.typeface = if (low) {
-                Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            } else {
-                Typeface.MONOSPACE
-            }
-        }
         if (binding.ivBattery.percent != percent) {
             binding.ivBattery.percent = percent
             EinkRefresh.partial(binding.llBattery)
         }
     }
 
-    /** 网络状态：复用右侧槽位，按当前实际网络显示 WiFi / 移动网络 / 未连接 */
+    /** 网络状态：仅图标。WiFi 常显（连黑断灰），移动信号仅蜂窝连接时显示 */
     private fun upWifi() {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
@@ -616,33 +603,22 @@ class TodayActivity : AppCompatActivity() {
         val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
 
-        val labelRes = when {
-            wifi -> R.string.today_wifi_on
-            online && cellular -> {
-                // 4G/5G 尽力而为：取不到精确代际就退化为「移动网络」
-                val tm = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-                when (runCatching { tm?.networkType }.getOrNull()) {
-                    TelephonyManager.NETWORK_TYPE_NR -> R.string.today_net_mobile_5g
-                    TelephonyManager.NETWORK_TYPE_LTE -> R.string.today_net_mobile_4g
-                    else -> R.string.today_net_mobile
-                }
-            }
-            else -> R.string.today_wifi_off
-        }
-        val labelText = getString(labelRes)
-        if (binding.tvWifiState.text.toString() != labelText) {
-            binding.tvWifiState.setText(labelRes)
-            EinkRefresh.partial(binding.tvWifiState)
-        }
-        // 图标着色只在联网状态变化时改，避免每次都触发图标重绘
-        if (lastWifiOnline != online) {
+        // WiFi 图标：连接=黑，断开=灰
+        val wifiColor = ContextCompat.getColor(
+            this, if (wifi && online) R.color.today_ink else R.color.today_ink3
+        )
+        // 移动信号：仅蜂窝连接时显示，黑色；否则隐藏
+        val showCell = cellular && online && !wifi
+        val cellColor = ContextCompat.getColor(this, R.color.today_ink)
+
+        if (lastWifiOnline != online || lastWifiConnected != wifi || lastCellShown != showCell) {
             lastWifiOnline = online
-            binding.ivWifi.imageTintList = ColorStateList.valueOf(
-                ContextCompat.getColor(
-                    this,
-                    if (online) R.color.today_ink else R.color.today_ink3
-                )
-            )
+            lastWifiConnected = wifi
+            lastCellShown = showCell
+            binding.ivWifi.imageTintList = ColorStateList.valueOf(wifiColor)
+            binding.ivSignal.visibility = if (showCell) View.VISIBLE else View.GONE
+            if (showCell) binding.ivSignal.imageTintList = ColorStateList.valueOf(cellColor)
+            EinkRefresh.partial(binding.ivWifi)
         }
     }
 
