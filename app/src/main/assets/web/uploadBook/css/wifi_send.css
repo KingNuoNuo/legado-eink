@@ -31,6 +31,10 @@ img{border:0;vertical-align:middle}
 .s_title{padding:16px 0;box-sizing:border-box}
 .s_logo{display:inline-block;height:40px;width:30px;vertical-align:-3px}
 
+/* 页面标题：与「上传字体」「导入规则」两页的 h1 完全一致（20px） */
+.page-title{font-size:20px;margin:18px 0 4px;font-weight:bold;line-height:1.5}
+h1.page-title{font-weight:bold}
+
 /* 顶部说明区：文字左、按钮右，用 flex 避免绝对定位重叠 */
 .top_cont{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 0}
 .top_cont .info{flex:1 1 auto;min-width:0}
