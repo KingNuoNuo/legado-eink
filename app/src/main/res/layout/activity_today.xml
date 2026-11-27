@@ -475,7 +475,7 @@
             <!-- 电池内嵌百分比数字（含充电闪电），无需独立文字 -->
             <io.legado.app.ui.today.BatteryMeterView
                 android:id="@+id/ivBattery"
-                android:layout_width="42dp"
+                android:layout_width="36dp"
                 android:layout_height="16dp" />
         </LinearLayout>
 

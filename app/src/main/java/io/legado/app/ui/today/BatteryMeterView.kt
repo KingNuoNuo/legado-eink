@@ -42,7 +42,7 @@ class BatteryMeterView @JvmOverloads constructor(
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = paper
         textAlign = Paint.Align.CENTER
-        textSize = sp(8.5f)
+        textSize = sp(8f)
         isFakeBoldText = true
     }
     private val textHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -50,7 +50,7 @@ class BatteryMeterView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeWidth = dp(1.2f)
         textAlign = Paint.Align.CENTER
-        textSize = sp(8.5f)
+        textSize = sp(8f)
         strokeJoin = Paint.Join.ROUND
     }
 
