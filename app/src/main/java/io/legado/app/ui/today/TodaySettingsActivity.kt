@@ -1,5 +1,7 @@
 package io.legado.app.ui.today
 
+import androidx.appcompat.app.AlertDialog
+import io.legado.app.utils.toastOnUi
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -175,6 +177,32 @@ class TodaySettingsActivity : AppCompatActivity() {
                     getString(R.string.today_other_settings),
                     { "翻页 / 后台 / 缓存 / 日志" },
                     { openConfig(ConfigTag.OTHER_CONFIG) }
+                )
+            )
+        ),
+        Section(
+            "电池",
+            listOf(
+                SettingRow(
+                    "耗电记录",
+                    { io.legado.app.help.BatteryLogHelper.summaryText(this) },
+                    { showBatteryLogDialog() }
+                ),
+                SettingRow(
+                    "清空耗电记录",
+                    { "上次采样 ${io.legado.app.help.BatteryLogHelper.lastSampleTime(this)}" },
+                    {
+                        AlertDialog.Builder(this)
+                            .setTitle("清空耗电记录")
+                            .setMessage("将删除全部历史采样数据，不可恢复。")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("清空") { _, _ ->
+                                io.legado.app.help.BatteryLogHelper.clear(this)
+                                toastOnUi("已清空")
+                                render()
+                            }
+                            .show()
+                    }
                 )
             )
         ),
@@ -368,6 +396,47 @@ class TodaySettingsActivity : AppCompatActivity() {
                 appliedPagerStyle = -1
                 render()
             }
+    }
+
+    /** 耗电记录详情：最近 24 小时的统计 + 最近若干条采样 */
+    private fun showBatteryLogDialog() {
+        val helper = io.legado.app.help.BatteryLogHelper
+        val list = helper.loadRecent(this, 24)
+        if (list.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("耗电记录")
+                .setMessage("暂无采样数据。\n\n后台每 ${helper.SAMPLE_INTERVAL_MIN} 分钟自动记录一次，待机一会儿再来看。")
+                .setPositiveButton("知道了", null)
+                .show()
+            return
+        }
+        val s = helper.summary(this, 24)
+        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+        val sb = StringBuilder()
+        sb.append("最近 24 小时\n")
+        sb.append("采样次数：${s.sampleCount} 次\n")
+        if (s.avgCurrentMa != null) {
+            sb.append("平均电流：${String.format(java.util.Locale.US, "%.0f", s.avgCurrentMa)} mA\n")
+            sb.append("峰值电流：${s.peakCurrentMa} mA\n")
+            sb.append("预估续航：${s.estHours?.toInt() ?: "—"} 小时\n")
+        } else {
+            sb.append("无放电样本（可能一直在充电）\n")
+        }
+        sb.append("\n最近记录：\n")
+        list.takeLast(8).forEach { x ->
+            val cur = x.currentMa?.let { "$it mA" } ?: "—"
+            val flags = buildString {
+                if (x.screenOn) append("亮 ")
+                if (x.deviceIdle) append("doze ")
+                if (x.charging) append("充电 ")
+            }
+            sb.append("${fmt.format(java.util.Date(x.ts))}  ${x.capacity}%  $cur  $flags\n")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("耗电记录")
+            .setMessage(sb.toString().trimEnd())
+            .setPositiveButton("关闭", null)
+            .show()
     }
 
     private fun bindSettingRow(item: ItemTodayAppBinding, index: Int, row: SettingRow) {

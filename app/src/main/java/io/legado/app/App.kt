@@ -67,6 +67,11 @@ class App : Application() {
             }
         )
         DefaultData.upVersion()
+        // 耗电日志：每次启动重新安排 15 分钟采样（AlarmManager 会随进程死亡丢失，
+        // 本 App 是 HOME 桌面，开机必启，所以在这里复位即可）。
+        // 同时立即采一次，这样启动后马上就有数据，不用等满一个周期。
+        io.legado.app.receiver.BatteryLogReceiver.schedule(this)
+        Thread { runCatching { io.legado.app.help.BatteryLogHelper.record(this) } }.start()
         Coroutine.async {
             URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))
             // 开机启用 doze：ROM 编译期禁用了深度空闲，需每次开机用 root 重新开启。

@@ -418,6 +418,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- 耗电日志定时采样（AlarmManager 触发，无 intent-filter） -->
+        <receiver
+            android:name=".receiver.BatteryLogReceiver"
+            android:exported="false" />
+
         <provider
             android:name=".api.ReaderProvider"
             android:authorities="${applicationId}.readerProvider"
