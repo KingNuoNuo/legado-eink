@@ -12,51 +12,57 @@
 
 <!-- ============ PC 版 ============ -->
 <div id="pc" class="pc" style="display: block;">
-    <div class="title_wrap">
-        <div class="s_title">
-            <span class="f_36 black">阅读</span>
-            <span class="gray ml_25 f_14 up">|</span>
-            <span class="gray f_20 ml_25">WiFi 传输</span>
-        </div>
-    </div>
-    <div class="main_wrap">
-        <div class="top_cont">
-            <div class="inline-block">
-                <p class="status">可支持文件格式：TXT、EPUB、UMD</p>
-                <p class="type">书籍传至 /sdcard/books · 字体传至 /sdcard/fonts</p>
-            </div>
-            <div class="inline">
-                <span class="warning" id="warning" style="display: none">请安装 Flash 插件</span>
-                <span class="btn" id="flash_btn" style="display: none;"><span id="spanButtonPlaceHolder"></span></span>
-                <form class="select_btn" id="h5_btn" style="display: inline-block;">
-                    选择文件
-                    <input type="file" id="click" multiple="">
-                </form>
+    <div class="wrap">
+        <a class="back" href="javascript:history.back()">← 返回</a>
+        <div class="title_wrap">
+            <div class="s_title">
+                <span class="f_36 black">阅读</span>
+                <span class="gray ml_25 f_14 up">|</span>
+                <span class="gray f_20 ml_25">WiFi 传输</span>
             </div>
         </div>
+        <div class="main_wrap">
+            <div class="top_cont">
+                <div class="inline-block">
+                    <p class="status">可支持文件格式：TXT、EPUB、UMD</p>
+                    <p class="type">书籍传至 /sdcard/books · 字体传至 /sdcard/fonts</p>
+                </div>
+                <div class="inline">
+                    <span class="warning" id="warning" style="display: none">请安装 Flash 插件</span>
+                    <span class="btn" id="flash_btn" style="display: none;"><span id="spanButtonPlaceHolder"></span></span>
+                    <form class="select_btn" id="h5_btn" style="display: inline-block;">
+                        选择文件
+                        <input type="file" id="click" multiple="">
+                    </form>
+                </div>
+            </div>
 
-        <div class="s_table" id="drag">
-            <table>
-                <thead>
-                <tr>
-                    <td></td>
-                    <td><span>文件名</span></td>
-                    <td><span>大小</span></td>
-                    <td><span>操作</span></td>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td colspan="4"><span class="last_row">将图书拖拽至此，或点击「选择文件」上传</span></td>
-                </tr>
-                </tbody>
-            </table>
+            <div class="s_table" id="drag">
+                <table>
+                    <thead>
+                    <tr>
+                        <td></td>
+                        <td><span>文件名</span></td>
+                        <td><span>大小</span></td>
+                        <td><span>操作</span></td>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td colspan="4"><span class="last_row">将图书拖拽至此，或点击「选择文件」上传</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
 
 <!-- ============ H5 移动版 ============ -->
 <div id="h5" class="h5" style="display: none">
+    <div class="h5-head">
+        <a class="back" href="javascript:history.back()">← 返回</a>
+    </div>
     <div class="s_title">
         <span class="f_18 black">阅读</span>
         <span class="gray ml_15 f_14 up">|</span>
