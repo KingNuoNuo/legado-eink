@@ -5,21 +5,20 @@ import io.legado.app.api.ReturnData
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.help.http.okHttpClient
-import io.legado.app.utils.externalFiles
-import splitties.init.appCtx
 import java.io.File
 
 /**
  * Web 传书页扩展接口：上传字体、导入朗读引擎规则。
  *
  * 前端用 FormData 提交 data URL（fileName + fileData），与 addLocalBook 一致。
- * 字体存到 externalFiles/font，正是 FontSelectDialog.getLocalFonts() 读取的目录，
+ * 字体存到 /sdcard/fonts，正是字体选择页默认提示的 SD/Fonts 目录，
  * 上传后在「字体选择」里即可看到；规则落库到 httpTTS 表。
  */
 object WebImportController {
 
+    /** 字体统一存到内部存储 /sdcard/fonts（字体选择页默认 SD/Fonts） */
     private val fontDir: File
-        get() = File(appCtx.externalFiles, "font").apply { if (!exists()) mkdirs() }
+        get() = io.legado.app.help.WebUploadHelper.fontsDir
 
     /** 列出已上传的字体（供网页回显） */
     val fonts: ReturnData

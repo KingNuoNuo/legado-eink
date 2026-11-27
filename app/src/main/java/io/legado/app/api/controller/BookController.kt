@@ -263,10 +263,13 @@ object BookController {
         val fileData = parameters["fileData"]?.firstOrNull()
             ?: return returnData.setErrorMsg("fileData 不能为空")
         kotlin.runCatching {
-            LocalBook.importFileOnLine(fileData, fileName)
+            // 传书统一存到内部存储 /sdcard/books，再导入书架
+            val dir = io.legado.app.help.WebUploadHelper.booksDir
+            val target = io.legado.app.help.WebUploadHelper.save(dir, fileName, fileData)
+            LocalBook.importFile(android.net.Uri.fromFile(target))
         }.onFailure {
             return when (it) {
-                is SecurityException -> returnData.setErrorMsg("需重新设置书籍保存位置!")
+                is SecurityException -> returnData.setErrorMsg("无法写入 /sdcard/books，请检查存储权限!")
                 else -> returnData.setErrorMsg("保存书籍错误\n${it.localizedMessage}")
             }
         }

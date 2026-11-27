@@ -135,10 +135,15 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
     }
 
     private fun getLocalFonts(): ArrayList<FileDoc> {
-        val path = FileUtils.getPath(requireContext().externalFiles, "font")
-        return File(path).listFileDocs {
-            it.name.matches(fontRegex)
+        // 兼容两个目录：应用私有 font（旧）+ /sdcard/fonts（Web 传书默认目录、SD/Fonts）
+        val result = ArrayList<FileDoc>()
+        val privatePath = FileUtils.getPath(requireContext().externalFiles, "font")
+        result.addAll(File(privatePath).listFileDocs { it.name.matches(fontRegex) })
+        val sdFonts = java.io.File(android.os.Environment.getExternalStorageDirectory(), "fonts")
+        if (sdFonts.exists()) {
+            result.addAll(sdFonts.listFileDocs { it.name.matches(fontRegex) })
         }
+        return ArrayList(result.distinctBy { it.name })
     }
 
     private fun loadFontFilesByPermission(path: String) {
