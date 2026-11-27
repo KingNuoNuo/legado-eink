@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingLeft="14dp"
+            android:paddingLeft="10dp"
             android:paddingRight="10dp">
 
             <LinearLayout
@@ -33,10 +33,10 @@
 
                 <TextView
                     android:id="@+id/tv_source_action"
-                    android:background="@drawable/bg_reader_source_a"
+                    android:background="@drawable/bg_tool_btn"
                     android:gravity="center_vertical"
-                    android:minHeight="48dp"
-                    android:paddingHorizontal="8dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="6dp"
                     android:textStyle="bold"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -52,16 +52,16 @@
                     android:id="@+id/tv_menu_close"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_touch_frame"
+                    android:background="@drawable/bg_tool_btn"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
                     android:minWidth="44dp"
-                    android:minHeight="48dp"
+                    android:minHeight="36dp"
                     android:paddingLeft="12dp"
                     android:paddingRight="12dp"
                     android:text="@string/close"
-                    android:textColor="@color/primaryText"
+                    android:textColor="@color/today_ink"
                     android:textSize="16sp" />
             </LinearLayout>
 
