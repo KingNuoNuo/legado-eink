@@ -5,8 +5,8 @@
 
     <item
         android:id="@+id/menu_add"
-        android:icon="@drawable/ic_add"
         android:title="@string/add"
+        app:actionLayout="@layout/view_speak_add"
         app:showAsAction="always"
         tools:ignore="AlwaysShowAction" />
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 朗读引擎 toolbar 的「+」按钮，加黑框，与整体风格一致 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="40dp"
+    android:layout_height="36dp"
+    android:gravity="center"
+    android:background="@drawable/bg_tool_btn"
+    android:text="＋"
+    android:textSize="22sp"
+    android:textStyle="bold"
+    android:textColor="@color/today_ink" />

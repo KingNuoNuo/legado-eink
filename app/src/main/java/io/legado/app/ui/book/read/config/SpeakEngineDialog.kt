@@ -17,7 +17,7 @@ import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.databinding.DialogEditTextBinding
-import io.legado.app.databinding.DialogRecyclerViewBinding
+import io.legado.app.databinding.DialogSpeakEngineBinding
 import io.legado.app.databinding.ItemHttpTtsBinding
 import io.legado.app.help.DirectLinkUpload
 import io.legado.app.help.config.AppConfig
@@ -51,10 +51,10 @@ import kotlinx.coroutines.launch
 /**
  * tts引擎管理
  */
-class SpeakEngineDialog(val callBack: CallBack) : BaseDialogFragment(R.layout.dialog_recycler_view),
+class SpeakEngineDialog(val callBack: CallBack) : BaseDialogFragment(R.layout.dialog_speak_engine),
     Toolbar.OnMenuItemClickListener {
 
-    private val binding by viewBinding(DialogRecyclerViewBinding::bind)
+    private val binding by viewBinding(DialogSpeakEngineBinding::bind)
     private val viewModel: SpeakEngineViewModel by viewModels()
     private val ttsUrlKey = "ttsUrlKey"
     private val adapter by lazy { Adapter(requireContext()) }
@@ -86,7 +86,8 @@ class SpeakEngineDialog(val callBack: CallBack) : BaseDialogFragment(R.layout.di
     override fun onStart() {
         super.onStart()
         applyEinkDWindow()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, 0.9f)
+        // 高度按内容自适应（原来写死 0.9 屏幕，引擎少时底部空一大块）
+        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
@@ -134,7 +135,7 @@ class SpeakEngineDialog(val callBack: CallBack) : BaseDialogFragment(R.layout.di
                 }
             }
         }
-        tvFooterLeft.setText(R.string.book)
+        tvFooterLeft.setText("仅本书")
         tvFooterLeft.visible()
         tvFooterLeft.setOnClickListener {
             ReadBook.book?.setTtsEngine(ttsEngine)
@@ -161,6 +162,10 @@ class SpeakEngineDialog(val callBack: CallBack) : BaseDialogFragment(R.layout.di
         toolBar.inflateMenu(R.menu.speak_engine)
         toolBar.menu.applyTint(requireContext())
         toolBar.setOnMenuItemClickListener(this@SpeakEngineDialog)
+        // actionLayout 的点击不经过 onMenuItemClick，需显式绑定
+        toolBar.menu.findItem(R.id.menu_add)?.actionView?.setOnClickListener {
+            onMenuItemClick(toolBar.menu.findItem(R.id.menu_add))
+        }
     }
 
     private fun initData() {
