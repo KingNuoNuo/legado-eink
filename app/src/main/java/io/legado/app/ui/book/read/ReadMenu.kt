@@ -434,7 +434,11 @@ class ReadMenu @JvmOverloads constructor(
         llSetting.setOnClickListener { showMoreMenu() }
     }
 
-    /** D 标准操作面板：4dp 圆角外框、标题下划线、紧凑行距、整行反色按压反馈。 */
+    /**
+     * D 标准操作面板：2 列网格按钮，高度按内容自适应（WRAP_CONTENT），
+     * 不再写死屏幕高度 0.72，避免底部大片空白。
+     * 每个按钮独立黑框，整框反色按压反馈。
+     */
     private fun showMoreMenu() {
         val entries = listOf(
             context.getString(R.string.search_content),
@@ -449,49 +453,62 @@ class ReadMenu @JvmOverloads constructor(
         val ink = context.getPrimaryTextColor(ColorUtils.isColorLight(context.bottomBackground))
         val root = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(16.dpToPx(), 8.dpToPx(), 16.dpToPx(), 12.dpToPx())
+            setPadding(12.dpToPx(), 8.dpToPx(), 12.dpToPx(), 12.dpToPx())
             setBackgroundResource(R.drawable.bg_eink_panel_d)
         }
+        // 标题 + 下划线
         val title = android.widget.TextView(context).apply {
             text = context.getString(R.string.more)
             textSize = 20f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ink)
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8.dpToPx(), 8.dpToPx(), 8.dpToPx(), 12.dpToPx())
+            setPadding(8.dpToPx(), 4.dpToPx(), 8.dpToPx(), 8.dpToPx())
         }
         val titleWrap = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            addView(title, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 48.dpToPx()))
-            addView(android.view.View(context).apply { setBackgroundResource(R.drawable.bg_eink_title_underline) },
-                android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
+            addView(title, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 44.dpToPx()))
+            addView(android.view.View(context).apply {
+                setBackgroundResource(R.drawable.bg_eink_title_underline)
+            }, android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
         }
-        root.addView(titleWrap, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
-        val scroll = android.widget.ScrollView(context).apply {
-            isFillViewport = true
-            overScrollMode = android.view.View.OVER_SCROLL_NEVER
-        }
-        val rows = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
-        scroll.addView(rows, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(scroll, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(titleWrap, android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        // 2 列网格：每行两个按钮框
+        val grid = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(0, 8.dpToPx(), 0, 0)
+        }
+        val btnH = 48.dpToPx()
+        val gapX = 8.dpToPx()
+        val gapY = 8.dpToPx()
+        var row: android.widget.LinearLayout? = null
         lateinit var dialog: AlertDialog
         dialog = AlertDialog.Builder(context).setView(root).create()
+
         entries.forEachIndexed { index, label ->
-            val row = android.widget.TextView(context).apply {
+            if (index % 2 == 0) {
+                row = android.widget.LinearLayout(context).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                }
+            }
+            val btn = android.widget.TextView(context).apply {
                 text = label
-                textSize = 18f
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(12.dpToPx(), 0, 12.dpToPx(), 0)
+                textSize = 17f
+                gravity = Gravity.CENTER
                 setTextColor(ink)
-                setBackgroundResource(R.drawable.bg_touch_frame_d)
+                setBackgroundResource(R.drawable.bg_tool_btn)
             }
-            rows.addView(row, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 44.dpToPx()))
-            if (index < entries.lastIndex) {
-                rows.addView(android.view.View(context).apply { setBackgroundColor(context.getColor(R.color.today_ink)) },
-                    android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1.dpToPx()))
+            val cellLp = android.widget.LinearLayout.LayoutParams(
+                0, btnH, 1f).apply {
+                if (index % 2 == 0) rightMargin = gapX / 2 else leftMargin = gapX / 2
             }
-            EinkRefresh.attachTap(row, EinkRefresh.Feedback.ROW) {
+            row!!.addView(btn, cellLp)
+            EinkRefresh.attachTap(btn, EinkRefresh.Feedback.ROW) {
                 dialog.dismiss()
                 when (index) {
                     0 -> runMenuOut { callBack.openSearchActivity(null) }
@@ -504,13 +521,26 @@ class ReadMenu @JvmOverloads constructor(
                     else -> runMenuOut { callBack.showMoreSetting() }
                 }
             }
+            if (index % 2 == 1 || index == entries.lastIndex) {
+                grid.addView(row, android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, btnH).apply {
+                    bottomMargin = gapY
+                })
+                row = null
+            }
         }
+        root.addView(grid, android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+
         dialog.setOnShowListener {
             dialog.window?.run {
                 setBackgroundDrawableResource(R.drawable.bg_eink_panel_d)
                 setDimAmount(0f)
                 setGravity(Gravity.BOTTOM)
-                setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (context.resources.displayMetrics.heightPixels * 0.72f).toInt())
+                // 高度按内容自适应，不写死 0.72
+                setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         }
         dialog.show()
