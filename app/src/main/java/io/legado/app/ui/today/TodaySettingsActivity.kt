@@ -69,7 +69,6 @@ class TodaySettingsActivity : AppCompatActivity() {
     )
 
     private lateinit var binding: ActivityTodaySettingsBinding
-    private val thresholds = intArrayOf(5, 8, 12, 20)
 
     /** 字号步进行是否展开 */
     private var fontStepperOpen = false
@@ -151,29 +150,6 @@ class TodaySettingsActivity : AppCompatActivity() {
                     stepper = true
                 ),
                 SettingRow(
-                    getString(R.string.today_full_threshold),
-                    { "每翻 ${EinkRefresh.threshold(this)} 页触发一次" },
-                    {
-                        val cur = EinkRefresh.threshold(this)
-                        val next = thresholds.firstOrNull { it > cur } ?: thresholds.first()
-                        putPrefInt("todayFullRefreshThreshold", next)
-                        render()
-                    }
-                ),
-                SettingRow(
-                    "系统刷新模式",
-                    { systemRefreshModeSummary() },
-                    {
-                        // 只读展示 + 跳转，不在这里改写系统设置：
-                        // 该开关是全局的，会同时影响其它应用；应用自身也无法改变 EPD 波形。
-                        runCatching {
-                            startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
-                        }.onFailure {
-                            runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                        }
-                    }
-                ),
-                SettingRow(
                     getString(R.string.today_other_settings),
                     { "翻页 / 后台 / 缓存 / 日志" },
                     { openConfig(ConfigTag.OTHER_CONFIG) }
@@ -187,6 +163,15 @@ class TodaySettingsActivity : AppCompatActivity() {
                     "耗电记录",
                     { io.legado.app.help.BatteryLogHelper.summaryText(this) },
                     { showBatteryLogDialog() }
+                ),
+                SettingRow(
+                    "息屏自动断 WiFi",
+                    { if (getPrefBoolean(io.legado.app.receiver.ScreenWifiReceiver.KEY, false)) "已开启 · 待机省电" else "已关闭 · 保持联网" },
+                    {
+                        val key = io.legado.app.receiver.ScreenWifiReceiver.KEY
+                        putPrefBoolean(key, !getPrefBoolean(key, false))
+                        render()
+                    }
                 ),
                 SettingRow(
                     "清空耗电记录",
@@ -258,15 +243,6 @@ class TodaySettingsActivity : AppCompatActivity() {
                     getString(R.string.today_web_service),
                     ::webServiceSummary,
                     ::toggleWebService
-                ),
-                SettingRow(
-                    "息屏自动断 WiFi",
-                    { if (getPrefBoolean(io.legado.app.receiver.ScreenWifiReceiver.KEY, false)) "已开启 · 待机省电" else "已关闭 · 保持联网" },
-                    {
-                        val key = io.legado.app.receiver.ScreenWifiReceiver.KEY
-                        putPrefBoolean(key, !getPrefBoolean(key, false))
-                        render()
-                    }
                 ),
                 SettingRow(
                     getString(R.string.today_file_manage),
@@ -546,26 +522,6 @@ class TodaySettingsActivity : AppCompatActivity() {
         val raw = getPrefInt(PreferKey.fontScale, 0)
         val scale = if (raw in 8..16) raw / 10f else 1.0f
         return "当前 %.1f 倍 · 点击调整".format(Locale.CHINA, scale)
-    }
-
-    /**
-     * 系统级刷新模式（厂商墨水屏开关：流畅 / 高画质）。
-     *
-     * 为什么只在应用里展示而不提供切换：
-     * 实测 setWaveformMode 的 mode 参数对本应用被系统忽略，只有 GLD16 生效，
-     * 且 sys.eink.mode 取不同值不影响我们请求得到的波形。
-     * 也就是说残影是否需要全刷完全由这个系统开关决定，应用无权改变，
-     * 能做的最有价值的事就是告知用户当前档位，并提供跳转。
-     */
-    private fun systemRefreshModeSummary(): String {
-        val v = runCatching {
-            Settings.System.getInt(contentResolver, "sys.eink.mode", -1)
-        }.getOrDefault(-1)
-        return when (v) {
-            0 -> "流畅 · 更省电，残影较多"
-            1 -> "高画质 · 残影更少，刷新较慢"
-            else -> "未知（原始值 $v）"
-        }
     }
 
     private fun showFontSizePicker() {
