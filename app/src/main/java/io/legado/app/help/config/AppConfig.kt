@@ -24,7 +24,7 @@ import splitties.init.appCtx
 @Suppress("MemberVisibilityCanBePrivate")
 object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     val isCronet = appCtx.getPrefBoolean(PreferKey.cronet)
-    var useAntiAlias = appCtx.getPrefBoolean(PreferKey.antiAlias)
+    var useAntiAlias = appCtx.getPrefBoolean(PreferKey.antiAlias, true)
     var userAgent: String = getPrefUserAgent()
     // 魔改版固化：只有 E-Ink 亮色模式，不再读取 themeMode，也不再有夜间分支
     const val isEInkMode = true
@@ -76,7 +76,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
             PreferKey.userAgent -> userAgent = getPrefUserAgent()
 
-            PreferKey.antiAlias -> useAntiAlias = appCtx.getPrefBoolean(PreferKey.antiAlias)
+            PreferKey.antiAlias -> useAntiAlias = appCtx.getPrefBoolean(PreferKey.antiAlias, true)
 
         }
     }
@@ -219,6 +219,31 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
                 appCtx.removePref("importBookPath")
             } else {
                 appCtx.putPrefString("importBookPath", value)
+            }
+        }
+
+    /**
+     * 字体目录：「字体选择」与 Web 文件管理共用。
+     * 各机器本地目录不一致，所以存绝对路径；未设置时回落到「存储根目录/fonts」。
+     */
+    var fontFolder: String?
+        get() = appCtx.getPrefString(PreferKey.fontFolder)
+        set(value) {
+            if (value.isNullOrBlank()) {
+                appCtx.removePref(PreferKey.fontFolder)
+            } else {
+                appCtx.putPrefString(PreferKey.fontFolder, value)
+            }
+        }
+
+    /** Web 文件管理上次所在目录，再次打开直接回到这里 */
+    var webFileDir: String?
+        get() = appCtx.getPrefString("webFileDir")
+        set(value) {
+            if (value.isNullOrBlank()) {
+                appCtx.removePref("webFileDir")
+            } else {
+                appCtx.putPrefString("webFileDir", value)
             }
         }
 
@@ -436,6 +461,41 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     // 自动备份改为「纯手动」：默认关闭，不再在读中/进出阅读时自动上传整库备份。
     val webDavAutoBackup get() = appCtx.getPrefBoolean(PreferKey.webDavAutoBackup, false)
 
+    /**
+     * WebDAV 备份保留份数，0（默认）= 不自动清理。
+     * 设置项是 EditTextPreference，按字符串存，这里做一次解析兜底。
+     */
+    var webDavBackupKeepCount: Int
+        get() = appCtx.getPrefString(PreferKey.webDavBackupKeepCount)?.toIntOrNull() ?: 0
+        set(value) = appCtx.putPrefString(PreferKey.webDavBackupKeepCount, value.toString())
+
+    /** 渲染优化：用 CanvasRecorder 记录绘制指令，需设备支持 */
+    var optimizeRender: Boolean
+        get() = io.legado.app.utils.canvasrecorder.CanvasRecorderFactory.isSupport &&
+                appCtx.getPrefBoolean(PreferKey.optimizeRender, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.optimizeRender, value)
+
+    /** 正文是否可选词 */
+    val textSelectAble: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.textSelectAble, true)
+
+    /** 点击图片行为 */
+    val clickImgWay: String?
+        get() = appCtx.getPrefString(PreferKey.clickImgWay)
+
+    /** 高亮触发方式 */
+    val highlightActionTrigger: String?
+        get() = appCtx.getPrefString(PreferKey.highlightActionTrigger, "click")
+
+    /** 段落阅读模式：纵向滚动段落代替翻页 */
+    var paragraphReadMode: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.paragraphReadMode, false)
+        set(value) = appCtx.putPrefBoolean(PreferKey.paragraphReadMode, value)
+
+    /** 适配特殊样式（上游 4.2：影响排版时对特殊字符的处理） */
+    val adaptSpecialStyle: Boolean
+        get() = appCtx.getPrefBoolean("adaptSpecialStyle", true)
+
     val mediaButtonOnExit get() = appCtx.getPrefBoolean("mediaButtonOnExit", true)
 
     val replaceEnableDefault get() = appCtx.getPrefBoolean(PreferKey.replaceEnableDefault, true)
@@ -532,6 +592,26 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefBoolean(PreferKey.brightnessVwPos)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.brightnessVwPos, value)
+        }
+
+    // ---------------- 左滑面板：应用快捷方式 ----------------
+
+    /** 快捷方式最多 6 个（2 列 × 3 行，一屏放下，不翻页） */
+    const val MAX_SHORTCUTS = 6
+
+    /** 已添加快捷方式的包名列表，顺序即显示顺序，默认空。 */
+    var shortcutPackages: List<String>
+        get() = appCtx.getPrefString(PreferKey.shortcutPackages, "")
+            .orEmpty()
+            .split('\n')
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(MAX_SHORTCUTS)
+        set(value) {
+            appCtx.putPrefString(
+                PreferKey.shortcutPackages,
+                value.distinct().take(MAX_SHORTCUTS).joinToString("\n")
+            )
         }
 
     fun detectClickArea() {

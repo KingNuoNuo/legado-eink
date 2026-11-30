@@ -94,8 +94,6 @@ class ReadView(context: Context, attrs: AttributeSet) :
     private val blRect = RectF()
     private val bcRect = RectF()
     private val brRect = RectF()
-    private val autoPageRect by lazy { Rect() }
-    private val autoPagePint by lazy { Paint().apply { color = context.accentColor } }
     private val boundary by lazy { BreakIterator.getWordInstance(Locale.getDefault()) }
 
     init {
@@ -139,22 +137,8 @@ class ReadView(context: Context, attrs: AttributeSet) :
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         pageDelegate?.onDraw(canvas)
-        if (!isInEditMode && callBack.isAutoPage && !isScroll) {
-            // 自动翻页
-            nextPage.screenshot()?.let {
-                val bottom = callBack.autoPageProgress
-                autoPageRect.set(0, 0, width, bottom)
-                canvas.drawBitmap(it, autoPageRect, autoPageRect, null)
-                canvas.drawRect(
-                    0f,
-                    bottom.toFloat() - 1,
-                    width.toFloat(),
-                    bottom.toFloat(),
-                    autoPagePint
-                )
-                it.recycle()
-            }
-        }
+        // 自动翻页改为定时整页跳（ReadBookActivity 定时器），不再逐帧绘制中间态，
+        // 避免墨水屏残影与每帧 screenshot 开销。
     }
 
     override fun computeScroll() {
@@ -509,15 +493,15 @@ class ReadView(context: Context, attrs: AttributeSet) :
         if (isScroll && !callBack.isAutoPage) {
             curPage.setContent(pageFactory.curPage, resetPageOffset)
         } else {
+            // 墨水屏无动画翻页只显示 curPage，prev/next 两个 PageView 一直是 invisible：
+            // 既不参与绘制，也没有任何读取方（NoAnimPageDelegate.setBitmap 是空实现）。
+            // 原来每次翻页都把三页的内容、进度、高亮全部重设一遍，等于 3 倍工作量；
+            // 现在只更新本次真正变化的那一页。
             curPage.resetPageOffset()
             when (relativePosition) {
                 -1 -> prevPage.setContent(pageFactory.prevPage)
                 1 -> nextPage.setContent(pageFactory.nextPage)
-                else -> {
-                    curPage.setContent(pageFactory.curPage)
-                    nextPage.setContent(pageFactory.nextPage)
-                    prevPage.setContent(pageFactory.prevPage)
-                }
+                else -> curPage.setContent(pageFactory.curPage)
             }
         }
         callBack.screenOffTimerStart()

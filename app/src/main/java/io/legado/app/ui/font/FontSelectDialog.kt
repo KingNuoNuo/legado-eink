@@ -1,36 +1,29 @@
 package io.legado.app.ui.font
 
-import android.net.Uri
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.appcompat.widget.Toolbar
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppLog
-import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.DialogFontSelectBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.SelectItem
+import io.legado.app.help.storage.StorageDirs
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
-import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.file.DirPickDialog
 import io.legado.app.ui.widget.eink.applyEinkDWindow
 import io.legado.app.utils.FileDoc
 import io.legado.app.utils.FileUtils
-import io.legado.app.utils.RealPathUtil
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.externalFiles
-import io.legado.app.utils.getPrefString
-import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.list
 import io.legado.app.utils.listFileDocs
-import io.legado.app.utils.putPrefString
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -40,6 +33,9 @@ import java.io.File
 
 /**
  * 字体选择对话框
+ *
+ * 字体目录不写死：各手机本地目录不一样，改成应用内自己列目录、用户自己挑
+ * （[DirPickDialog]），选择结果存 AppConfig.fontFolder，Web 传字体也写到同一目录。
  */
 class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
     Toolbar.OnMenuItemClickListener,
@@ -49,26 +45,6 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
     private val adapter by lazy {
         val curFontPath = callBack?.curFontPath ?: ""
         FontAdapter(requireContext(), curFontPath, this)
-    }
-    private val selectFontDir = registerForActivityResult(HandleFileContract()) {
-        it.uri?.let { uri ->
-            if (uri.isContentScheme()) {
-                putPrefString(PreferKey.fontFolder, uri.toString())
-                val doc = DocumentFile.fromTreeUri(requireContext(), uri)
-                if (doc != null) {
-                    loadFontFiles(FileDoc.fromDocumentFile(doc))
-                } else {
-                    RealPathUtil.getPath(requireContext(), uri)?.let { path ->
-                        loadFontFilesByPermission(path)
-                    }
-                }
-            } else {
-                uri.path?.let { path ->
-                    putPrefString(PreferKey.fontFolder, path)
-                    loadFontFilesByPermission(path)
-                }
-            }
-        }
     }
 
     override fun onStart() {
@@ -87,20 +63,11 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
         binding.recyclerView.layoutManager = LinearLayoutManager(context)
         binding.recyclerView.adapter = adapter
 
-        val fontPath = getPrefString(PreferKey.fontFolder)
-        if (fontPath.isNullOrEmpty()) {
-            openFolder()
+        val dir = StorageDirs.fromPreference(requireContext(), AppConfig.fontFolder)
+        if (dir != null && dir.isDirectory && dir.canRead()) {
+            loadFontFilesByPermission(dir.absolutePath)
         } else {
-            if (fontPath.isContentScheme()) {
-                val doc = DocumentFile.fromTreeUri(requireContext(), Uri.parse(fontPath))
-                if (doc?.canRead() == true) {
-                    loadFontFiles(FileDoc.fromDocumentFile(doc))
-                } else {
-                    openFolder()
-                }
-            } else {
-                loadFontFilesByPermission(fontPath)
-            }
+            openFolder()
         }
     }
 
@@ -125,23 +92,33 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
         return true
     }
 
+    /** 应用内目录选择：列出本机真实目录，由用户自己挑字体目录 */
     private fun openFolder() {
         lifecycleScope.launch(Main) {
-            val defaultPath = "SD${File.separator}Fonts"
-            selectFontDir.launch {
-                otherActions = arrayListOf(SelectItem(defaultPath, -1))
+            val ctx = context ?: return@launch
+            val start = StorageDirs.fromPreference(ctx, AppConfig.fontFolder)
+                ?: StorageDirs.defaultRoot(ctx)
+            DirPickDialog.show(ctx, start, "选择字体目录") { dir ->
+                AppConfig.fontFolder = dir.absolutePath
+                loadFontFilesByPermission(dir.absolutePath)
             }
         }
     }
 
     private fun getLocalFonts(): ArrayList<FileDoc> {
-        // 兼容两个目录：应用私有 font（旧）+ /sdcard/fonts（Web 传书默认目录、SD/Fonts）
         val result = ArrayList<FileDoc>()
-        val privatePath = FileUtils.getPath(requireContext().externalFiles, "font")
-        result.addAll(File(privatePath).listFileDocs { it.name.matches(fontRegex) })
-        val sdFonts = java.io.File(android.os.Environment.getExternalStorageDirectory(), "fonts")
-        if (sdFonts.exists()) {
-            result.addAll(sdFonts.listFileDocs { it.name.matches(fontRegex) })
+        // 1) 应用私有 font 目录（旧版传书落盘位置，保留兼容）
+        runCatching {
+            val privatePath = FileUtils.getPath(requireContext().externalFiles, "font")
+            result.addAll(File(privatePath).listFileDocs { it.name.matches(fontRegex) })
+        }
+        // 2) 用户自己选的字体目录（文件管理里「设为本机字体目录」也写这个偏好）
+        runCatching {
+            val picked = StorageDirs.fromPreference(requireContext(), AppConfig.fontFolder)
+                ?: File(StorageDirs.defaultRoot(requireContext()), "fonts")
+            if (picked.exists()) {
+                result.addAll(picked.listFileDocs { it.name.matches(fontRegex) })
+            }
         }
         return ArrayList(result.distinctBy { it.name })
     }

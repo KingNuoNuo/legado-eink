@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -54,6 +55,14 @@ import java.util.Locale
  * 全部沿用抽屉的纯文字行样式，点击即生效、无对话框动画。
  */
 class TodaySettingsActivity : AppCompatActivity() {
+
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { SwipeBackToHome(this) }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
 
     private data class SettingRow(
         val title: String,
@@ -120,9 +129,31 @@ class TodaySettingsActivity : AppCompatActivity() {
                     { showGesturePicker() }
                 ),
                 SettingRow(
+                    "负一屏",
+                    { if (getPrefBoolean(TodayActivity.KEY_NEGATIVE_SCREEN, true)) "已开启 · 左滑进入" else "已关闭" },
+                    {
+                        putPrefBoolean(
+                            TodayActivity.KEY_NEGATIVE_SCREEN,
+                            !getPrefBoolean(TodayActivity.KEY_NEGATIVE_SCREEN, true)
+                        )
+                        render()
+                    }
+                ),
+                SettingRow(
                     "分页条样式",
                     { EinkPagerStyle.label(EinkPagerStyle.current(this)) },
                     { showPagerStylePicker() }
+                ),
+                SettingRow(
+                    "应用快捷方式",
+                    {
+                        val n = io.legado.app.help.config.AppConfig.shortcutPackages.size
+                        if (n == 0) "未添加" else "$n / ${io.legado.app.help.config.AppConfig.MAX_SHORTCUTS}"
+                    },
+                    {
+                        startActivity(Intent(this, ShortcutManagerActivity::class.java))
+                        overridePendingTransition(0, 0)
+                    }
                 ),
                 SettingRow(
                     getString(R.string.today_set_default_home),
@@ -157,7 +188,7 @@ class TodaySettingsActivity : AppCompatActivity() {
             )
         ),
         Section(
-            "电池",
+            "电池 · 需 Root",
             listOf(
                 SettingRow(
                     "耗电记录",
@@ -173,22 +204,6 @@ class TodaySettingsActivity : AppCompatActivity() {
                         render()
                     }
                 ),
-                SettingRow(
-                    "清空耗电记录",
-                    { "上次采样 ${io.legado.app.help.BatteryLogHelper.lastSampleTime(this)}" },
-                    {
-                        AlertDialog.Builder(this)
-                            .setTitle("清空耗电记录")
-                            .setMessage("将删除全部历史采样数据，不可恢复。")
-                            .setNegativeButton("取消", null)
-                            .setPositiveButton("清空") { _, _ ->
-                                io.legado.app.help.BatteryLogHelper.clear(this)
-                                toastOnUi("已清空")
-                                render()
-                            }
-                            .show()
-                    }
-                )
             )
         ),
         Section(
@@ -215,11 +230,6 @@ class TodaySettingsActivity : AppCompatActivity() {
                     { startActivity(Intent(this, TxtTocRuleActivity::class.java)) }
                 ),
                 SettingRow(
-                    getString(R.string.today_bookmark),
-                    { "全部书签" },
-                    { startActivity(Intent(this, AllBookmarkActivity::class.java)) }
-                ),
-                SettingRow(
                     getString(R.string.today_read_record),
                     { "阅读时长统计" },
                     { startActivity(Intent(this, ReadRecordActivity::class.java)) }
@@ -238,16 +248,6 @@ class TodaySettingsActivity : AppCompatActivity() {
                     getString(R.string.today_backup),
                     { "WebDAV / 本地备份" },
                     { openConfig(ConfigTag.BACKUP_CONFIG) }
-                ),
-                SettingRow(
-                    getString(R.string.today_web_service),
-                    ::webServiceSummary,
-                    ::toggleWebService
-                ),
-                SettingRow(
-                    getString(R.string.today_file_manage),
-                    { "缓存、导入导出" },
-                    { startActivity(Intent(this, FileManageActivity::class.java)) }
                 )
             )
         ),
@@ -487,17 +487,16 @@ class TodaySettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** 进入「全部应用」的手势方案摘要 */
+    /** 进入「全部应用」的手势方案摘要（默认右边缘左滑） */
     private fun gestureSummary(): String =
-        when (getPrefInt(TodayActivity.KEY_DRAWER_GESTURE, TodayActivity.GESTURE_BOTTOM)) {
-            TodayActivity.GESTURE_LEFT -> getString(R.string.today_gesture_left)
-            TodayActivity.GESTURE_RIGHT -> getString(R.string.today_gesture_right)
-            else -> getString(R.string.today_gesture_bottom)
+        when (getPrefInt(TodayActivity.KEY_DRAWER_GESTURE, TodayActivity.GESTURE_RIGHT)) {
+            TodayActivity.GESTURE_BOTTOM -> getString(R.string.today_gesture_bottom)
+            else -> getString(R.string.today_gesture_right)
         }
 
-    /** 三选一：下边缘上滑 / 左边缘右滑 / 右边缘左滑 */
+    /** 二选一：底部上滑 / 右边缘左滑（进入全部应用），默认右边缘左滑 */
     private fun showGesturePicker() {
-        val cur = getPrefInt(TodayActivity.KEY_DRAWER_GESTURE, TodayActivity.GESTURE_BOTTOM)
+        val cur = getPrefInt(TodayActivity.KEY_DRAWER_GESTURE, TodayActivity.GESTURE_RIGHT)
             .coerceIn(TodayActivity.GESTURE_BOTTOM, TodayActivity.GESTURE_RIGHT)
         NumberPickerDialog(this)
             .setTitle(getString(R.string.today_gesture_title))
@@ -507,7 +506,6 @@ class TodaySettingsActivity : AppCompatActivity() {
             .setLabels(
                 arrayOf(
                     getString(R.string.today_gesture_bottom),
-                    getString(R.string.today_gesture_left),
                     getString(R.string.today_gesture_right)
                 )
             )
@@ -606,6 +604,8 @@ class TodaySettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // 从快捷方式管理页返回后，刷新「应用快捷方式」副标题（N / 6）
+        render()
         refreshWebServiceSummary()
     }
 

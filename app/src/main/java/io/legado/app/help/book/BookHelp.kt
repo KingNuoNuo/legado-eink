@@ -315,6 +315,25 @@ object BookHelp {
     }
 
     /**
+     * 统计某书已缓存（正文已下载到本地）的章节数。
+     * 直接从缓存目录的文件算，不依赖内存态，进程重启后依然准确。
+     */
+    fun getCachedChapterCount(book: Book, chapters: List<BookChapter>): Int {
+        val folder = downloadDir.getFile(cacheFolderName, book.getFolderName())
+        if (!folder.exists()) return 0
+        var count = 0
+        chapters.forEach { chapter ->
+            val file = downloadDir.getFile(
+                cacheFolderName,
+                book.getFolderName(),
+                chapter.getFileName()
+            )
+            if (file.exists()) count++
+        }
+        return count
+    }
+
+    /**
      * 读取章节内容
      */
     fun getContent(book: Book, bookChapter: BookChapter): String? {

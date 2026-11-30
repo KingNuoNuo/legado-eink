@@ -3,6 +3,7 @@ package io.legado.app.ui.book.bookmark
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
@@ -22,6 +23,13 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
 
     override val viewModel by viewModels<AllBookmarkViewModel>()
     override val binding by viewBinding(ActivityAllBookmarkBinding::inflate)
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { io.legado.app.ui.today.SwipeBackToHome(this) }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
     private val adapter by lazy {
         BookmarkAdapter(this, this)
     }

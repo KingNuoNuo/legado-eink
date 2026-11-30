@@ -15,7 +15,9 @@ import io.legado.app.model.localBook.TextFile
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.book.read.page.entities.TextChapter
+import io.legado.app.ui.book.read.page.entities.TextPage
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
+import io.legado.app.ui.book.read.page.provider.LayoutProgressListener
 import io.legado.app.utils.stackTraceStr
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +32,9 @@ import kotlin.math.min
 
 @Suppress("MemberVisibilityCanBePrivate")
 object ReadBook : CoroutineScope by MainScope() {
+    /** 翻页进度落库的最小间隔（毫秒），见 [saveRead] */
+    private const val SAVE_READ_INTERVAL = 1200L
+
     var book: Book? = null
     var callBack: CallBack? = null
     var inBookshelf = false
@@ -57,10 +62,60 @@ object ReadBook : CoroutineScope by MainScope() {
     var preDownloadTask: Coroutine<*>? = null
     /** 上一轮预下载锚定的章节；只有章节变化才需要重新预取，避免每翻一页都取消重扫 */
     private var preDownloadChapter = -1
+
+    /**
+     * 高亮数据版本号。手动高亮或高亮规则发生增删改时自增，
+     * 章节侧据此判断缓存的高亮区间/规则匹配结果是否还能用。
+     * 之前的实现每翻一页都要对每页重跑一次 Room 查询 + 全章正则，
+     * 三页视图叠加后单次翻页多出 6 次查询。
+     */
+    @Volatile
+    var highlightVersion: Long = 0L
+        private set
+
+    fun bumpHighlightVersion() {
+        highlightVersion++
+        curTextChapter?.invalidateHighlightRuleMatches()
+    }
     val downloadedChapters = hashSetOf<Int>()
     val downloadFailChapters = hashMapOf<Int, Int>()
     var contentProcessor: ContentProcessor? = null
     val downloadScope = CoroutineScope(SupervisorJob() + IO)
+
+    /** 章节排版专用作用域：切章时取消旧任务，避免 Go 设备上多个排版协程叠加 */
+    val layoutScope = CoroutineScope(SupervisorJob() + IO)
+
+    /**
+     * 排版代际闸门（对照 MD3 WholeBookPageCoordinator.generation）。
+     * 改字号/行距/高亮会触发同一章重新排版，而排版是异步的：旧任务完成回调里
+     * chapter.url 不变，单靠 URL 校验挡不住旧结果覆盖新结果（表现为改设置后
+     * 偶尔闪回旧版式或「加载数据中」）。按章号独立计数，避免相邻章预加载
+     * bump 时误伤当前章回调；epoch 用于换书/跳进度时整体作废。
+     */
+    private data class LayoutToken(val epoch: Long, val chapter: Int, val generation: Long)
+
+    private val layoutGuard = Any()
+    private val layoutGenerations = HashMap<Int, Long>()
+    @Volatile
+    private var layoutEpoch: Long = 0L
+
+    /** 为一次排版请求分配代际；同章每次重排自增 */
+    private fun newLayoutToken(chapterIndex: Int): LayoutToken = synchronized(layoutGuard) {
+        val gen = (layoutGenerations[chapterIndex] ?: 0L) + 1
+        layoutGenerations[chapterIndex] = gen
+        LayoutToken(layoutEpoch, chapterIndex, gen)
+    }
+
+    /** 回调到达时确认它仍是本章最新一次排版请求 */
+    private fun isLayoutCurrent(token: LayoutToken): Boolean = synchronized(layoutGuard) {
+        layoutEpoch == token.epoch && layoutGenerations[token.chapter] == token.generation
+    }
+
+    /** 换书/跳进度时作废所有在途排版回调 */
+    fun invalidateAllLayouts() = synchronized(layoutGuard) {
+        layoutEpoch++
+        layoutGenerations.clear()
+    }
 
     //暂时保存跳转前进度
     fun saveCurrentBookProcess() {
@@ -143,6 +198,8 @@ object ReadBook : CoroutineScope by MainScope() {
     }
 
     fun clearTextChapter() {
+        // 换书/跳进度：作废所有在途排版回调，避免旧位置内容晚到覆盖新位置
+        invalidateAllLayouts()
         prevTextChapter = null
         curTextChapter = null
         nextTextChapter = null
@@ -159,11 +216,33 @@ object ReadBook : CoroutineScope by MainScope() {
 
     fun upReadTime() {
         Coroutine.async(executeContext = IO) {
-            readRecord.readTime = readRecord.readTime + System.currentTimeMillis() - readStartTime
-            readStartTime = System.currentTimeMillis()
-            readRecord.lastRead = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            val delta = now - readStartTime
+            readRecord.readTime = readRecord.readTime + delta
+            readStartTime = now
+            readRecord.lastRead = now
             if (AppConfig.enableReadRecord) {
                 appDb.readRecordDao.insert(readRecord)
+                // 同步写入按天统计（左滑面板今日/本月/七日柱状图的数据源）。
+                // 用当天本地日期做 key；delta 可能因切后台很久而偏大，但与原累计口径保持一致。
+                if (delta > 0) {
+                    val today = java.text.SimpleDateFormat(
+                        "yyyy-MM-dd", java.util.Locale.CHINA
+                    ).format(java.util.Date(now))
+                    runCatching {
+                        val deviceId = readRecord.deviceId
+                        val bookName = readRecord.bookName
+                        val old = appDb.readRecordDayDao.getDayReadTime(today, deviceId, bookName) ?: 0L
+                        appDb.readRecordDayDao.insert(
+                            io.legado.app.data.entities.ReadRecordDay(
+                                date = today,
+                                deviceId = deviceId,
+                                bookName = bookName,
+                                dayReadTime = old + delta
+                            )
+                        )
+                    }
+                }
             }
         }
     }
@@ -488,6 +567,8 @@ object ReadBook : CoroutineScope by MainScope() {
         if (chapter.index !in durChapterIndex - 1..durChapterIndex + 1) {
             return
         }
+        // 每次排版请求分配一个代际：同一章的旧排版回调即使晚到也会被 isLayoutCurrent 丢弃
+        val layoutToken = newLayoutToken(chapter.index)
         Coroutine.async {
             val contentProcessor = ContentProcessor.get(book.name, book.origin)
             val displayTitle = chapter.getDisplayTitle(
@@ -496,25 +577,57 @@ object ReadBook : CoroutineScope by MainScope() {
             )
             val contents = contentProcessor
                 .getContent(book, chapter, content, includeTitle = false)
+            // 注意：不要在这里 cancelLayout()。取消正在排版的章节会让该章永远停在
+            // pageSize=0（channel 被 cancel），表现为永久「加载数据中」。
+            // 旧章节的排版任务会在完成后自行结束，过期结果由下面的代际校验丢弃。
             val textChapter = ChapterProvider
-                .getTextChapter(book, chapter, displayTitle, contents, chapterSize)
-            when (val offset = chapter.index - durChapterIndex) {
-                0 -> {
-                    curTextChapter = textChapter
-                    if (upContent) callBack?.upContent(offset, resetPageOffset)
-                    callBack?.upMenuView()
-                    curPageChanged()
+                .getTextChapterAsync(layoutScope, book, chapter, displayTitle, contents, chapterSize)
+            // 代际校验：本章又发起了更新的排版请求时，本次结果整体作废——
+            // 不赋值 window 引用、不注册/刷新视图，由最新那次请求负责落地。
+            // URL 校验挡不住「同章改字号」的旧结果（chapter.url 不变），必须靠代际号。
+            if (isLayoutCurrent(layoutToken)) {
+                // 新排版内核是异步的：getTextChapter 返回时页面还在后台协程里生成，
+                // 必须注册监听，等 onLayoutCompleted 再让界面刷新，否则一直显示「加载数据中」
+                if (!textChapter.isCompleted) {
+                    textChapter.setProgressListener(object : LayoutProgressListener {
+                        override fun onLayoutPageCompleted(index: Int, page: TextPage) = Unit
+
+                        override fun onLayoutCompleted() {
+                            if (!isLayoutCurrent(layoutToken)) return
+                            if (textChapter.chapter.url != chapter.url) return
+                            callBack?.upContent(resetPageOffset = false)
+                            callBack?.contentLoadFinish()
+                        }
+
+                        override fun onLayoutException(e: Throwable) {
+                            if (!isLayoutCurrent(layoutToken)) return
+                            AppLog.put("章节排版失败", e)
+                            appCtx.toastOnUi("章节排版失败: ${e.localizedMessage}")
+                        }
+                    })
+                } else {
+                    // 竞态兜底：注册监听的瞬间排版已完成，回调不会再触发，这里主动刷新一次
+                    callBack?.upContent(resetPageOffset = false)
                     callBack?.contentLoadFinish()
                 }
+                when (val offset = chapter.index - durChapterIndex) {
+                    0 -> {
+                        curTextChapter = textChapter
+                        if (upContent) callBack?.upContent(offset, resetPageOffset)
+                        callBack?.upMenuView()
+                        curPageChanged()
+                        callBack?.contentLoadFinish()
+                    }
 
-                -1 -> {
-                    prevTextChapter = textChapter
-                    if (upContent) callBack?.upContent(offset, resetPageOffset)
-                }
+                    -1 -> {
+                        prevTextChapter = textChapter
+                        if (upContent) callBack?.upContent(offset, resetPageOffset)
+                    }
 
-                1 -> {
-                    nextTextChapter = textChapter
-                    if (upContent) callBack?.upContent(offset, resetPageOffset)
+                    1 -> {
+                        nextTextChapter = textChapter
+                        if (upContent) callBack?.upContent(offset, resetPageOffset)
+                    }
                 }
             }
             Unit
@@ -554,7 +667,33 @@ object ReadBook : CoroutineScope by MainScope() {
         saveRead()
     }
 
+    /** 上次落库的时间点与位置，用于节流（翻页时 durChapterPos 每页都变） */
+    private var lastSaveAt = 0L
+    private var lastSavedKey: String? = null
+
+    /**
+     * 保存阅读进度。
+     *
+     * 每翻一页都会调用，但一次整行 UPDATE + 触发书架 Flow 没必要这么密：
+     * 墨水屏上连翻十页只在一秒内，却要写十次库。这里按「同一本书同一章 1.2s 内只写一次」节流；
+     * 换章必定写，切后台/退出走 [forceSaveRead] 立刻落库，不会丢进度。
+     */
     fun saveRead() {
+        val b = book ?: return
+        val key = "${b.bookUrl}#$durChapterIndex"
+        val now = System.currentTimeMillis()
+        if (key == lastSavedKey && now - lastSaveAt < SAVE_READ_INTERVAL) {
+            return
+        }
+        doSaveRead()
+    }
+
+    /** 立即落库（切后台、退出阅读时用） */
+    fun forceSaveRead() = doSaveRead()
+
+    private fun doSaveRead() {
+        lastSaveAt = System.currentTimeMillis()
+        lastSavedKey = book?.let { "${it.bookUrl}#$durChapterIndex" }
         Coroutine.async(executeContext = IO) {
             val book = book ?: return@async
             book.lastCheckCount = 0

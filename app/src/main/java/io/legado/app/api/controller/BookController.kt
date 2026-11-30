@@ -254,29 +254,6 @@ object BookController {
     }
 
     /**
-     * 添加本地书籍
-     */
-    fun addLocalBook(parameters: Map<String, List<String>>): ReturnData {
-        val returnData = ReturnData()
-        val fileName = parameters["fileName"]?.firstOrNull()
-            ?: return returnData.setErrorMsg("fileName 不能为空")
-        val fileData = parameters["fileData"]?.firstOrNull()
-            ?: return returnData.setErrorMsg("fileData 不能为空")
-        kotlin.runCatching {
-            // 传书统一存到内部存储 /sdcard/books，再导入书架
-            val dir = io.legado.app.help.WebUploadHelper.booksDir
-            val target = io.legado.app.help.WebUploadHelper.save(dir, fileName, fileData)
-            LocalBook.importFile(android.net.Uri.fromFile(target))
-        }.onFailure {
-            return when (it) {
-                is SecurityException -> returnData.setErrorMsg("无法写入 /sdcard/books，请检查存储权限!")
-                else -> returnData.setErrorMsg("保存书籍错误\n${it.localizedMessage}")
-            }
-        }
-        return returnData.setData(true)
-    }
-
-    /**
      * 保存web阅读界面配置
      */
     fun saveWebReadConfig(postData: String?): ReturnData {

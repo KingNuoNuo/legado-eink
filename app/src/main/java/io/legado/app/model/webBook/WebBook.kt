@@ -1,5 +1,6 @@
 package io.legado.app.model.webBook
 
+import io.legado.app.model.jsSource.JsSourceBook
 import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
@@ -43,6 +44,10 @@ object WebBook {
         page: Int? = 1,
     ): ArrayList<SearchBook> {
         val searchUrl = bookSource.searchUrl
+        //纯 JS 单文件书源走脚本引擎
+        if (!bookSource.mainJs.isNullOrBlank()) {
+            return JsSourceBook.searchAwait(bookSource, key, page)
+        }
         if (searchUrl.isNullOrBlank()) {
             throw NoStackTraceException("搜索url不能为空")
         }
@@ -95,6 +100,9 @@ object WebBook {
         page: Int? = 1,
     ): ArrayList<SearchBook> {
         val ruleData = RuleData()
+        if (!bookSource.mainJs.isNullOrBlank()) {
+            return JsSourceBook.exploreAwait(bookSource, url, page)
+        }
         val analyzeUrl = AnalyzeUrl(
             mUrl = url,
             page = page,
@@ -142,6 +150,9 @@ object WebBook {
         canReName: Boolean = true,
     ): Book {
         book.type = bookSource.getBookType()
+        if (!bookSource.mainJs.isNullOrBlank()) {
+            return JsSourceBook.getBookInfoAwait(bookSource, book, canReName)
+        }
         if (!book.infoHtml.isNullOrEmpty()) {
             BookInfo.analyzeBookInfo(
                 bookSource = bookSource,
@@ -216,6 +227,9 @@ object WebBook {
         runPerJs: Boolean = false
     ): Result<List<BookChapter>> {
         book.type = bookSource.getBookType()
+        if (!bookSource.mainJs.isNullOrBlank()) {
+            return JsSourceBook.getChapterListAwait(bookSource, book)
+        }
         return kotlin.runCatching {
             if (runPerJs) {
                 runPreUpdateJs(bookSource, book).getOrThrow()
@@ -280,6 +294,11 @@ object WebBook {
         nextChapterUrl: String? = null,
         needSave: Boolean = true
     ): String {
+        if (!bookSource.mainJs.isNullOrBlank()) {
+            return JsSourceBook.getContentAwait(
+                bookSource, book, bookChapter, nextChapterUrl, needSave
+            )
+        }
         if (bookSource.getContentRule().content.isNullOrEmpty()) {
             Debug.log(bookSource.bookSourceUrl, "⇒正文规则为空,使用章节链接:${bookChapter.url}")
             return bookChapter.url

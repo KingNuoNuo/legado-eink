@@ -49,7 +49,8 @@ data class BookChapter(
     var end: Long? = null,              // 章节终止位置
     var startFragmentId: String? = null,  //EPUB书籍当前章节的fragmentId
     var endFragmentId: String? = null,    //EPUB书籍下一章节的fragmentId
-    var variable: String? = null        //变量
+    var variable: String? = null,       //变量
+    var imgUrl: String? = null //标题段评图或者视频封面（移植自支线）
 ) : Parcelable, RuleDataInterface {
 
     @delegate:Transient

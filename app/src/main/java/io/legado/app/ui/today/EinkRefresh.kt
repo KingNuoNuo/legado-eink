@@ -88,9 +88,13 @@ object EinkRefresh {
     /**
      * 翻页刷新：刷 + 计数。阈值即用户理解的「翻多少页全刷一次」。
      * 阅读正文与列表整页替换都应走这里，而不是 partial。
+     *
+     * @param invalidate 调用方是否还需要这里再补一次整窗 invalidate。
+     * 阅读正文走 fillPage 已经把内容标脏，[invalidate] 传 false 可省掉一帧；
+     * 列表整页替换（RecyclerView 换数据）同理。
      */
-    fun pageFlip(view: View) {
-        view.invalidate()
+    fun pageFlip(view: View, invalidate: Boolean = true) {
+        if (invalidate) view.invalidate()
         schedule(view, count = true)
     }
 

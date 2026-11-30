@@ -22,25 +22,9 @@
 
     <io.legado.app.lib.prefs.SwitchPreference
         app:widgetLayout="@layout/preference_widget_eink_capsule"
-        android:defaultValue="false"
-        android:key="hideStatusBar"
-        android:title="@string/pt_hide_status_bar"
-        app:iconSpaceReserved="false"
-        app:isBottomBackground="true" />
-
-    <io.legado.app.lib.prefs.SwitchPreference
-        app:widgetLayout="@layout/preference_widget_eink_capsule"
         android:defaultValue="true"
         android:key="readBodyToLh"
         android:title="@string/read_body_to_lh"
-        app:iconSpaceReserved="false"
-        app:isBottomBackground="true" />
-
-    <io.legado.app.lib.prefs.SwitchPreference
-        app:widgetLayout="@layout/preference_widget_eink_capsule"
-        android:defaultValue="false"
-        android:key="hideNavigationBar"
-        android:title="@string/pt_hide_navigation_bar"
         app:iconSpaceReserved="false"
         app:isBottomBackground="true" />
 
@@ -154,6 +138,15 @@
         android:defaultValue="false"
         android:key="noAnimScrollPage"
         android:title="@string/no_anim_scroll_page"
+        app:iconSpaceReserved="false"
+        app:isBottomBackground="true" />
+    <!-- 段落阅读模式（移植自支线）：纵向滚动段落代替翻页 -->
+    <io.legado.app.lib.prefs.SwitchPreference
+        app:widgetLayout="@layout/preference_widget_eink_capsule"
+        android:defaultValue="false"
+        android:key="paragraphReadMode"
+        android:title="段落阅读模式"
+        android:summary="段落滚动代替翻页，更省全屏刷新"
         app:iconSpaceReserved="false"
         app:isBottomBackground="true" />
 

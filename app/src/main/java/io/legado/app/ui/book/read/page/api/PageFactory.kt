@@ -23,4 +23,7 @@ abstract class PageFactory<DATA>(protected val dataSource: DataSource) {
     abstract fun hasPrev(): Boolean
 
     abstract fun hasNextPlus(): Boolean
+
+    /** 资源刷新中（上游新增，Eink 侧恒为 false） */
+    open val isRefreshingResources: Boolean get() = false
 }

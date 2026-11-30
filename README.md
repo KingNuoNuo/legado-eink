@@ -2,7 +2,7 @@
 
 > 交流群：778213624 / 339426057 / 1063542188
 
-[Legado（阅读）](https://github.com/LegadoTeam/legado) 源码编译的 **Android 7.0+（API 24+）** 版本，
+[Legado（阅读）](https://github.com/LegadoTeam/legado) 源码编译的 **Android 8.0+（API 26+）** 版本，
 分 **armv7 / arm64** 两个产物，应用名「Eink阅读」，包名 `com.eink.yuedu`（可与官方「阅读」共存安装）。
 
 同时提供「接入飞牛服务器」能力：把 [FnReader](https://github.com/TZYLXS/FnReader) 的书架 / 书源 / 正文直接读进来，
@@ -27,7 +27,7 @@
 | 项 | 值 |
 | --- | --- |
 | 包名 / 应用名 | `com.eink.yuedu` / Eink阅读 |
-| minSdk / targetSdk | 24 / 33 |
+| minSdk / targetSdk | 26 / 33 |
 | versionCode | 2061802（2.6.18.2） |
 | 签名 | v1 (JAR) + v2 都在包里。`jarsigner -verify` 对 v1 报「jar 已验证」；`apksigner` 在 minSdk ≥ 24 时只校验 v2，会把 v1 显示成 false |
 | 依赖底座 | Legado `3.23.110211` |
@@ -176,7 +176,7 @@ Eink阅读 → 我的 → 书源管理 → 右上角菜单 → **网络导入** 
 
 | 项 | Eink阅读 | 阅读（yuedu-android4） |
 | --- | --- | --- |
-| 最低系统 | Android 7.0 / API 24 | Android 4.4 / API 19 |
+| 最低系统 | Android 8.0 / API 26 | Android 4.4 / API 19 |
 | 包名 | `com.eink.yuedu` | `io.legado.api19` |
 | ABI | arm64-v8a、armeabi-v7a 各一包 | 仅 armeabi-v7a |
 | targetSdk | 33 | 30 |

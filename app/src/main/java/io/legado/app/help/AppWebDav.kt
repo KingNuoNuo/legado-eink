@@ -18,6 +18,8 @@ import io.legado.app.lib.webdav.WebDavFile
 import io.legado.app.model.remote.RemoteBookWebDav
 import io.legado.app.utils.*
 import io.legado.app.utils.compress.ZipUtils
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import splitties.init.appCtx
 import java.io.File
@@ -154,6 +156,42 @@ object AppWebDav {
         authorization?.let {
             val putUrl = "$rootWebDavUrl$fileName"
             WebDav(putUrl, it).upload(Backup.zipFilePath)
+            //上传成功后清理同一设备的历史备份，保留份数由用户设置（0 = 不清理）
+            kotlin.runCatching {
+                pruneOldBackups(it, fileName)
+            }.onFailure { error ->
+                currentCoroutineContext().ensureActive()
+                AppLog.put("清理旧备份失败\n${error.localizedMessage}", error)
+            }
+        }
+    }
+
+    /**
+     * 只保留最近 [AppConfig.webDavBackupKeepCount] 份 WebDAV 备份（移植自支线 #1420）。
+     *
+     * 备份名形如 `backup<yyyy-MM-dd>-<deviceName>.zip`，每次备份新建文件、不会互相覆盖，
+     * 长期使用会不断累积。默认 0 表示不清理，需要用户显式填正整数才生效（填 1 即只留最新一份）。
+     * 先上传成功再清理，最坏情况只是多留一份，不会丢数据。
+     */
+    private suspend fun pruneOldBackups(
+        authorization: io.legado.app.lib.webdav.Authorization,
+        currentFileName: String,
+    ) {
+        val keep = AppConfig.webDavBackupKeepCount
+        if (keep <= 0) return
+        val all = WebDav(rootWebDavUrl, authorization).listFiles()
+            .filter {
+                !it.isDir && it.displayName.startsWith("backup") &&
+                        it.displayName.endsWith(".zip")
+            }
+            .sortedByDescending { it.displayName }
+        // 先把本次刚上传的文件排除：服务器 PROPFIND 可能还没列出它，
+        // 直接 drop(keep) 会把旧备份当成「最新 N 份」保留，一份都不删。
+        val others = all.filter { it.displayName != currentFileName }
+        others.drop((keep - 1).coerceAtLeast(0)).forEach { file ->
+            kotlin.runCatching {
+                WebDav("$rootWebDavUrl${file.displayName}", authorization).delete()
+            }
         }
     }
 

@@ -28,6 +28,20 @@ class AutoReadDialog : BaseDialogFragment(R.layout.dialog_auto_read) {
     private val binding by viewBinding(DialogAutoReadBinding::bind)
     private val callBack: CallBack? get() = activity as? CallBack
 
+    /** 墨水屏自动翻页离散档位（秒）：避免连续滑条在 2–60 秒里选到无意义的值 */
+    private val speedSteps = intArrayOf(3, 5, 8, 12, 20, 30)
+
+    /** 把任意秒数映射到最接近的档位下标 */
+    private fun stepIndexOf(seconds: Int): Int {
+        var best = 0
+        var bestDiff = Int.MAX_VALUE
+        speedSteps.forEachIndexed { i, s ->
+            val d = kotlin.math.abs(s - seconds)
+            if (d < bestDiff) { best = i; bestDiff = d }
+        }
+        return best
+    }
+
     override fun onStart() {
         super.onStart()
         dialog?.window?.run {
@@ -66,22 +80,22 @@ class AutoReadDialog : BaseDialogFragment(R.layout.dialog_auto_read) {
     }
 
     private fun initData() {
-        val speed = if (ReadBookConfig.autoReadSpeed < 2) 2 else ReadBookConfig.autoReadSpeed
-        binding.tvReadSpeed.text = String.format("%ds", speed)
-        binding.seekAutoRead.progress = speed
+        val idx = stepIndexOf(ReadBookConfig.autoReadSpeed)
+        binding.tvReadSpeed.text = String.format("%ds", speedSteps[idx])
+        binding.seekAutoRead.progress = idx
     }
 
     private fun initOnChange() {
         binding.seekAutoRead.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                val speed = if (progress < 2) 2 else progress
-                binding.tvReadSpeed.text = String.format("%ds", speed)
+                val idx = progress.coerceIn(0, speedSteps.lastIndex)
+                binding.tvReadSpeed.text = String.format("%ds", speedSteps[idx])
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar) {
-                ReadBookConfig.autoReadSpeed =
-                    if (binding.seekAutoRead.progress < 2) 2 else binding.seekAutoRead.progress
-                upTtsSpeechRate()
+                val idx = binding.seekAutoRead.progress.coerceIn(0, speedSteps.lastIndex)
+                ReadBookConfig.autoReadSpeed = speedSteps[idx]
+                callBack?.onAutoPageSpeedChanged()
             }
         })
     }
@@ -112,5 +126,6 @@ class AutoReadDialog : BaseDialogFragment(R.layout.dialog_auto_read) {
         fun showMenuBar()
         fun openChapterList()
         fun autoPageStop()
+        fun onAutoPageSpeedChanged()
     }
 }

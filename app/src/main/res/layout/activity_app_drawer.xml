@@ -1,103 +1,274 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 全部应用：固定条数分页，翻页代替滚动；支持手动调整顺序（显式 ↑↓ 按钮，不用长按手势） -->
+<!--
+  左滑面板：上下分区同屏，不设顶栏/底栏。
+  上半：阅读记录四卡（今日/本月/累计/总字数）+ 七日柱状图，常驻。
+  下半：应用快捷方式 2×3（默认空，去设置添加），点击拉起目标 APP。
+  两区之间 2dp 硬分区线，各自独立刷新。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/drawerRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/today_paper"
     android:orientation="vertical"
-    android:paddingStart="20dp"
-    android:paddingTop="18dp"
-    android:paddingEnd="20dp"
-    android:paddingBottom="12dp">
+    android:paddingStart="18dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="18dp"
+    android:paddingBottom="14dp">
 
+    <!-- ===== 上半：阅读记录 ===== -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:text="阅读记录"
+        android:textColor="@color/today_ink"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <!-- 四卡 2×2：每行两个 weight=1 的描边卡 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
-        <TextView
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/today_drawer_title"
-            android:textColor="@color/today_ink"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tvCount"
-            android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="76dp"
+                android:layout_weight="1"
+                android:background="@drawable/today_cell_main_r4"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvToday"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/today_ink"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    tools:text="1分27秒" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="今日"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="76dp"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/today_cell_main_r4"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvMonth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/today_ink"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    tools:text="1分27秒" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="本月"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
-            android:textColor="@color/today_ink2"
-            android:textSize="16sp" />
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tvSort"
-            android:layout_width="72dp"
-            android:layout_height="44dp"
-            android:background="@drawable/bg_touch_frame"
-            android:gravity="center"
-            android:text="排序"
-            android:textColor="@color/today_ink"
-            android:textSize="16sp" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="76dp"
+                android:layout_weight="1"
+                android:background="@drawable/today_cell_main_r4"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvTotal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/today_ink"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    tools:text="1分5秒" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="累计"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="76dp"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/today_cell_main_r4"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvWords"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/today_ink"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    tools:text="3,652 字" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="总字数"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
+    <!-- 七日柱状图 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/today_block_empty"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="本周阅读时长"
+            android:textColor="@color/today_ink"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/weekBars"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </LinearLayout>
+
+    <!-- ===== 硬分区线 ===== -->
     <View
         android:layout_width="match_parent"
         android:layout_height="2dp"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="12dp"
         android:background="@color/today_ink" />
 
-    <LinearLayout
-        android:id="@+id/llRows"
+    <!-- ===== 下半：应用快捷方式 ===== -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:text="应用快捷方式"
+        android:textColor="@color/today_ink"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical" />
+        android:layout_weight="1">
 
-    <!-- 与其他列表统一的纯文字翻页条 -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:background="@color/today_ink" />
-
-    <LinearLayout
-        android:id="@+id/llPager"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/btnPrev"
-            android:layout_width="72dp"
-            android:layout_height="48dp"
+        <!-- 空态 -->
+        <LinearLayout
+            android:id="@+id/emptyState"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/today_block_empty"
             android:gravity="center"
-            android:text="上一页"
-            android:textColor="@color/today_ink"
-            android:textSize="16sp" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tvPage"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:textColor="@color/today_ink"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            <TextView
+                android:id="@+id/btnPlus"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/today_plus_circle"
+                android:gravity="center"
+                android:text="+"
+                android:textColor="@color/today_ink"
+                android:textSize="26sp" />
 
-        <TextView
-            android:id="@+id/btnNext"
-            android:layout_width="72dp"
-            android:layout_height="48dp"
-            android:gravity="center"
-            android:text="下一页"
-            android:textColor="@color/today_ink"
-            android:textSize="16sp" />
-    </LinearLayout>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="暂无快捷方式"
+                android:textColor="@color/today_ink"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="去设置里添加常用应用"
+                android:textColor="@color/today_ink3"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/btnGoSetting"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_touch_frame"
+                android:paddingStart="16dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="7dp"
+                android:text="去设置"
+                android:textColor="@color/today_ink"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 已添加：3 行 × 2 列，代码动态填充 -->
+        <LinearLayout
+            android:id="@+id/shortcutGrid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
 </LinearLayout>

@@ -18,7 +18,7 @@ object AppLog {
         if (toast) {
             appCtx.toastOnUi(message)
         }
-        if (mLogs.size > 100) {
+        if (mLogs.size > 300) {
             mLogs.removeLastOrNull()
         }
         mLogs.add(0, Triple(System.currentTimeMillis(), message, throwable))

@@ -1,36 +1,17 @@
 package io.legado.app.api.controller
 
-import android.util.Base64
 import io.legado.app.api.ReturnData
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.help.http.okHttpClient
-import java.io.File
 
 /**
- * Web 传书页扩展接口：上传字体、导入朗读引擎规则。
+ * Web 页扩展接口：导入朗读引擎规则。
  *
- * 前端用 FormData 提交 data URL（fileName + fileData），与 addLocalBook 一致。
- * 字体存到 /sdcard/fonts，正是字体选择页默认提示的 SD/Fonts 目录，
- * 上传后在「字体选择」里即可看到；规则落库到 httpTTS 表。
+ * 传书 / 传字体已合并进应用内「文件管理」（自己选目录、导入、复制移动删除），
+ * 所以这里不再提供上传书籍、上传字体的接口。
  */
 object WebImportController {
-
-    /** 字体统一存到内部存储 /sdcard/fonts（字体选择页默认 SD/Fonts） */
-    private val fontDir: File
-        get() = io.legado.app.help.WebUploadHelper.fontsDir
-
-    /** 列出已上传的字体（供网页回显） */
-    val fonts: ReturnData
-        get() {
-            val returnData = ReturnData()
-            val names = (fontDir.listFiles { f ->
-                f.isFile && f.name.matches(Regex("(?i).+\\.[ot]tf"))
-            } ?: emptyArray())
-                .sortedBy { it.name }
-                .map { mapOf("name" to it.name, "size" to it.length()) }
-            return returnData.setData(names)
-        }
 
     /** 列出朗读引擎规则名称（供网页回显） */
     val httpTtsNames: ReturnData
@@ -46,28 +27,7 @@ object WebImportController {
     private fun decodeDataUrl(data: String?): ByteArray {
         if (data.isNullOrBlank()) throw IllegalArgumentException("数据不能为空")
         val payload = data.substringAfter("base64,", data)
-        return Base64.decode(payload, Base64.DEFAULT)
-    }
-
-    /** 上传字体：fileName + fileData(data URL) */
-    fun uploadFont(parameters: Map<String, List<String>>): ReturnData {
-        val returnData = ReturnData()
-        val fileName = parameters["fileName"]?.firstOrNull()
-            ?: return returnData.setErrorMsg("fileName 不能为空")
-        // 只接受 otf/ttf，且去掉可能携带的路径，避免目录穿越
-        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
-        if (!safeName.matches(Regex("(?i).+\\.[ot]tf"))) {
-            return returnData.setErrorMsg("仅支持 .ttf / .otf 字体文件")
-        }
-        return try {
-            val bytes = decodeDataUrl(parameters["fileData"]?.firstOrNull())
-            if (bytes.isEmpty()) throw IllegalArgumentException("字体文件为空")
-            val target = File(fontDir, safeName)
-            target.writeBytes(bytes)
-            returnData.setData("已保存字体：$safeName（${bytes.size / 1024} KB）")
-        } catch (e: Exception) {
-            returnData.setErrorMsg("保存字体失败：${e.localizedMessage}")
-        }
+        return android.util.Base64.decode(payload, android.util.Base64.DEFAULT)
     }
 
     /** 导入朗读引擎规则：postData(JSON 文本/URL) 或 fileData(data URL 的 json) */

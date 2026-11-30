@@ -339,7 +339,7 @@ OkHttp URL handler。
 
 ### 档 3 · **绝对不能删**（书源解析 / 正文读取核心链路）
 
-`modules:rhino1.7.3`（JS 规则引擎）、`org.jsoup`、`json-path`、`JsoupXpath`、
+`modules:rhino`（JS 规则引擎，corejs 分支）、`org.jsoup`、`json-path`、`JsoupXpath`、
 `hutool-crypto`（书源 JS 的 AES/MD5/RSA）、`commons-text`（正文反转义）、
 `quick-transfer-core`（正文简繁转换，**依赖必须留，只关 preLoad**）、
 Glide 至少 `GlideUrl`、OkHttp、Gson、Room、协程、LiveEventBus、

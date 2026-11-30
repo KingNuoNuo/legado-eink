@@ -2,6 +2,7 @@
 
 package io.legado.app.ui.book.toc
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
@@ -20,10 +21,15 @@ import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
 import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityChapterListBinding
+import io.legado.app.databinding.DialogDownloadChoiceBinding
+import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isLocalTxt
 import io.legado.app.help.config.AppConfig
+import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.lib.theme.backgroundColor
+import io.legado.app.model.CacheBook
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
@@ -97,6 +103,9 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
             }
             entries.add(R.string.reverse_toc to R.id.menu_reverse_toc)
             entries.add(R.string.use_replace to R.id.menu_use_replace)
+            if (viewModel.bookData.value?.isLocal != true) {
+                entries.add(R.string.offline_cache to R.id.menu_download)
+            }
         }
         entries.add(R.string.log to R.id.menu_log)
         val items = entries.map { (label, id) ->
@@ -224,7 +233,30 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
                 requestCode = 2
             }
 
+            R.id.menu_download -> showDownloadDialog()
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
+        }
+    }
+
+    /** 缓存章节：整本下载/指定区间，复用阅读页的离线缓存对话框。 */
+    @SuppressLint("InflateParams", "SetTextI18n")
+    private fun showDownloadDialog() {
+        val book = viewModel.bookData.value ?: return
+        alert(titleResource = R.string.offline_cache) {
+            val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
+                root.setBackgroundColor(root.context.backgroundColor)
+                editStart.setText("1")
+                editEnd.setText(book.totalChapterNum.toString())
+            }
+            customView { alertBinding.root }
+            yesButton {
+                alertBinding.run {
+                    val start = editStart.text?.toString()?.toIntOrNull() ?: 1
+                    val end = editEnd.text?.toString()?.toIntOrNull() ?: book.totalChapterNum
+                    CacheBook.start(this@TocActivity, book, start - 1, end - 1)
+                }
+            }
+            noButton()
         }
     }
 

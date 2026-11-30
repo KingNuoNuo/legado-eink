@@ -2,8 +2,22 @@ package io.legado.app.ui.book.read.page.entities
 
 
 import androidx.annotation.Keep
+import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.data.entities.BookHighlight
 import io.legado.app.data.entities.ReplaceRule
+import io.legado.app.help.HighlightAnchor
+import io.legado.app.help.HighlightRuleMatcher
+import io.legado.app.help.book.BookContent
+import io.legado.app.ui.book.read.paragraph.ParagraphItem
+import io.legado.app.ui.book.read.page.provider.LayoutProgressListener
+import io.legado.app.ui.book.read.page.provider.TextChapterLayout
+import io.legado.app.ui.book.read.page.provider.HighlightSpacing
+import io.legado.app.utils.fastBinarySearchBy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 import kotlin.math.min
 
 /**
@@ -15,14 +29,38 @@ data class TextChapter(
     val chapter: BookChapter,
     val position: Int,
     val title: String,
-    val pages: List<TextPage>,
     val chaptersSize: Int,
     val sameTitleRemoved: Boolean,
     val isVip: Boolean,
     val isPay: Boolean,
     //起效的替换规则
-    val effectiveReplaceRules: List<ReplaceRule>?
-) {
+    val effectiveReplaceRules: List<ReplaceRule>?,
+    val hasBodyContent: Boolean = true,
+    val isTransient: Boolean = false,
+) : LayoutProgressListener {
+
+    // Layout appends from IO while reading, navigation and progress query from the main thread.
+    private val textPages = CopyOnWriteArrayList<TextPage>()
+    val pages: List<TextPage> get() = textPages
+
+    @Volatile
+    var paragraphItems: List<ParagraphItem> = emptyList()
+        internal set
+
+    private var layout: TextChapterLayout? = null
+
+    var highlightSpacing = HighlightSpacing()
+    var highlightSpacingBase: TextChapter? = null
+    var highlightSpacingJob: Job? = null
+    var highlightSpacingRequest: HighlightSpacing? = null
+
+    fun layoutWithHighlightSpacing(scope: CoroutineScope, spacing: HighlightSpacing): TextChapter? =
+        (highlightSpacingBase ?: this).layout?.withHighlightSpacing(scope, spacing)
+
+    @Volatile
+    var layoutTitleLength: Int = UNKNOWN_LAYOUT_TITLE_LENGTH
+
+    val layoutChannel get() = layout!!.channel
 
     fun getPage(index: Int): TextPage? {
         return pages.getOrNull(index)
@@ -40,6 +78,53 @@ data class TextChapter(
 
     val pageSize: Int get() = pages.size
 
+    var listener: LayoutProgressListener? = null
+
+    @Volatile
+    var isCompleted = false
+
+    @Volatile
+    var highlightRuleMatches: List<HighlightRuleMatcher.RuleMatch>? = null
+
+    @Volatile
+    var highlightRuleMatchesVersion: Long = Long.MIN_VALUE
+
+    @Volatile
+    var highlightRuleMatchesBookUrl: String? = null
+
+    /** 缓存高亮规则匹配时的标题长度，标题长度变了必须重算 */
+    @Volatile
+    var highlightRuleMatchesTitleLength: Int = UNKNOWN_LAYOUT_TITLE_LENGTH
+
+    @Volatile
+    var highlightRuleMatchesJob: Job? = null
+
+    @Volatile
+    var highlightText: String? = null
+
+    @Volatile
+    var manualHighlightAnchors: List<Pair<BookHighlight, HighlightAnchor.Anchor>>? = null
+
+    @Volatile
+    var manualHighlightAnchorsVersion: Long = Long.MIN_VALUE
+
+    @Volatile
+    var manualHighlightAnchorsTitleLength: Int = UNKNOWN_LAYOUT_TITLE_LENGTH
+
+    /** 清空全部高亮缓存（规则匹配、手动高亮锚点、拼好的章节纯文本） */
+    fun invalidateHighlightRuleMatches() {
+        highlightRuleMatchesJob?.cancel()
+        highlightRuleMatchesJob = null
+        highlightRuleMatches = null
+        highlightRuleMatchesVersion = Long.MIN_VALUE
+        highlightRuleMatchesBookUrl = null
+        highlightRuleMatchesTitleLength = UNKNOWN_LAYOUT_TITLE_LENGTH
+        manualHighlightAnchors = null
+        manualHighlightAnchorsVersion = Long.MIN_VALUE
+        manualHighlightAnchorsTitleLength = UNKNOWN_LAYOUT_TITLE_LENGTH
+        highlightText = null
+    }
+
     val paragraphs by lazy {
         paragraphsInternal
     }
@@ -51,9 +136,11 @@ data class TextChapter(
     val paragraphsInternal: ArrayList<TextParagraph>
         get() {
             val paragraphs = arrayListOf<TextParagraph>()
-            pages.forEach {
-                it.lines.forEach loop@{ line ->
-                    if (line.paragraphNum <= 0) return@loop
+            for (i in pages.indices) {
+                val lines = pages[i].lines
+                for (a in lines.indices) {
+                    val line = lines[a]
+                    if (line.paragraphNum <= 0) continue
                     if (paragraphs.lastIndex < line.paragraphNum - 1) {
                         paragraphs.add(TextParagraph(line.paragraphNum))
                     }
@@ -64,12 +151,15 @@ data class TextChapter(
         }
 
     val pageParagraphsInternal: List<TextParagraph>
-        get() = pages.map {
-            it.paragraphs
-        }.flatten().also {
-            it.forEachIndexed { index, textParagraph ->
-                textParagraph.num = index + 1
+        get() {
+            val paragraphs = arrayListOf<TextParagraph>()
+            for (i in pages.indices) {
+                paragraphs.addAll(pages[i].paragraphs)
             }
+            for (i in paragraphs.indices) {
+                paragraphs[i].num = i + 1
+            }
+            return paragraphs
         }
 
     /**
@@ -77,6 +167,10 @@ data class TextChapter(
      * @return 是否是最后一页
      */
     fun isLastIndex(index: Int): Boolean {
+        return isCompleted && index >= pages.size - 1
+    }
+
+    fun isLastIndexCurrent(index: Int): Boolean {
         return index >= pages.size - 1
     }
 
@@ -85,12 +179,16 @@ data class TextChapter(
      * @return 已读长度
      */
     fun getReadLength(pageIndex: Int): Int {
+        if (pageIndex < 0 || pages.isEmpty()) return 0
+        return pages[min(pageIndex, lastIndex)].chapterPosition
+        /*
         var length = 0
         val maxIndex = min(pageIndex, pages.size)
         for (index in 0 until maxIndex) {
             length += pages[index].charSize
         }
         return length
+        */
     }
 
     /**
@@ -147,11 +245,16 @@ data class TextChapter(
      * @param pageSplit 是否分页
      * @param startPos 从当前页什么地方开始朗读
      */
-    fun getNeedReadAloud(pageIndex: Int, pageSplit: Boolean, startPos: Int): String {
+    fun getNeedReadAloud(
+        pageIndex: Int,
+        pageSplit: Boolean,
+        startPos: Int,
+        pageEndIndex: Int = pages.lastIndex
+    ): String {
         val stringBuilder = StringBuilder()
         if (pages.isNotEmpty()) {
-            for (index in pageIndex..pages.lastIndex) {
-                stringBuilder.append(pages[index].text)
+            for (index in pageIndex..min(pageEndIndex, pages.lastIndex)) {
+                stringBuilder.append(pages[index].text.replace(Regex("[袮꧁]"), " "))
                 if (pageSplit && !stringBuilder.endsWith("\n")) {
                     stringBuilder.append("\n")
                 }
@@ -164,17 +267,21 @@ data class TextChapter(
         position: Int,
         pageSplit: Boolean,
     ): Int {
-        val paragraphs = if (pageSplit) {
-            pageParagraphs
-        } else {
-            paragraphs
-        }
+        val paragraphs = getParagraphs(pageSplit)
         paragraphs.forEach { paragraph ->
             if (position in paragraph.chapterIndices) {
                 return paragraph.num
             }
         }
         return -1
+    }
+
+    fun getParagraphs(pageSplit: Boolean): List<TextParagraph> {
+        return if (pageSplit) {
+            if (isCompleted) pageParagraphs else pageParagraphsInternal
+        } else {
+            if (isCompleted) paragraphs else paragraphsInternal
+        }
     }
 
     fun getLastParagraphPosition(): Int {
@@ -185,24 +292,109 @@ data class TextChapter(
      * @return 根据索引位置获取所在页
      */
     fun getPageIndexByCharIndex(charIndex: Int): Int {
+        val pageSize = pages.size
+        if (pageSize == 0) {
+            return -1
+        }
+        val bIndex = pages.fastBinarySearchBy(charIndex, 0, pageSize) {
+            it.chapterPosition
+        }
+        val index = abs(bIndex + 1) - 1
+        // 判断是否已经排版到 charIndex ，没有则返回 -1
+        if (!isCompleted && index == pageSize - 1) {
+            val page = pages[index]
+            val pageEndPos = page.chapterPosition + page.charSize
+            if (charIndex > pageEndPos) {
+                return -1
+            }
+        }
+        return index
+        /*
         var length = 0
-        pages.forEach {
-            length += it.charSize
+        for (i in pages.indices) {
+            val page = pages[i]
+            length += page.charSize
             if (length > charIndex) {
-                return it.index
+                return page.index
             }
         }
         return pages.lastIndex
+        */
     }
 
     fun clearSearchResult() {
-        pages.forEach { page ->
+        for (i in pages.indices) {
+            val page = pages[i]
             page.searchResult.forEach {
                 it.selected = false
                 it.isSearchResult = false
             }
             page.searchResult.clear()
         }
+    }
+
+    fun createLayout(
+        scope: CoroutineScope,
+        book: Book,
+        bookContent: BookContent,
+        saveChapterData: Boolean = true,
+    ) {
+        if (layout != null) {
+            throw IllegalStateException("已经排版过了")
+        }
+        layout = TextChapterLayout(
+            scope,
+            this,
+            textPages,
+            book,
+            bookContent,
+            saveChapterData,
+        )
+    }
+
+    fun setProgressListener(l: LayoutProgressListener?) {
+        if (isCompleted) {
+            // no op
+        } else if (layout?.exception != null) {
+            l?.onLayoutException(layout?.exception!!)
+        } else {
+            listener = l
+        }
+    }
+
+    override fun onLayoutPageCompleted(index: Int, page: TextPage) {
+        listener?.onLayoutPageCompleted(index, page)
+    }
+
+    override fun onLayoutCompleted() {
+        isCompleted = true
+        listener?.onLayoutCompleted()
+        listener = null
+    }
+
+    override fun onLayoutException(e: Throwable) {
+        listener?.onLayoutException(e)
+        listener = null
+    }
+
+    fun cancelLayout() {
+        highlightSpacingJob?.cancel()
+        invalidateHighlightRuleMatches()
+        layout?.cancel()
+        listener = null
+    }
+
+    companion object {
+        const val UNKNOWN_LAYOUT_TITLE_LENGTH = -1
+
+        val emptyTextChapter = TextChapter(
+            BookChapter(), -1, "emptyTextChapter", -1,
+            sameTitleRemoved = false,
+            isVip = false,
+            isPay = false,
+            effectiveReplaceRules = null,
+            hasBodyContent = false,
+        ).apply { isCompleted = true }
     }
 
 }

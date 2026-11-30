@@ -118,7 +118,11 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         upHomePage()
     }
 
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { io.legado.app.ui.today.SwipeBackToHome(this) }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
         if (ev.action == MotionEvent.ACTION_DOWN) {
             currentFocus?.let {
                 if (it is EditText) {

@@ -19,6 +19,8 @@ dependencyResolutionManagement {
         //原仓库
         google()
         mavenCentral()
+        // 支线的 corejs 分支构件（org.htmlunit:htmlunit-core-js:5.3.0-legado.4）未发布到公共仓库，随仓库内置
+        maven { url = uri("$rootDir/third_party/maven") }
         maven { url 'https://jitpack.io' }
         //镜像仓库,无法连接源仓库自行启用镜像仓库,不要提交修改
         //maven { url "https://maven-central-asia.storage-download.googleapis.com/maven2/" }
@@ -31,4 +33,4 @@ rootProject.name = 'legado'
 
 include ':app'
 include ':modules:book'
-include ':modules:rhino1.7.3'
+include ':modules:rhino'

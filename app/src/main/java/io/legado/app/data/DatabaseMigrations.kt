@@ -20,7 +20,7 @@ object DatabaseMigrations {
             migration_31_32, migration_32_33, migration_33_34, migration_34_35,
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
-            migration_71_72, migration_72_73,
+            migration_71_72, migration_72_73, migration_73_74,
         )
     }
 
@@ -350,6 +350,22 @@ object DatabaseMigrations {
             )
             database.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_books_originName` ON `books` (`originName`)"
+            )
+        }
+    }
+
+    /**
+     * 移植支线的纯 JavaScript 单文件书源：book_sources 增加 mainJs 列。
+     * 上游该列出现在 v91，本地按自己的迁移链在 v73→v74 单独补。
+     */
+    private val migration_73_74 = object : Migration(73, 74) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("ALTER TABLE `book_sources` ADD COLUMN `mainJs` TEXT")
+            database.execSQL(
+                "ALTER TABLE `book_sources` ADD COLUMN `eventListener` INTEGER NOT NULL DEFAULT 0"
+            )
+            database.execSQL(
+                "ALTER TABLE `book_sources` ADD COLUMN `customButton` INTEGER NOT NULL DEFAULT 0"
             )
         }
     }

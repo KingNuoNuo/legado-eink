@@ -26,10 +26,14 @@ class DetailSeekBar @JvmOverloads constructor(
 
     var valueFormat: ((progress: Int) -> String)? = null
     var onChanged: ((progress: Int) -> Unit)? = null
+    /** 拖动过程中的实时回调（用于预览），松手仍走 [onChanged] */
+    var onProgressChanged: ((progress: Int) -> Unit)? = null
     var progress: Int
         get() = binding.seekBar.progress
         set(value) {
             binding.seekBar.progress = value
+            // 初始赋值时 SeekBar 不会回调 onProgressChanged，这里手动刷新一次显示值
+            upValue(value)
         }
     var max: Int
         get() = binding.seekBar.max
@@ -82,6 +86,7 @@ class DetailSeekBar @JvmOverloads constructor(
 
     override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
         upValue(progress)
+        onProgressChanged?.invoke(progress)
     }
 
     override fun onStartTrackingTouch(seekBar: SeekBar) {

@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.source.manage
 
+import android.view.MotionEvent
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.*
@@ -58,6 +59,9 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     BookSourceAdapter.CallBack,
     SelectActionBar.CallBack,
     SearchView.OnQueryTextListener {
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { io.legado.app.ui.today.SwipeBackToHome(this) }
+
     override val binding by viewBinding(ActivityBookSourceBinding::inflate)
     override val viewModel by viewModels<BookSourceViewModel>()
     private val importRecordKey = "bookSourceRecordKey"
@@ -116,6 +120,7 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
         if (ev.action == MotionEvent.ACTION_DOWN) {
             currentFocus?.let {
                 if (it is EditText) {

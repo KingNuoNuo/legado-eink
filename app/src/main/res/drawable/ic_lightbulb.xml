@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 灯泡：灯罩 + 灯丝 + 灯座 -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,2 C7.589,2 4,5.589 4,10 C4,13.41 6.055,16.32 9,17.69 L9,20 C9,20.55 9.45,21 10,21 L14,21 C14.55,21 15,20.55 15,20 L15,17.69 C17.945,16.32 20,13.41 20,10 C20,5.589 16.411,2 12,2 Z M13.4,19 L10.6,19 L10.6,18.2 L13.4,18.2 Z M13.9,16.42 L12,17.2 L10.1,16.42 C8.19,15.62 7,13.97 7,12 C7,9.24 9.24,7 12,7 C14.76,7 17,9.24 17,12 C17,13.97 15.81,15.62 13.9,16.42 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M11,9 L13,9 L12.5,13 L11.5,13 Z" />
+</vector>

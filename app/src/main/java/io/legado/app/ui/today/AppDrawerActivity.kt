@@ -5,67 +5,55 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import io.legado.app.base.AppContextWrapper
 import io.legado.app.constant.EventBus
+import io.legado.app.data.appDb
 import io.legado.app.databinding.ActivityAppDrawerBinding
-import io.legado.app.databinding.ItemDrawerAppBinding
-import io.legado.app.databinding.ItemTodayAppBinding
+import io.legado.app.databinding.ItemShortcutBinding
+import io.legado.app.databinding.ItemWeekBarBinding
+import io.legado.app.help.config.AppConfig
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.observeEvent
-import io.legado.app.ui.widget.eink.EinkPagerStyle
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 /**
- * 全部应用：每页固定 9 行，翻页代替滚动。
- * 墨水屏上连续滚动会持续触发重绘并留下拖影，整页替换只需一次刷新。
- * 空行也保留占位，避免翻页时布局高度变化导致整屏重排。
+ * 左滑面板：上下分区同屏，不设顶栏/底栏。
+ *  - 上半：阅读记录四卡（今日/本月/累计/总字数）+ 七日柱状图，常驻。
+ *  - 下半：应用快捷方式 2×3，默认空，去设置里添加；点击拉起目标 APP。
+ * 两区之间硬分区线，各自独立刷新。
+ *
+ * 数据：今日/本月/七日来自 readRecordDay 表（升级后按天累计）；
+ * 累计沿用 readRecord.allTime（保留历史）；总字数为各书 Book.wordCount 解析求和的近似值。
  */
 class AppDrawerActivity : AppCompatActivity() {
 
-    private data class AppEntry(
-        val label: String,
-        val packageName: String,
-        val launchIntent: Intent
-    )
-
     private lateinit var binding: ActivityAppDrawerBinding
-    private val entries = ArrayList<AppEntry>()
-    private var page = 0
 
-    /** 两行行（名称 + 包名）比原来的单行行高，每页条数按可视高度实测，避免溢出 */
-    private var pageSize = 7
+    private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
+    private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.CHINA)
 
-    /** 排序模式：行尾显示 ↑↓，点箭头上下移动，顺序存偏好 */
-    private var sortMode = false
-    private val orderPrefs by lazy { getSharedPreferences("today_drawer", MODE_PRIVATE) }
+    /** 右边缘左滑返回桌面 */
+    private val swipeBack by lazy { SwipeBackToHome(this) }
 
     companion object {
-        /** 与 TodayActivity 共用同一个全屏偏好 */
         private const val KEY_FULLSCREEN = "todayFullscreen"
     }
 
-    /** 已应用的分页条样式，设置改动后才重排 */
-    private var appliedPagerStyle = -1
-
-    private fun applyPagerStyle() {
-        val style = EinkPagerStyle.current(this)
-        if (style == appliedPagerStyle) return
-        appliedPagerStyle = style
-        EinkPagerStyle.apply(binding.tvPage, binding.btnPrev, binding.btnNext, style)
-    }
-
-    /** 应用被安装/卸载后即时刷新，不必等 onResume（卸载确认页返回时机不固定） */
-    private val packageReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context, intent: Intent) {
-            val before = entries.size
-            loadApps()
-            if (entries.size != before) {
-                page = 0
-                render()
-            }
-        }
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -79,45 +67,24 @@ class AppDrawerActivity : AppCompatActivity() {
         overridePendingTransition(0, 0)
         applyFullscreen()
 
-        loadApps()
-        bindControls()
-        render()
-        // 首次布局后可视高度才准确，重排一次让每页条数对齐
-        binding.llRows.post { render() }
+        // 「+」圆圈与「去设置」按钮都进入快捷方式设置
+        EinkRefresh.attachTap(binding.btnPlus) { openShortcutManager() }
+        EinkRefresh.attachTap(binding.btnGoSetting) { openShortcutManager() }
 
-        val filter = android.content.IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addAction(Intent.ACTION_PACKAGE_CHANGED)
-            addDataScheme("package")
-        }
-        registerReceiver(packageReceiver, filter)
+        renderStats()
+        renderShortcuts()
+
         observeEvent<String>(EventBus.RECREATE) { recreate() }
-    }
-
-    override fun onDestroy() {
-        runCatching { unregisterReceiver(packageReceiver) }
-        super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
-        // 设置里可能刚改过全屏开关，回到这里再应用一次
         applyFullscreen()
-        // 从系统卸载确认页返回时包列表已变化，这里重新扫描并重排当前页
-        val before = entries.size
-        loadApps()
-        if (entries.size != before) {
-            page = 0
-            render()
-        }
+        // 从设置页添加/删除快捷方式返回后，重新渲染
+        renderShortcuts()
+        renderStats()
     }
 
-    /**
-     * 与桌面保持一致的全屏：桌面开启「全屏」时，全部应用界面也不能留状态栏，
-     * 否则从桌面滑进来会出现状态栏闪一下、并且整体下移 24dp。
-     * API 27 上 FLAG_FULLSCREEN 是同步可靠的写法（兼容层的 hide() 冷启动会被忽略）。
-     */
     private fun applyFullscreen() {
         if (getPrefBoolean(KEY_FULLSCREEN, false)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
@@ -126,175 +93,199 @@ class AppDrawerActivity : AppCompatActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun loadApps() {
-        val pm = packageManager
-        val probe = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolved = pm.queryIntentActivities(probe, 0)
-        entries.clear()
-        resolved.mapNotNull { ri ->
-            val info = ri.activityInfo ?: return@mapNotNull null
-            val pkg = info.packageName
-            if (pkg == packageName) return@mapNotNull null // 不列出自己
-            val label = runCatching { ri.loadLabel(pm).toString() }.getOrDefault(pkg)
-            val launch = Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER)
-                .setComponent(ComponentName(pkg, info.name))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            AppEntry(label, pkg, launch)
-        }
-            .distinctBy { it.packageName }
-            .let { entries.addAll(it) }
-        applySavedOrder()
-    }
+    // ---------------- 上半：阅读记录 ----------------
 
-    private fun bindControls() {
-        EinkRefresh.attachTap(binding.btnPrev) {
-            page--
-            render()
-        }
-        EinkRefresh.attachTap(binding.btnNext) {
-            page++
-            render()
-        }
-        EinkRefresh.attachTap(binding.tvSort) {
-            sortMode = !sortMode
-            render()
-        }
-    }
-
-    /** 用一条空行实测高度，算出这一页能放几行 */
-    private fun calcPageSize(): Int {
-        val h = binding.llRows.height
-        val w = binding.llRows.width
-        if (h <= 0 || w <= 0) return pageSize.coerceAtLeast(1)
-        val probe = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false).root
-        // 排序模式下每行多了 44dp 的 ↑↓，行会变高；探针必须带上按钮，否则算出的条数偏多、末行被翻页条遮住
-        if (sortMode) {
-            probe.addView(buildMoveButton("↑") {})
-            probe.addView(buildMoveButton("↓") {})
-        }
-        probe.measure(
-            android.view.View.MeasureSpec.makeMeasureSpec(
-                w, android.view.View.MeasureSpec.EXACTLY
-            ),
-            android.view.View.MeasureSpec.makeMeasureSpec(
-                0, android.view.View.MeasureSpec.UNSPECIFIED
-            )
-        )
-        val rowH = probe.measuredHeight
-        if (rowH <= 0) return pageSize.coerceAtLeast(1)
-        return (h / rowH).coerceAtLeast(1)
-    }
-
-    /** 长按应用弹卸载确认；卸载走系统安装器，需要用户再确认一次，避免误删 */
-    private fun confirmUninstall(entry: AppEntry) {
-        io.legado.app.lib.dialogs.AndroidAlertBuilder(this).apply {
-            setTitle("卸载应用")
-            setMessage("确定卸载「${entry.label}」？")
-            yesButton {
-                val uninstall = Intent(Intent.ACTION_DELETE).apply {
-                    data = android.net.Uri.parse("package:${entry.packageName}")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching { startActivity(uninstall) }
+    private fun renderStats() {
+        lifecycleScope.launch {
+            val now = System.currentTimeMillis()
+            val today = dayFormat.format(java.util.Date(now))
+            val month = monthFormat.format(java.util.Date(now))
+            val cal = Calendar.getInstance()
+            val weekStart = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, -6)
             }
-            noButton()
-        }.show()
+            val start = dayFormat.format(weekStart.time)
+            val end = dayFormat.format(cal.time)
+
+            val data = withContext(IO) {
+                val todayMs = runCatching { appDb.readRecordDayDao.sumByDate(today) }.getOrDefault(0)
+                val monthMs = runCatching { appDb.readRecordDayDao.sumByMonth(month) }.getOrDefault(0)
+                val totalMs = runCatching { appDb.readRecordDao.allTime }.getOrDefault(0)
+                val range = runCatching { appDb.readRecordDayDao.sumRange(start, end) }
+                    .getOrDefault(emptyList())
+                val words = runCatching { sumAllWords() }.getOrDefault(0L)
+                Stats(todayMs, monthMs, totalMs, words, range.associate { it.date to it.total })
+            }
+
+            binding.tvToday.text = formatDuration(data.todayMs)
+            binding.tvMonth.text = formatDuration(data.monthMs)
+            binding.tvTotal.text = formatDuration(data.totalMs)
+            binding.tvWords.text = formatWords(data.words)
+            renderWeekBars(data)
+        }
     }
 
-    private fun buildMoveButton(label: String, onClick: () -> Unit) =
-        android.widget.TextView(this).apply {
-            text = label
-            textSize = 18f
-            gravity = android.view.Gravity.CENTER
-            setTextColor(android.graphics.Color.BLACK)
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(44), dp(44))
-            background = androidx.core.content.ContextCompat.getDrawable(
-                this@AppDrawerActivity, io.legado.app.R.drawable.bg_touch_frame
-            )
-            EinkRefresh.attachTap(this) { onClick() }
+    private data class Stats(
+        val todayMs: Long,
+        val monthMs: Long,
+        val totalMs: Long,
+        val words: Long,
+        val byDate: Map<String, Long>
+    )
+
+    /** 各书 Book.wordCount（如"120万字"）解析求和，作为总字数近似值。 */
+    private fun sumAllWords(): Long {
+        var total = 0L
+        appDb.bookDao.all.forEach { book ->
+            total += parseWordCount(book.wordCount)
         }
+        return total
+    }
 
-    private fun dp(v: Int): Int =
-        (v * resources.displayMetrics.density + 0.5f).toInt()
+    private fun parseWordCount(text: String?): Long {
+        if (text.isNullOrBlank()) return 0L
+        val t = text.replace(",", "").trim()
+        val num = Regex("[\\d.]+").find(t)?.value?.toFloatOrNull() ?: return 0L
+        return when {
+            t.contains("万") -> (num * 10000).toLong()
+            t.contains("亿") -> (num * 100000000).toLong()
+            t.contains("千") -> (num * 1000).toLong()
+            else -> num.toLong()
+        }
+    }
 
-    private fun savedOrder(): List<String> =
-        orderPrefs.getString("order", "").orEmpty().split('\n').filter { it.isNotBlank() }
+    private fun renderWeekBars(data: Stats) {
+        binding.weekBars.removeAllViews()
+        val cal = Calendar.getInstance()
+        val labels = arrayOf("一", "二", "三", "四", "五", "六", "日")
+        // 让周一为一周起点：Calendar 的 DAY_OF_WEEK 周日=1
+        val dow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // 周一=0 ... 周日=6
+        cal.add(Calendar.DAY_OF_YEAR, -dow)
+        //满格刻度 = 24 小时：52dp 柱高按 24h 平分，2 分钟仅占 0.14%，不再撑满。
+        val fullScale = 24L * 60 * 60 * 1000
 
-    private fun applySavedOrder() {
-        val order = savedOrder()
-        if (order.isEmpty()) {
-            entries.sortBy { it.label }
+        repeat(7) { i ->
+            val date = dayFormat.format(cal.time)
+            val ms = data.byDate[date] ?: 0L
+            val bar = ItemWeekBarBinding.inflate(layoutInflater, binding.weekBars, false)
+            bar.tvDay.text = labels[i]
+            bar.tvVal.text = formatHours(ms)
+            val ratio = (ms.toFloat() / fullScale).coerceIn(0f, 1f)
+            val p = bar.vFill.layoutParams
+            //52dp × (当天/24h)；有数据但极短时保底 2dp，避免墨水屏上完全看不见
+            val hDp = if (ms > 0) maxOf(2f, 52f * ratio) else 0f
+            p.height = (hDp * resources.displayMetrics.density + 0.5f).toInt()
+            bar.vFill.layoutParams = p
+            binding.weekBars.addView(bar.root)
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+    }
+
+    // ---------------- 下半：应用快捷方式 ----------------
+
+    private fun renderShortcuts() {
+        val packages = AppConfig.shortcutPackages
+        if (packages.isEmpty()) {
+            binding.emptyState.visibility = View.VISIBLE
+            binding.shortcutGrid.visibility = View.GONE
             return
         }
-        val index = HashMap<String, Int>(order.size)
-        order.forEachIndexed { i, pkg -> index.putIfAbsent(pkg, i) }
-        entries.sortWith(compareBy({ index[it.packageName] ?: Int.MAX_VALUE }, { it.label }))
-    }
+        binding.emptyState.visibility = View.GONE
+        binding.shortcutGrid.visibility = View.VISIBLE
+        binding.shortcutGrid.removeAllViews()
 
-    private fun saveOrder() {
-        orderPrefs.edit()
-            .putString("order", entries.joinToString("\n") { it.packageName })
-            .apply()
-    }
-
-    /** 上移 / 下移一行：交换后立即存盘并重绘，保持当前页 */
-    private fun moveEntry(position: Int, delta: Int) {
-        val target = position + delta
-        if (position !in entries.indices || target !in entries.indices) return
-        val item = entries.removeAt(position)
-        entries.add(target, item)
-        saveOrder()
-        render()
-    }
-
-    private fun render() {
-        pageSize = calcPageSize()
-        val pages = ((entries.size + pageSize - 1) / pageSize).coerceAtLeast(1)
-        page = page.coerceIn(0, pages - 1)
-        applyPagerStyle()
-        binding.tvCount.text = "${entries.size} 项"
-        binding.tvPage.text = "${page + 1} / $pages"
-        // 禁用态只让对应箭头变灰，胶囊轮廓和分隔线保持黑色。
-        EinkPagerStyle.setEnabled(binding.btnPrev, page > 0)
-        EinkPagerStyle.setEnabled(binding.btnNext, page < pages - 1)
-        binding.tvSort.text = if (sortMode) "完成" else "排序"
-
-        binding.llRows.removeAllViews()
-        val start = page * pageSize
-        val end = minOf(start + pageSize, entries.size)
-
-        for (i in start until end) {
-            val entry = entries[i]
-            val row = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false)
-            row.tvIdx.text = String.format(Locale.CHINA, "%02d", i + 1)
-            row.tvName.text = entry.label
-            row.tvSub.text = entry.packageName
-            // 点击打开应用；长按（>500ms）弹卸载确认。
-            // 注意：attachTap 的 OnTouchListener 会消费手势，系统 OnLongClickListener 不会触发，
-            // 所以长按必须用 EinkRefresh.attachTapWithLongPress 自己计时。
-            if (!sortMode) {
-                EinkRefresh.attachTapWithLongPress(
-                    view = row.root,
-                    onClick = { runCatching { startActivity(entry.launchIntent) } },
-                    onLongClick = { confirmUninstall(entry) },
-                    feedback = EinkRefresh.Feedback.ROW
-                )
+        val pm = packageManager
+        // 三元组：应用名 / 启动 Intent / 真实图标
+        data class Shortcut(val label: String, val launch: Intent, val icon: android.graphics.drawable.Drawable?)
+        val resolved = ArrayList<Shortcut>()
+        packages.forEach { pkg ->
+            val launch = pm.getLaunchIntentForPackage(pkg)
+            if (launch != null) {
+                val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
+                val label = appInfo?.let { runCatching { pm.getApplicationLabel(it).toString() }.getOrNull() }
+                    ?: pkg
+                val icon = appInfo?.let { runCatching { pm.getApplicationIcon(it) }.getOrNull() }
+                resolved.add(Shortcut(label, launch, icon))
             }
-            if (sortMode) {
-                row.root.addView(buildMoveButton("↑") { moveEntry(i, -1) })
-                row.root.addView(buildMoveButton("↓") { moveEntry(i, 1) })
-            }
-            binding.llRows.addView(row.root)
         }
-        // 补齐空行，保持每页高度一致
-        for (i in end until start + pageSize) {
-            val row = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false)
-            row.tvIdx.text = ""
-            row.tvName.text = ""
-            row.tvSub.text = ""
-            binding.llRows.addView(row.root)
+
+        // 3 行 × 2 列
+        var idx = 0
+        repeat(3) { row ->
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+            repeat(2) { col ->
+                if (idx < resolved.size) {
+                    val shortcut = resolved[idx]
+                    val item = ItemShortcutBinding.inflate(layoutInflater, rowLayout, false)
+                    item.tvName.text = shortcut.label
+                    if (shortcut.icon != null) {
+                        item.ivIcon.setImageDrawable(shortcut.icon)
+                    } else {
+                        item.ivIcon.setImageResource(io.legado.app.R.drawable.icon_read_book)
+                    }
+                    // ROW 整行反色：按下黑底白字，图标 tint 转白在黑底上仍清晰
+                    EinkRefresh.attachTap(item.root, EinkRefresh.Feedback.ROW) {
+                        runCatching { startActivity(shortcut.launch) }
+                    }
+                    rowLayout.addView(item.root)
+                    idx++
+                } else {
+                    // 占位保持 2 列整齐
+                    val placeholder = View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            0, dp(52), 1f
+                        )
+                    }
+                    rowLayout.addView(placeholder)
+                }
+            }
+            binding.shortcutGrid.addView(rowLayout)
         }
     }
+
+    /** 进入快捷方式设置（添加 / 排序 / 删除） */
+    private fun openShortcutManager() {
+        startActivity(Intent(this, ShortcutManagerActivity::class.java))
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
+
+    // ---------------- 工具 ----------------
+
+    private fun formatDuration(ms: Long): String {
+        if (ms <= 0) return "0秒"
+        val totalSec = ms / 1000
+        val h = totalSec / 3600
+        val m = totalSec % 3600 / 60
+        val s = totalSec % 60
+        return buildString {
+            if (h > 0) append("${h}小时")
+            if (m > 0) append("${m}分")
+            if (s > 0 || (h == 0L && m == 0L)) append("${s}秒")
+        }
+    }
+
+    private fun formatHours(ms: Long): String {
+        if (ms <= 0) return "0分"
+        val minutes = ms / 60000f
+        //不足 1 小时显示分钟，避免短时长一律显示 0.0H 看起来像没数据
+        return when {
+            minutes < 1 -> "${maxOf(1, (minutes + 0.5f).toInt())}分"
+            minutes < 60 -> "${minutes.toInt()}分"
+            else -> String.format(Locale.CHINA, "%.1fH", minutes / 60f)
+        }
+    }
+
+    private fun formatWords(n: Long): String {
+        if (n <= 0) return "0 字"
+        return String.format(Locale.CHINA, "%,d 字", n)
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 }

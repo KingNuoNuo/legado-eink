@@ -19,7 +19,12 @@ data class ReviewRule(
     var postReviewUrl: String? = null,      // 发送回复URL
     var postQuoteUrl: String? = null,       // 发送回复段评URL
     var deleteUrl: String? = null,          // 删除段评URL
+    var reviewSummaryUrl: String? = null,   // 段评摘要URL（JS 源 / 声明式源共用）
 ) : Parcelable {
+
+    fun configuredSummaryUrl(): String? {
+        return reviewSummaryUrl?.takeIf { it.isNotBlank() }
+    }
 
     companion object {
 

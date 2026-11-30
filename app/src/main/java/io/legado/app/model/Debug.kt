@@ -23,6 +23,24 @@ object Debug {
     private val debugTimeMap = HashMap<String, Long>()
     var isChecking: Boolean = false
 
+    /**
+     * 多播日志监听：搜索过程面板 / 全局 AppLog 镜像共用。
+     * 与 [callback]（书源调试页/WebSocket 独占）互不干扰，且不受 debugSource 过滤。
+     */
+    private val logListeners = java.util.Collections.synchronizedList(mutableListOf<LogListener>())
+
+    interface LogListener {
+        fun onLog(sourceUrl: String?, state: Int, msg: String, print: Boolean)
+    }
+
+    fun addLogListener(listener: LogListener) {
+        logListeners.add(listener)
+    }
+
+    fun removeLogListener(listener: LogListener) {
+        logListeners.remove(listener)
+    }
+
     @SuppressLint("ConstantLocale")
     private val debugTimeFormat = SimpleDateFormat("[mm:ss.SSS]", Locale.getDefault())
     private var startTime: Long = System.currentTimeMillis()
@@ -39,9 +57,17 @@ object Debug {
         if (BuildConfig.DEBUG) {
             Log.d("sourceDebug", msg)
         }
+        //多播监听（搜索过程面板 / 全局日志镜像），不受 debugSource 过滤。
+        //传原始 msg 与 state，由监听方自行决定是否记录，避免正文全文等大日志污染。
+        if (logListeners.isNotEmpty()) {
+            val snapshot = logListeners.toList()
+            snapshot.forEach { listener ->
+                runCatching { listener.onLog(sourceUrl, state, msg, print) }
+            }
+        }
         //调试信息始终要执行
         callback?.let {
-            if ((debugSource != sourceUrl || !print)) return
+            if (debugSource != sourceUrl || !print) return@let
             var printMsg = msg
             if (isHtml) {
                 printMsg = HtmlFormatter.format(msg)

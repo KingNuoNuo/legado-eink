@@ -4,74 +4,33 @@
     <title>Eink阅读 · 传书</title>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"/>
-    <style>
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            padding: 32px 20px;
-            background: #fff;
-            color: #000;
-            font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-        }
-        .wrap { max-width: 520px; margin: 0 auto; }
-        .poem {
-            font-size: 17px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            line-height: 1.6;
-            margin-bottom: 6px;
-        }
-        .sub {
-            font-size: 13px;
-            color: #666;
-            margin-bottom: 28px;
-        }
-        .rule { border: 0; border-top: 2px solid #000; margin: 0 0 28px; }
-        .menu { display: flex; flex-direction: column; gap: 14px; }
-        .menu a {
-            display: block;
-            border: 2px solid #000;
-            padding: 18px 20px;
-            color: #000;
-            text-decoration: none;
-            font-size: 16px;
-            font-weight: 700;
-        }
-        .menu a .no {
-            display: inline-block;
-            width: 34px;
-            color: #666;
-            font-size: 13px;
-        }
-        .menu a .sub2 {
-            display: block;
-            margin: 6px 0 0 34px;
-            font-size: 12px;
-            font-weight: 400;
-            color: #666;
-        }
-        .menu a:active { background: #000; color: #fff; }
-        .menu a:active .no, .menu a:active .sub2 { color: #fff; }
-        .foot { margin-top: 32px; font-size: 11px; color: #999; text-align: center; }
-    </style>
+    <link rel="stylesheet" href="shared.css"/>
 </head>
 <body>
 <div class="wrap">
-    <div class="poem">昨日邻家乞新火，晓窗分与读书灯</div>
-    <div class="sub">Eink阅读 · WiFi 传书与管理</div>
-    <hr class="rule"/>
+    <div class="topbar">
+        <div class="brand">EINK READER</div>
+        <h1>传书与管理</h1>
+    </div>
+    <div class="card" style="background:linear-gradient(135deg,#4361ee,#5a7bff);color:#fff;border-radius:18px;">
+        <div style="font-size:15px;font-weight:700;letter-spacing:.5px;">昨日邻家乞新火，晓窗分与读书灯</div>
+        <div style="font-size:12px;opacity:.8;margin-top:6px;">局域网 WiFi 传书 · 书源与朗读引擎管理</div>
+    </div>
     <div class="menu">
-        <a href="uploadBook/index.html">
-            <span class="no">01</span>传书
-            <span class="sub2">上传 TXT / EPUB / UMD 图书</span>
+        <a href="fileManage/index.html">
+            <span class="ico">📁</span>
+            <span><span class="t">文件管理</span><span class="d" style="display:block">上传书籍 / 字体，浏览、复制、移动、删除</span></span>
+            <span class="arrow">›</span>
         </a>
-        <a href="uploadFont/index.html">
-            <span class="no">02</span>上传字体
-            <span class="sub2">上传 TTF / OTF 阅读字体</span>
+        <a href="booksource/index.html">
+            <span class="ico">🔖</span>
+            <span><span class="t">书源管理</span><span class="d" style="display:block">导入 / 导出 / 测试 / 编辑书源</span></span>
+            <span class="arrow">›</span>
         </a>
         <a href="importTts/index.html">
-            <span class="no">03</span>朗读引擎设置
-            <span class="sub2">导入 HTTP 朗读引擎规则（JSON）</span>
+            <span class="ico">🎧</span>
+            <span><span class="t">朗读引擎</span><span class="d" style="display:block">导入 HTTP 朗读引擎规则（JSON）</span></span>
+            <span class="arrow">›</span>
         </a>
     </div>
     <div class="foot">Eink阅读 · 本地 Web 服务</div>

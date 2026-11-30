@@ -14,6 +14,11 @@
         android:id="@+id/menu_bookmark"
         android:title="@string/bookmark" />
 
+    <!-- Eink：高亮放到第一屏（前 5 项），避免进二级菜单 -->
+    <item
+        android:id="@+id/menu_highlight"
+        android:title="高亮" />
+
     <item
         android:id="@+id/menu_aloud"
         android:title="@string/read_aloud" />
@@ -36,4 +41,5 @@
         android:id="@+id/menu_share_str"
         android:title="@string/share"
         app:showAsAction="never" />
+
 </menu>

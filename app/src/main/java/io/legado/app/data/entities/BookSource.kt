@@ -84,12 +84,20 @@ data class BookSource(
     // 正文页规则
     var ruleContent: ContentRule? = null,
     // 段评规则
-    var ruleReview: ReviewRule? = null
+    var ruleReview: ReviewRule? = null,
+    // 纯 JavaScript 单文件书源主脚本，非空时优先使用脚本抓取流程
+    var mainJs: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    var eventListener: Boolean = false, // 是否监听事件来执行回调规则
+    @ColumnInfo(defaultValue = "0")
+    var customButton: Boolean = false // 由书源控制的自定义按钮
 ) : Parcelable, BaseSource {
 
     override fun getTag(): String {
         return bookSourceName
     }
+
+    fun isJsSource(): Boolean = !mainJs.isNullOrBlank()
 
     override fun getKey(): String {
         return bookSourceUrl

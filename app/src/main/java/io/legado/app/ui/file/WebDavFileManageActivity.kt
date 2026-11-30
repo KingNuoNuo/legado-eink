@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -35,6 +36,14 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 class WebDavFileManageActivity :
     VMBaseActivity<ActivityWebdavFileManageBinding, WebDavManageViewModel>() {
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { io.legado.app.ui.today.SwipeBackToHome(this) }
 
     override val binding by viewBinding(ActivityWebdavFileManageBinding::inflate)
     override val viewModel by viewModels<WebDavManageViewModel>()

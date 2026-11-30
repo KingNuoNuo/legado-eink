@@ -64,6 +64,8 @@ class TipConfigDialog : BaseDialogFragment(R.layout.dialog_tip_config) {
             ReadTipConfig.getHeaderModes(requireContext())[ReadTipConfig.headerMode]
         binding.tvFooterShow.text =
             ReadTipConfig.getFooterModes(requireContext())[ReadTipConfig.footerMode]
+        binding.dsbHeaderTextSize.progress = ReadBookConfig.headerTextSize
+        binding.dsbFooterTextSize.progress = ReadBookConfig.footerTextSize
 
         ReadTipConfig.run {
             tipNames.let { tipNames ->
@@ -98,6 +100,14 @@ class TipConfigDialog : BaseDialogFragment(R.layout.dialog_tip_config) {
         }
         dsbTitleBottom.onChanged = {
             ReadBookConfig.titleBottomSpacing = it
+            postEvent(EventBus.UP_CONFIG, true)
+        }
+        dsbHeaderTextSize.onChanged = {
+            ReadBookConfig.headerTextSize = it
+            postEvent(EventBus.UP_CONFIG, true)
+        }
+        dsbFooterTextSize.onChanged = {
+            ReadBookConfig.footerTextSize = it
             postEvent(EventBus.UP_CONFIG, true)
         }
         llHeaderShow.setOnClickListener {

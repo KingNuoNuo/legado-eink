@@ -9,9 +9,12 @@ import okhttp3.ConnectionSpec
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.Credentials
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
@@ -45,6 +48,19 @@ val cookieJar by lazy {
     }
 }
 
+/**
+ * IPv4 优先 DNS：
+ * 部分设备（如 SC801）DNS 会返回 AAAA，但 IPv6 实际不通，OkHttp 先试 IPv6 会卡满
+ * connectTimeout 才回退 IPv4，累计逼近搜索的 30s 硬超时。这里把 IPv4 排到前面，
+ * IPv4 可用时直接连接；IPv4 不可用时 IPv6 仍在列表里作为兜底。
+ */
+object Ipv4FirstDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addresses = Dns.SYSTEM.lookup(hostname)
+        return addresses.sortedBy { if (it is Inet4Address) 0 else 1 }
+    }
+}
+
 val okHttpClient: OkHttpClient by lazy {
     val specs = arrayListOf(
         ConnectionSpec.MODERN_TLS,
@@ -53,6 +69,7 @@ val okHttpClient: OkHttpClient by lazy {
     )
 
     val builder = OkHttpClient.Builder()
+        .dns(Ipv4FirstDns)
         .connectTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)

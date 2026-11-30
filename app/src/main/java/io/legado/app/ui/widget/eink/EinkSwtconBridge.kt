@@ -15,11 +15,16 @@ import io.legado.app.ui.today.EinkRefresh
  *  - 服务名 SwtconControl，描述符 com.eink.swtcon.ISwtconControl
  *  - TRANSACTION_setWaveformMode = 3（注意不是声明顺序），入参 (wfMode, dither)
  *  - 波形：GLD16=5（局部，带 dither）、GC16=2（全刷）、DU2=1、A2=6（未采用，残影重）
- *  - dither：局部传 1，全刷传 0
- *  - 厂商每 30 次局部刷新做一次 GC16 全刷，并等待 1200ms 再恢复
+ *  - dither：全刷传 0
  *
  * 权限实测（com.eink.yuedu，Android 7.1）：Binder 调用可用；
  * `Settings.System` 的 gc.mode 只可读（无 WRITE_SETTINGS），故只能「读锁避让」不能「上锁」。
+ *
+ * **2026-11-28 变更：取消局部刷新强制 GLD16。**
+ * 本固件（SC801a / swtcon_version=4.0）上系统自己就用 GLD16 做局部刷新，
+ * App 侧每次刷新再注入一次 setWaveformMode(5,1) 既不会改变波形（实测 11 组参数全部无效），
+ * 又会给每次翻页/按键都加一次跨进程 Binder 事务，属于纯开销。
+ * 现在局部刷新一律不注入波形，波形选择交还系统默认；只有全刷仍尝试请求 GC16。
  */
 object EinkSwtconBridge : EinkRefresh.EpdBridge {
 
@@ -29,8 +34,7 @@ object EinkSwtconBridge : EinkRefresh.EpdBridge {
     private const val DESCRIPTOR = "com.eink.swtcon.ISwtconControl"
     private const val TX_SET_WAVEFORM = 3
 
-    private const val WF_GC16 = 2      // 全刷，清残影
-    private const val WF_GLD16 = 5     // 局部，带 dither，文字场景厂商默认
+    private const val WF_GC16 = 2      // 全刷，清残影（局部不再注入波形，走系统默认 GLD16）
 
     private const val KEY_GC_MODE = "sys.eink.gc.mode"
     private const val GC_MODE_BUSY = 2 // 系统正在做 GC，必须避让
@@ -99,14 +103,16 @@ object EinkSwtconBridge : EinkRefresh.EpdBridge {
     }
 
     override fun refresh(view: View, full: Boolean) {
+        // 局部刷新：不注入任何波形，交给系统默认（原 GLD16 强制已取消）
+        if (!full) return
         val ib = service() ?: return
-        val ctx = view.context
-        if (systemGcBusy(ctx)) return
-        if (full) {
-            setWaveformMode(ib, WF_GC16, 0)
-        } else {
-            // 局部刷新只发 GL16；全刷节奏由 EinkRefresh.threshold 统一控制，避免两处计数导致全刷翻倍
-            setWaveformMode(ib, WF_GLD16, 1)
+        if (systemGcBusy(view.context)) {
+            Log.i(TAG, "refresh skipped: system GC busy")
+            return
         }
+        val t0 = System.nanoTime()
+        // 全刷仍请求 GC16；本机固件会静默丢弃，其它机型/固件可能有效
+        val ok = setWaveformMode(ib, WF_GC16, 0)
+        Log.i(TAG, "refresh full=true ok=$ok cost=${(System.nanoTime() - t0) / 1_000_000}ms")
     }
 }

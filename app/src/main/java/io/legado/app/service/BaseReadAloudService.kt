@@ -186,16 +186,14 @@ abstract class BaseReadAloudService : BaseService(),
 
     private fun newReadAloud(play: Boolean, pageIndex: Int, startPos: Int) {
         execute(executeContext = IO) {
-            this@BaseReadAloudService.pageIndex = pageIndex
-            textChapter = ReadBook.curTextChapter
-            val textChapter = textChapter ?: return@execute
-            readAloudNumber = textChapter.getReadLength(pageIndex) + startPos
-            readAloudByPage = getPrefBoolean(PreferKey.readAloudByPage)
-            contentList = textChapter.getNeedReadAloud(0, readAloudByPage, 0)
+            val chapter = ReadBook.curTextChapter ?: return@execute
+            val byPage = getPrefBoolean(PreferKey.readAloudByPage)
+            val list = chapter.getNeedReadAloud(0, byPage, 0)
                 .split("\n")
                 .filter { it.isNotEmpty() }
+            var number = chapter.getReadLength(pageIndex) + startPos
             var pos = startPos
-            val page = textChapter.getPage(pageIndex)!!
+            val page = chapter.getPage(pageIndex)!!
             if (pos > 0) {
                 for (paragraph in page.paragraphs) {
                     val tmp = pos - paragraph.length - 1
@@ -203,22 +201,31 @@ abstract class BaseReadAloudService : BaseService(),
                     pos = tmp
                 }
             }
-            nowSpeak = textChapter.getParagraphNum(readAloudNumber + 1, readAloudByPage) - 1
-            if (!readAloudByPage && startPos == 0 && !toLast) {
+            var speak = chapter.getParagraphNum(number + 1, byPage) - 1
+            if (list.isNotEmpty()) speak = speak.coerceIn(0, list.lastIndex)
+            if (!byPage && startPos == 0 && !toLast && speak in chapter.paragraphs.indices) {
                 pos = page.lines.first().chapterPosition -
-                        textChapter.paragraphs[nowSpeak].chapterPosition
+                        chapter.paragraphs[speak].chapterPosition
             }
             if (toLast) {
-                toLast = false
-                readAloudNumber = textChapter.getLastParagraphPosition()
-                nowSpeak = contentList.lastIndex
-                if (page.paragraphs.size == 1) {
+                number = chapter.getLastParagraphPosition()
+                speak = list.lastIndex
+                if (page.paragraphs.size == 1 && speak in chapter.paragraphs.indices) {
                     pos = page.lines.first().chapterPosition -
-                            textChapter.paragraphs[nowSpeak].chapterPosition
+                            chapter.paragraphs[speak].chapterPosition
                 }
             }
-            paragraphStartPos = pos
+            // 全部算完后再在主线程一次性发布：否则播放线程（MediaPlayer onCompletion）
+            // 可能读到「新的段落列表 + 旧的段落下标」而越界（IndexOutOfBounds 崩溃）。
             launch(Main) {
+                this@BaseReadAloudService.pageIndex = pageIndex
+                textChapter = chapter
+                readAloudByPage = byPage
+                readAloudNumber = number
+                contentList = list
+                nowSpeak = speak
+                paragraphStartPos = pos
+                toLast = false
                 if (play) play() else pageChanged = true
             }
         }.onError {
@@ -285,7 +292,7 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     private fun prevP() {
-        if (nowSpeak > 0) {
+        if (nowSpeak in 1 until contentList.size) {
             playStop()
             nowSpeak--
             readAloudNumber -= contentList[nowSpeak].length + 1 + paragraphStartPos

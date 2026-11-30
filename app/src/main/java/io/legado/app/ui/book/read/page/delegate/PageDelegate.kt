@@ -40,6 +40,11 @@ abstract class PageDelegate(protected val readView: ReadView) {
         Scroller(readView.context, LinearInterpolator())
     }
 
+    open fun postInvalidate() = readView.postInvalidate()
+
+    /** 上游新增：供 ContentTextView.computeScroll 驱动代理滚动（Eink 侧无动画，默认空实现） */
+    open fun computeScroll() = Unit
+
     private val snackBar: Snackbar by lazy {
         Snackbar.make(readView, "", Snackbar.LENGTH_SHORT)
     }
@@ -81,12 +86,18 @@ abstract class PageDelegate(protected val readView: ReadView) {
         readView.invalidate()
     }
 
-    protected fun stopScroll() {
+    /**
+     * 结束滚动/动画。
+     * [invalidate] 为 false 时只复位状态，不再补一次整窗重绘：
+     * 墨水屏无动画翻页的内容替换已经在 fillPage 里 invalidate 过了，
+     * 这里再 post 一次会让同一页面多画一帧（实测每页多 ~16–40ms）。
+     */
+    protected fun stopScroll(invalidate: Boolean = true) {
         isStarted = false
         readView.post {
             isMoved = false
             isRunning = false
-            readView.invalidate()
+            if (invalidate) readView.invalidate()
         }
     }
 
@@ -95,8 +106,7 @@ abstract class PageDelegate(protected val readView: ReadView) {
         viewHeight = height
     }
 
-    fun scroll() {
-        if (scroller.computeScrollOffset()) {
+    fun scroll() {        if (scroller.computeScrollOffset()) {
             readView.setTouchPoint(scroller.currX.toFloat(), scroller.currY.toFloat())
         } else if (isStarted) {
             onAnimStop()

@@ -29,6 +29,7 @@ import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.primaryTextColor
+import io.legado.app.model.Debug
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.today.EinkSearch
 import io.legado.app.ui.book.info.BookInfoActivity
@@ -62,6 +63,8 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     override val viewModel by viewModels<SearchViewModel>()
 
     private val adapter by lazy { SearchAdapter(this, this) }
+    private val processAdapter by lazy { SearchProcessAdapter(this) }
+    private var processExpanded = false
     private val bookAdapter by lazy {
         BookAdapter(this, this).apply {
             setHasStableIds(true)
@@ -89,6 +92,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         initRecyclerView()
         initSearchView()
         initOtherView()
+        initProcessPanel()
         initData()
         receiptIntent(intent)
     }
@@ -212,6 +216,10 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         EinkSearch.paperList(binding.recyclerView, this)
         EinkSearch.paperList(binding.rvBookshelfSearch, this)
         EinkSearch.paperList(binding.rvHistoryKey, this)
+        EinkSearch.paperList(binding.rvProcess, this)
+        binding.rvProcess.layoutManager = LinearLayoutManager(this)
+        binding.rvProcess.adapter = processAdapter
+        binding.rvProcess.itemAnimator = null
         binding.rvBookshelfSearch.layoutManager = FlexboxLayoutManager(this)
         binding.rvBookshelfSearch.adapter = bookAdapter
         binding.rvHistoryKey.layoutManager = FlexboxLayoutManager(this)
@@ -252,6 +260,25 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         binding.tvClearHistory.setOnClickListener { alertClearHistory() }
     }
 
+    /**
+     * 搜索过程面板：点标题展开/收起，展开时实时列出每个书源的请求/响应/解析/超时。
+     * 通过 SearchProcessStore（Debug 多播监听）采集过程，同时全局 AppLog 也收到镜像。
+     */
+    private fun initProcessPanel() {
+        binding.tvProcessToggle.setOnClickListener {
+            processExpanded = !processExpanded
+            binding.rvProcess.visibility = if (processExpanded) VISIBLE else GONE
+            binding.tvProcessToggle.text = if (processExpanded) "▾ 搜索过程（点击收起）" else "▸ 搜索过程"
+        }
+        binding.rvProcess.visibility = GONE
+        Debug.addLogListener(SearchProcessStore)
+    }
+
+    override fun onDestroy() {
+        Debug.removeLogListener(SearchProcessStore)
+        super.onDestroy()
+    }
+
     private fun initData() {
         viewModel.searchScope.stateLiveData.observe(this) {
             if (!binding.llInputHelp.isVisible) {
@@ -269,6 +296,14 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         }
         viewModel.searchBookLiveData.observe(this) {
             adapter.setItems(it)
+        }
+        SearchProcessStore.processesLiveData.observe(this) { processes ->
+            processAdapter.setItems(processes)
+            if (processes.isNotEmpty()) {
+                binding.llProcessPanel.visible()
+            } else {
+                binding.llProcessPanel.gone()
+            }
         }
         lifecycleScope.launch {
             appDb.bookSourceDao.flowEnabledGroups().collect {

@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Response
-import org.mozilla.javascript.WrappedException
+import org.htmlunit.corejs.javascript.WrappedException
 import java.io.File
 import java.io.InputStream
 import java.net.ConnectException
@@ -72,7 +72,9 @@ class HttpReadAloudService : BaseReadAloudService() {
         /** 片段文本长度 */
         val textLength: Int,
         /** 是否为所属段落的最后一片 */
-        val isParagraphEnd: Boolean
+        val isParagraphEnd: Boolean,
+        /** 所属播放轮次；换页/换章后会自增，旧轮次的回调一律丢弃 */
+        val generation: Int
     )
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
@@ -81,6 +83,9 @@ class HttpReadAloudService : BaseReadAloudService() {
     private var currentSegment: SpeakSegment? = null
     private var mediaPlayer: MediaPlayer? = null
     private var released = false
+
+    /** 播放轮次：每次 stopPlayback（换页/换章/改语速）都自增，用来作废在途的 MediaPlayer 回调 */
+    private var generation = 0
 
     private val ttsFolderPath: String by lazy {
         cacheDir.absolutePath + File.separator + "httpTTS" + File.separator
@@ -123,10 +128,18 @@ class HttpReadAloudService : BaseReadAloudService() {
     }
 
     private fun playNext() {
-        readAloudNumber += contentList[nowSpeak].length + 1 - paragraphStartPos
+        val list = contentList
+        val index = nowSpeak
+        if (index !in list.indices) {
+            // 换页/换章时旧音频的 onCompletion 先到、列表已被替换：丢弃这次推进，
+            // 由新一轮 play() 重建队列继续（否则会 contentList[nowSpeak] 越界崩溃）
+            AppLog.putDebug("朗读推进越界已忽略 nowSpeak=$index size=${list.size}")
+            return
+        }
+        readAloudNumber += list[index].length + 1 - paragraphStartPos
         paragraphStartPos = 0
-        if (nowSpeak < contentList.lastIndex) {
-            nowSpeak++
+        if (index < list.lastIndex) {
+            nowSpeak = index + 1
         } else {
             nextChapter()
         }
@@ -142,6 +155,8 @@ class HttpReadAloudService : BaseReadAloudService() {
             downloadTaskActiveLock.withLock {
                 ensureActive()
                 val httpTts = ReadAloud.httpTTS ?: throw NoStackTraceException("tts is null")
+                // 本轮播放的轮次号：期间若换页/换章（stopPlayback 自增）则本批片段全部作废
+                val gen = generation
                 contentList.forEachIndexed { index, content ->
                     ensureActive()
                     if (index < nowSpeak) return@forEachIndexed
@@ -180,7 +195,8 @@ class HttpReadAloudService : BaseReadAloudService() {
                                 file = getSpeakFileAsMd5(fileName),
                                 textOffset = offset,
                                 textLength = piece.length,
-                                isParagraphEnd = pieceIndex == pieces.lastIndex
+                                isParagraphEnd = pieceIndex == pieces.lastIndex,
+                                generation = gen
                             )
                         )
                         offset += piece.length
@@ -219,9 +235,13 @@ class HttpReadAloudService : BaseReadAloudService() {
 
     private fun playQueued() {
         if (released || pause || currentSegment != null) return
-        val next = synchronized(queueLock) { segmentQueue.removeFirstOrNull() } ?: return
-        currentSegment = next
-        playSegment(next)
+        while (true) {
+            val next = synchronized(queueLock) { segmentQueue.removeFirstOrNull() } ?: return
+            if (next.generation != generation) continue   // 上一轮遗留，跳过
+            currentSegment = next
+            playSegment(next)
+            return
+        }
     }
 
     private fun playSegment(segment: SpeakSegment) {
@@ -231,11 +251,15 @@ class HttpReadAloudService : BaseReadAloudService() {
             player.setDataSource(segment.file.absolutePath)
             player.setOnPreparedListener { mp ->
                 playErrorNo = 0
-                if (pause) return@setOnPreparedListener
+                if (pause || segment.generation != generation) return@setOnPreparedListener
                 mp.start()
                 upPlayPos(segment)
             }
             player.setOnCompletionListener {
+                if (segment.generation != generation) {
+                    // 上一轮的片段播完，此时段落列表已被换页/换章替换，不能再推进
+                    return@setOnCompletionListener
+                }
                 currentSegment = null
                 progressJob?.cancel()
                 releasePlayer()
@@ -245,6 +269,9 @@ class HttpReadAloudService : BaseReadAloudService() {
                 playQueued()
             }
             player.setOnErrorListener { _, what, extra ->
+                if (segment.generation != generation) {
+                    return@setOnErrorListener true
+                }
                 AppLog.put("朗读错误 what=$what extra=$extra\n${segment.file.name}")
                 currentSegment = null
                 progressJob?.cancel()
@@ -283,6 +310,9 @@ class HttpReadAloudService : BaseReadAloudService() {
     }
 
     private fun stopPlayback() {
+        // 先自增轮次：在途的 MediaPlayer 回调（onCompletion/onError）随即失效，
+        // 避免它们拿到新页面的 contentList 却用旧的 nowSpeak 推进而越界
+        generation++
         progressJob?.cancel()
         synchronized(queueLock) {
             segmentQueue.clear()

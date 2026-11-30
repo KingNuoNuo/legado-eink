@@ -1,91 +1,91 @@
 package io.legado.app.ui.book.read.page.provider
 
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Paint.FontMetrics
+import android.graphics.RectF
 import android.graphics.Typeface
-import android.net.Uri
 import android.os.Build
-import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import kotlinx.coroutines.sync.withLock
-import io.legado.app.constant.AppPattern
+import android.util.LruCache
+import androidx.core.os.postDelayed
+import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.help.book.BookContent
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
-import io.legado.app.model.ImageProvider
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.page.entities.TextChapter
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
-import io.legado.app.ui.book.read.page.entities.column.ImageColumn
 import io.legado.app.ui.book.read.page.entities.column.ReviewColumn
-import io.legado.app.ui.book.read.page.entities.column.TextColumn
-import io.legado.app.utils.*
+import io.legado.app.utils.ColorUtils
+import io.legado.app.utils.RealPathUtil
+import io.legado.app.utils.SvgUtils
+import io.legado.app.utils.buildMainHandler
+import io.legado.app.utils.dpToPx
+import io.legado.app.utils.isContentScheme
+import io.legado.app.utils.isPad
+import io.legado.app.utils.postEvent
+import io.legado.app.utils.spToPx
+import io.legado.app.utils.textHeight
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import splitties.init.appCtx
-import java.util.*
-import kotlin.collections.ArrayList
+import androidx.core.net.toUri
+
+internal object ReviewColumnGeometry {
+    fun centeredTop(containerHeight: Float, contentHeight: Float): Float {
+        return (containerHeight - contentHeight) / 2f
+    }
+
+    fun trailingInset(width: Float, trailingPadding: Float, edgeInset: Float): Float {
+        return (width + edgeInset - trailingPadding).coerceAtLeast(0f)
+    }
+
+    fun start(
+        textEnd: Float,
+        width: Float,
+        viewWidth: Int,
+        isDoublePage: Boolean,
+        isLeftLine: Boolean,
+        edgeInset: Float,
+    ): Float {
+        val pageRight = if (isDoublePage && isLeftLine) {
+            (viewWidth / 2).toFloat()
+        } else {
+            viewWidth.toFloat()
+        }
+        return minOf(textEnd, pageRight - edgeInset - width)
+    }
+
+    fun trailingShift(
+        currentInset: Float,
+        currentApplied: Boolean,
+        nextInset: Float,
+        nextApplied: Boolean,
+    ): Float {
+        return (if (currentApplied) currentInset else 0f) -
+                (if (nextApplied) nextInset else 0f)
+    }
+}
 
 /**
  * 解析内容生成章节和页面
  */
-@Suppress("DEPRECATION")
+@Suppress("DEPRECATION", "ConstPropertyName")
 object ChapterProvider {
     //用于图片字的替换
-    private const val srcReplaceChar = "▩"
-
+    const val srcReplaceStr = "袮" //▩▣ //这是不应该存在的汉字,会替换为祢，这个字符用来标记
+    const val srcReplaceChar = '袮'
+    const val srcReplacementChar = '祢'
     //用于评论按钮的替换
-    private const val reviewChar = "▨"
-
-    /**
-     * 字符 → String 缓存。
-     * 逐字排版时每个字符都要一个 String 传给 Layout，直接 toString() 会产生
-     * 数万个小对象（一章 80 段 × 每段数百字）。常用汉字集合有限，缓存命中率高。
-     * 排版可能在不同协程线程执行，故用 ConcurrentHashMap。
-     */
-    private val charStringCache = java.util.concurrent.ConcurrentHashMap<Char, String>(4096)
-
-    /**
-     * 排版串行锁。
-     *
-     * 打开书时当前章与前后章几乎同时发起排版，实测会在 3 个线程上并发执行，
-     * 单核 E-ink 设备上互相抢 CPU，单章耗时从约 600ms 涨到 900ms 以上。
-     * 用 Mutex 强制串行后，每章稳定在 600ms 左右，且先发起的当前章先出内容。
-     */
-    private val layoutLock = kotlinx.coroutines.sync.Mutex()
-
-    /**
-     * 按 Paint 缓存单字符宽度。
-     *
-     * Paint.getTextWidths() 会对每个字符走一遍字体引擎，一章十万字就是十万次字形查询。
-     * 而中文字符宽度只取决于字体与字号，且常用字仅三千余个，命中率可达 95% 以上。
-     * 注：Android 的 getTextWidths 返回的是各字符 advance width，默认不应用 kerning，
-     * 因此单字符缓存与批量测量结果一致。
-     */
-    private val charWidthCache =
-        java.util.WeakHashMap<TextPaint, java.util.concurrent.ConcurrentHashMap<Char, Float>>()
-
-    private fun measureTextWidthsCached(text: String, paint: TextPaint, out: FloatArray) {
-        val cache = synchronized(charWidthCache) {
-            charWidthCache.getOrPut(paint) { java.util.concurrent.ConcurrentHashMap(4096) }
-        }
-        for (i in text.indices) {
-            val c = text[i]
-            val cached = cache[c]
-            if (cached != null) {
-                out[i] = cached
-            } else {
-                val w = paint.measureText(c.toString())
-                cache[c] = w
-                out[i] = w
-            }
-        }
-    }
-
-    // --- 临时性能打点（定位排版瓶颈后移除）---
+    const val reviewStr = "꧁"
+    const val reviewChar = '꧁'
+    const val indentChar = "　"
 
     @JvmStatic
     var viewWidth = 0
@@ -132,28 +132,54 @@ object ChapterProvider {
         private set
 
     @JvmStatic
-    private var paragraphSpacing = 0
+    var titleLineSpacingExtra = 1f
+        private set
 
     @JvmStatic
-    private var titleTopSpacing = 0
+    var paragraphSpacing = 0
+        private set
 
     @JvmStatic
-    private var titleBottomSpacing = 0
+    var titleTopSpacing = 0
+        private set
 
     @JvmStatic
-    private var indentCharWidth = 0f
+    var titleBottomSpacing = 0
+        private set
 
     @JvmStatic
-    private var titlePaintTextHeight = 0f
+    var indentCharWidth = 0f
+        private set
+
+    @JvmStatic
+    var titlePaintTextHeight = 0f
+        private set
+
+    @JvmStatic
+    var titleNumberPaintTextHeight = 0f
+        private set
 
     @JvmStatic
     var contentPaintTextHeight = 0f
+        private set
 
     @JvmStatic
-    private var titlePaintFontMetrics = FontMetrics()
+    var titlePaintFontMetrics = FontMetrics()
+
+    @JvmStatic
+    var titleNumberPaintFontMetrics = FontMetrics()
 
     @JvmStatic
     var contentPaintFontMetrics = FontMetrics()
+
+    @JvmStatic
+    fun lineSpacingFor(line: TextLine): Float {
+        return if (line.isTitle && !line.isTitleNumber) {
+            titleLineSpacingExtra
+        } else {
+            lineSpacingExtra
+        }
+    }
 
     @JvmStatic
     var typeface: Typeface? = Typeface.DEFAULT
@@ -161,6 +187,9 @@ object ChapterProvider {
 
     @JvmStatic
     var titlePaint: TextPaint = TextPaint()
+
+    @JvmStatic
+    var titleNumberPaint: TextPaint = TextPaint()
 
     @JvmStatic
     var contentPaint: TextPaint = TextPaint()
@@ -172,629 +201,88 @@ object ChapterProvider {
     var doublePage = false
         private set
 
+    @JvmStatic
+    var visibleRect = RectF()
+
+    private val handler by lazy {
+        buildMainHandler()
+    }
+
+    private var upViewSizeRunnable: Runnable? = null
+
+    @Volatile
+    private var reviewCountProvider: ((Int, Int) -> Int)? = null
+
+    @Volatile
+    private var reviewKeyProvider: ((Int, Int) -> String?)? = null
+
+    @Volatile
+    private var reviewProviderChapterIndex: Int? = null
+
+    private val reviewColumnLock = Any()
+
+    private const val reviewTitleOffset = 1
+    private const val reviewIconPlaceholder = "{{count}}"
+    private const val reviewIconCacheMaxBytes = 1024 * 1024
+    private const val reviewIconMaxAspectRatio = 4f
+    private const val reviewIconMaxPageWidthRatio = 0.5f
+
+    private data class ReviewIconCacheKey(
+        val countText: String,
+        val widthPx: Int,
+        val heightPx: Int,
+    )
+
+    private val reviewIconBitmapCache = object :
+        LruCache<ReviewIconCacheKey, Bitmap>(reviewIconCacheMaxBytes) {
+        override fun sizeOf(key: ReviewIconCacheKey, value: Bitmap): Int = value.byteCount
+    }
+    private val reviewIconLock = Any()
+    private var lastReviewIconTemplate: String? = null
+    private var invalidReviewIconTemplate: String? = null
+    private var lastReviewIconAspectTemplate: String? = null
+    private var reviewIconAspectRatio: Float? = null
+
     init {
         upStyle()
     }
 
-    /**
-     * 获取拆分完的章节数据
-     */
-    suspend fun getTextChapter(
+    /** Eink 兼容：本地 ReadBook 的同步调用形式 */
+    fun getTextChapter(
         book: Book,
         bookChapter: BookChapter,
         displayTitle: String,
         bookContent: BookContent,
         chapterSize: Int,
-    ): TextChapter = layoutLock.withLock {
-        doGetTextChapter(book, bookChapter, displayTitle, bookContent, chapterSize)
-    }
-
-    private suspend fun doGetTextChapter(
+    ): TextChapter = getTextChapterAsync(
+        CoroutineScope(Dispatchers.IO), book, bookChapter, displayTitle, bookContent, chapterSize
+    )
+    fun getTextChapterAsync(
+        scope: CoroutineScope,
         book: Book,
         bookChapter: BookChapter,
         displayTitle: String,
         bookContent: BookContent,
         chapterSize: Int,
+        saveChapterData: Boolean = true,
+        hasBodyContent: Boolean = bookContent.textList.isNotEmpty(),
     ): TextChapter {
-        // --- 性能打点：记录单章排版耗时（用 Log.e，因为 R8 会剥离 i/w/d）---
-        val perfT0 = System.nanoTime()
-        var perfTitleEnd = perfT0
-        val contents = bookContent.textList
-        val textPages = arrayListOf<TextPage>()
-        val stringBuilder = StringBuilder()
-        var absStartX = paddingLeft
-        var durY = 0f
-        textPages.add(TextPage())
-        if (ReadBookConfig.titleMode != 2 || bookChapter.isVolume) {
-            //标题非隐藏
-            displayTitle.splitNotBlank("\n").forEach { text ->
-                setTypeText(
-                    book, absStartX, durY,
-                    if (AppConfig.enableReview) text + reviewChar else text,
-                    textPages,
-                    stringBuilder,
-                    titlePaint,
-                    titlePaintTextHeight,
-                    titlePaintFontMetrics,
-                    isTitle = true,
-                    emptyContent = contents.isEmpty(),
-                    isVolumeTitle = bookChapter.isVolume
-                ).let {
-                    absStartX = it.first
-                    durY = it.second
-                }
-            }
-            durY += titleBottomSpacing
-        }
-        perfTitleEnd = System.nanoTime()
-        contents.forEach { content ->
-            if (book.getImageStyle().equals(Book.imgStyleText, true)) {
-                //图片样式为文字嵌入类型
-                var text = content.replace(srcReplaceChar, "▣")
-                val srcList = LinkedList<String>()
-                val sb = StringBuffer()
-                val matcher = AppPattern.imgPattern.matcher(text)
-                while (matcher.find()) {
-                    matcher.group(1)?.let { src ->
-                        srcList.add(src)
-                        matcher.appendReplacement(sb, srcReplaceChar)
-                    }
-                }
-                matcher.appendTail(sb)
-                text = sb.toString()
-                setTypeText(
-                    book,
-                    absStartX,
-                    durY,
-                    text,
-                    textPages,
-                    stringBuilder,
-                    contentPaint,
-                    contentPaintTextHeight,
-                    contentPaintFontMetrics,
-                    srcList = srcList
-                ).let {
-                    absStartX = it.first
-                    durY = it.second
-                }
-            } else {
-                val matcher = AppPattern.imgPattern.matcher(content)
-                var start = 0
-                while (matcher.find()) {
-                    val text = content.substring(start, matcher.start())
-                    if (text.isNotBlank()) {
-                        setTypeText(
-                            book,
-                            absStartX,
-                            durY,
-                            text,
-                            textPages,
-                            stringBuilder,
-                            contentPaint,
-                            contentPaintTextHeight,
-                            contentPaintFontMetrics
-                        ).let {
-                            absStartX = it.first
-                            durY = it.second
-                        }
-                    }
-                    durY = setTypeImage(
-                        book, matcher.group(1)!!,
-                        absStartX, durY, textPages, stringBuilder, book.getImageStyle()
-                    )
-                    start = matcher.end()
-                }
-                if (start < content.length) {
-                    val text = content.substring(start, content.length)
-                    if (text.isNotBlank()) {
-                        setTypeText(
-                            book, absStartX, durY,
-                            if (AppConfig.enableReview) text + reviewChar else text,
-                            textPages,
-                            stringBuilder,
-                            contentPaint,
-                            contentPaintTextHeight,
-                            contentPaintFontMetrics
-                        ).let {
-                            absStartX = it.first
-                            durY = it.second
-                        }
-                    }
-                }
-            }
-        }
-        val perfLayoutEnd = System.nanoTime()
-        textPages.last().height = durY + 20.dpToPx()
-        textPages.last().text = stringBuilder.toString()
-        textPages.forEachIndexed { index, item ->
-            item.index = index
-            item.pageSize = textPages.size
-            item.chapterIndex = bookChapter.index
-            item.chapterSize = chapterSize
-            item.title = displayTitle
-            item.upLinesPosition()
-        }
-        val perfTotalEnd = System.nanoTime()
-        android.util.Log.e(
-            "EinkPerf",
-            "chapter=${bookChapter.index} 段落=${contents.size} 页=${textPages.size} | " +
-                "标题=${(perfTitleEnd - perfT0) / 1_000_000}ms " +
-                "正文=${(perfLayoutEnd - perfTitleEnd) / 1_000_000}ms " +
-                "收尾=${(perfTotalEnd - perfLayoutEnd) / 1_000_000}ms " +
-                "总=${(perfTotalEnd - perfT0) / 1_000_000}ms"
-        )
 
-        return TextChapter(
+        val textChapter = TextChapter(
             bookChapter,
             bookChapter.index, displayTitle,
-            textPages, chapterSize,
+            chapterSize,
             bookContent.sameTitleRemoved,
             bookChapter.isVip,
             bookChapter.isPay,
-            bookContent.effectiveReplaceRules
-        )
-    }
-
-    /**
-     * 排版图片
-     */
-    private suspend fun setTypeImage(
-        book: Book,
-        src: String,
-        x: Int,
-        y: Float,
-        textPages: ArrayList<TextPage>,
-        stringBuilder: StringBuilder,
-        imageStyle: String?,
-    ): Float {
-        var durY = y
-        val size = ImageProvider.getImageSize(book, src, ReadBook.bookSource)
-        if (size.width > 0 && size.height > 0) {
-            if (durY > visibleHeight) {
-                val textPage = textPages.last()
-                textPage.height = durY
-                textPage.text = stringBuilder.toString().ifEmpty { "本页无文字内容" }
-                stringBuilder.clear()
-                textPages.add(TextPage())
-                durY = 0f
-            }
-            var height = size.height
-            var width = size.width
-            when (imageStyle?.toUpperCase(Locale.ROOT)) {
-                Book.imgStyleFull -> {
-                    width = visibleWidth
-                    height = size.height * visibleWidth / size.width
-                }
-
-                else -> {
-                    if (size.width > visibleWidth) {
-                        height = size.height * visibleWidth / size.width
-                        width = visibleWidth
-                    }
-                    if (height > visibleHeight) {
-                        width = width * visibleHeight / height
-                        height = visibleHeight
-                    }
-                    if (durY + height > visibleHeight) {
-                        val textPage = textPages.last()
-                        textPage.height = durY
-                        textPage.text = stringBuilder.toString().ifEmpty { "本页无文字内容" }
-                        stringBuilder.clear()
-                        textPages.add(TextPage())
-                        durY = 0f
-                    }
-                }
-            }
-            val textLine = TextLine(isImage = true)
-            textLine.lineTop = durY + paddingTop
-            durY += height
-            textLine.lineBottom = durY + paddingTop
-            val (start, end) = if (visibleWidth > width) {
-                val adjustWidth = (visibleWidth - width) / 2f
-                Pair(adjustWidth, adjustWidth + width)
-            } else {
-                Pair(0f, width.toFloat())
-            }
-            textLine.addColumn(
-                ImageColumn(start = x + start, end = x + end, src = src)
-            )
-            textPages.last().addLine(textLine)
+            bookContent.effectiveReplaceRules,
+            hasBodyContent = hasBodyContent,
+            isTransient = !saveChapterData,
+        ).apply {
+            createLayout(scope, book, bookContent, saveChapterData)
         }
-        return durY + paragraphSpacing / 10f
-    }
 
-    /**
-     * 排版文字
-     */
-    private suspend fun setTypeText(
-        book: Book,
-        x: Int,
-        y: Float,
-        text: String,
-        textPages: ArrayList<TextPage>,
-        stringBuilder: StringBuilder,
-        textPaint: TextPaint,
-        textHeight: Float,
-        fontMetrics: FontMetrics,
-        isTitle: Boolean = false,
-        emptyContent: Boolean = false,
-        isVolumeTitle: Boolean = false,
-        srcList: LinkedList<String>? = null
-    ): Pair<Int, Float> {
-        var absStartX = x
-        val widthsArray = FloatArray(text.length)
-        val perfT0 = System.nanoTime()
-        val layout = if (ReadBookConfig.useZhLayout) {
-            ZhLayout(text, textPaint, visibleWidth, widthsArray)
-        } else {
-            measureTextWidthsCached(text, textPaint, widthsArray)
-            StaticLayout(text, textPaint, visibleWidth, Layout.Alignment.ALIGN_NORMAL, 0f, 0f, true)
-        }
-        val widthsList = widthsArray.asList()
-        var durY = when {
-            //标题y轴居中
-            emptyContent && textPages.size == 1 -> {
-                val textPage = textPages.last()
-                if (textPage.lineSize == 0) {
-                    val ty = (visibleHeight - layout.lineCount * textHeight) / 2
-                    if (ty > titleTopSpacing) ty else titleTopSpacing.toFloat()
-                } else {
-                    var textLayoutHeight = layout.lineCount * textHeight
-                    val fistLine = textPage.getLine(0)
-                    if (fistLine.lineTop < textLayoutHeight + titleTopSpacing) {
-                        textLayoutHeight = fistLine.lineTop - titleTopSpacing
-                    }
-                    textPage.lines.forEach {
-                        it.lineTop = it.lineTop - textLayoutHeight
-                        it.lineBase = it.lineBase - textLayoutHeight
-                        it.lineBottom = it.lineBottom - textLayoutHeight
-                    }
-                    y - textLayoutHeight
-                }
-            }
-
-            isTitle && textPages.size == 1 && textPages.last().lines.isEmpty() ->
-                y + titleTopSpacing
-
-            else -> y
-        }
-        for (lineIndex in 0 until layout.lineCount) {
-            val textLine = TextLine(isTitle = isTitle)
-            if (durY + textHeight > visibleHeight) {
-                val textPage = textPages.last()
-                if (doublePage && absStartX < viewWidth / 2) {
-                    textPage.leftLineSize = textPage.lineSize
-                    absStartX = viewWidth / 2 + paddingLeft
-                } else {
-                    //当前页面结束,设置各种值
-                    if (textPage.leftLineSize == 0) {
-                        textPage.leftLineSize = textPage.lineSize
-                    }
-                    textPage.text = stringBuilder.toString()
-                    textPage.height = durY
-                    //新建页面
-                    textPages.add(TextPage())
-                    stringBuilder.clear()
-                    absStartX = paddingLeft
-                }
-                durY = 0f
-            }
-            val lineStart = layout.getLineStart(lineIndex)
-            val lineEnd = layout.getLineEnd(lineIndex)
-            val words = text.substring(lineStart, lineEnd)
-            val textWidths = widthsList.subList(lineStart, lineEnd)
-            val desiredWidth = textWidths.sum()
-            when {
-                lineIndex == 0 && layout.lineCount > 1 && !isTitle -> {
-                    //第一行 非标题
-                    textLine.text = words
-                    addCharsToLineFirst(
-                        book, absStartX, textLine, words,
-                        textPaint, desiredWidth, textWidths, srcList
-                    )
-                }
-
-                lineIndex == layout.lineCount - 1 -> {
-                    //最后一行
-                    textLine.text = words
-                    textLine.isParagraphEnd = true
-                    //标题x轴居中
-                    val startX = if (
-                        isTitle &&
-                        (ReadBookConfig.isMiddleTitle || emptyContent || isVolumeTitle)
-                    ) {
-                        (visibleWidth - desiredWidth) / 2
-                    } else {
-                        0f
-                    }
-                    addCharsToLineNatural(
-                        book, absStartX, textLine, words, textPaint,
-                        startX, !isTitle && lineIndex == 0, textWidths, srcList
-                    )
-                }
-
-                else -> {
-                    if (
-                        isTitle &&
-                        (ReadBookConfig.isMiddleTitle || emptyContent || isVolumeTitle)
-                    ) {
-                        //标题居中
-                        val startX = (visibleWidth - desiredWidth) / 2
-                        addCharsToLineNatural(
-                            book, absStartX, textLine, words,
-                            textPaint, startX, false, textWidths, srcList
-                        )
-                    } else {
-                        //中间行
-                        textLine.text = words
-                        addCharsToLineMiddle(
-                            book, absStartX, textLine, words,
-                            textPaint, desiredWidth, 0f, textWidths, srcList
-                        )
-                    }
-                }
-            }
-            val sbLength = stringBuilder.length
-            stringBuilder.append(words)
-            if (textLine.isParagraphEnd) {
-                stringBuilder.append("\n")
-            }
-            val lastLine = textPages.last().lines.lastOrNull { it.paragraphNum > 0 }
-                ?: textPages.getOrNull(textPages.lastIndex - 1)?.lines?.lastOrNull { it.paragraphNum > 0 }
-            val paragraphNum = when {
-                lastLine == null -> 1
-                lastLine.isParagraphEnd -> lastLine.paragraphNum + 1
-                else -> lastLine.paragraphNum
-            }
-            textLine.paragraphNum = paragraphNum
-            textLine.chapterPosition =
-                (textPages.getOrNull(textPages.lastIndex - 1)?.lines?.lastOrNull()?.run {
-                    chapterPosition + charSize + if (isParagraphEnd) 1 else 0
-                } ?: 0) + sbLength
-            textLine.pagePosition = sbLength
-            textPages.last().addLine(textLine)
-            textLine.upTopBottom(durY, textHeight, fontMetrics)
-            durY += textHeight * lineSpacingExtra
-            textPages.last().height = durY
-        }
-        durY += textHeight * paragraphSpacing / 10f
-        return Pair(absStartX, durY)
-    }
-
-    /**
-     * 有缩进,两端对齐
-     */
-    private suspend fun addCharsToLineFirst(
-        book: Book,
-        absStartX: Int,
-        textLine: TextLine,
-        text: String,
-        textPaint: TextPaint,
-        /**自然排版长度**/
-        desiredWidth: Float,
-        textWidths: List<Float>,
-        srcList: LinkedList<String>?
-    ) {
-        var x = 0f
-        if (!ReadBookConfig.textFullJustify) {
-            addCharsToLineNatural(
-                book, absStartX, textLine, text, textPaint,
-                x, true, textWidths, srcList
-            )
-            return
-        }
-        val bodyIndent = ReadBookConfig.paragraphIndent
-        for (char in bodyIndent.toStringArray()) {
-            val x1 = x + indentCharWidth
-            textLine.addColumn(
-                TextColumn(
-                    charData = char,
-                    start = absStartX + x,
-                    end = absStartX + x1
-                )
-            )
-            x = x1
-            textLine.indentWidth = x
-        }
-        if (text.length > bodyIndent.length) {
-            val text1 = text.substring(bodyIndent.length, text.length)
-            val textWidths1 = textWidths.subList(bodyIndent.length, textWidths.size)
-            addCharsToLineMiddle(
-                book, absStartX, textLine, text1,
-                textPaint, desiredWidth, x, textWidths1, srcList
-            )
-        }
-    }
-
-    /**
-     * 无缩进,两端对齐
-     */
-    private suspend fun addCharsToLineMiddle(
-        book: Book,
-        absStartX: Int,
-        textLine: TextLine,
-        text: String,
-        textPaint: TextPaint,
-        /**自然排版长度**/
-        desiredWidth: Float,
-        /**起始x坐标**/
-        startX: Float,
-        textWidths: List<Float>,
-        srcList: LinkedList<String>?
-    ) {
-        if (!ReadBookConfig.textFullJustify) {
-            addCharsToLineNatural(
-                book, absStartX, textLine, text, textPaint,
-                startX, false, textWidths, srcList
-            )
-            return
-        }
-        val residualWidth = visibleWidth - desiredWidth
-        val spaceSize = text.count { it == ' ' }
-        // 同 addCharsToLineNatural：图片必须在逐字循环外预缓存，
-        // 让 addCharToLine 保持非 suspend，避免十万次协程状态机调用。
-        srcList?.forEach { runCatching { ImageProvider.cacheImage(book, it, ReadBook.bookSource) } }
-        val (words, widths) = getStringArrayAndTextWidths(text, textWidths, textPaint)
-        if (spaceSize > 1) {
-            val d = residualWidth / spaceSize
-            var x = startX
-            words.forEachIndexed { index, char ->
-                val cw = widths[index]
-                val x1 = if (char == " ") {
-                    if (index != words.lastIndex) (x + cw + d) else (x + cw)
-                } else {
-                    (x + cw)
-                }
-                addCharToLine(
-                    book, absStartX, textLine, char,
-                    x, x1, index + 1 == words.size, srcList
-                )
-                x = x1
-            }
-        } else {
-            val gapCount: Int = words.lastIndex
-            val d = residualWidth / gapCount
-            var x = startX
-            words.forEachIndexed { index, char ->
-                val cw = widths[index]
-                val x1 = if (index != words.lastIndex) (x + cw + d) else (x + cw)
-                addCharToLine(
-                    book, absStartX, textLine, char,
-                    x, x1, index + 1 == words.size, srcList
-                )
-                x = x1
-            }
-        }
-        exceed(absStartX, textLine, words)
-    }
-
-    /**
-     * 自然排列
-     */
-    private suspend fun addCharsToLineNatural(
-        book: Book,
-        absStartX: Int,
-        textLine: TextLine,
-        text: String,
-        textPaint: TextPaint,
-        startX: Float,
-        hasIndent: Boolean,
-        textWidths: List<Float>,
-        srcList: LinkedList<String>?
-    ) {
-        val indentLength = ReadBookConfig.paragraphIndent.length
-        var x = startX
-        // 图片在逐字循环外一次性预缓存：cacheImage 内部是 withContext(IO)，
-        // 若放在 addCharToLine 里就迫使整个逐字循环走协程状态机（一章十万次）。
-        srcList?.forEach { runCatching { ImageProvider.cacheImage(book, it, ReadBook.bookSource) } }
-        val (words, widths) = getStringArrayAndTextWidths(text, textWidths, textPaint)
-        words.forEachIndexed { index, char ->
-            val cw = widths[index]
-            val x1 = x + cw
-            addCharToLine(book, absStartX, textLine, char, x, x1, index + 1 == words.size, srcList)
-            x = x1
-            if (hasIndent && index == indentLength - 1) {
-                textLine.indentWidth = x
-            }
-        }
-        exceed(absStartX, textLine, words)
-    }
-
-    fun getStringArrayAndTextWidths(
-        text: String,
-        textWidths: List<Float>,
-        textPaint: TextPaint
-    ): Pair<List<String>, List<Float>> {
-        val charArray = text.toCharArray()
-        val strList = ArrayList<String>(charArray.size)
-        val textWidthList = ArrayList<Float>(charArray.size)
-        val lastIndex = charArray.lastIndex
-        for (i in textWidths.indices) {
-            if (charArray[i].isLowSurrogate()) {
-                continue
-            }
-            // 逐字符 toString() 会为每个字新建 String：一章 80 段、每段数百字，
-            // 等于数万个小对象，是排版耗时与 GC 抖动的主要来源。
-            // 这里按字符缓存 String，汉字集合有限（常用字约 3500），命中率很高。
-            val char = if (i + 1 <= lastIndex && charArray[i + 1].isLowSurrogate()) {
-                String(charArray, i, 2)
-            } else {
-                charStringCache.getOrPut(charArray[i]) { charArray[i].toString() }
-            }
-            val w = textWidths[i]
-            if (w == 0f && textWidthList.size > 0) {
-                textWidthList[textWidthList.lastIndex] = textPaint.measureText(strList.last())
-                textWidthList.add(textPaint.measureText(char))
-            } else {
-                textWidthList.add(w)
-            }
-            strList.add(char)
-        }
-        return strList to textWidthList
-    }
-
-    /**
-     * 添加字符。
-     *
-     * 注意：本函数必须是普通函数（非 suspend）。它在逐字循环里被调用，
-     * 一章十万次；图片缓存已在循环外预完成，这里不再有挂起点，
-     * 保持普通函数可避免每次调用都进协程状态机。
-     */
-    private fun addCharToLine(
-        book: Book,
-        absStartX: Int,
-        textLine: TextLine,
-        char: String,
-        xStart: Float,
-        xEnd: Float,
-        isLineEnd: Boolean,
-        srcList: LinkedList<String>?
-    ) {
-        val column = when {
-            srcList != null && char == srcReplaceChar -> {
-                val src = srcList.removeFirst()
-                ImageColumn(
-                    start = absStartX + xStart,
-                    end = absStartX + xEnd,
-                    src = src
-                )
-            }
-
-            isLineEnd && char == reviewChar -> {
-                ReviewColumn(
-                    start = absStartX + xStart,
-                    end = absStartX + xEnd,
-                    count = 100
-                )
-            }
-
-            else -> {
-                TextColumn(
-                    start = absStartX + xStart,
-                    end = absStartX + xEnd,
-                    charData = char
-                )
-            }
-        }
-        textLine.addColumn(column)
-    }
-
-    /**
-     * 超出边界处理
-     */
-    private fun exceed(absStartX: Int, textLine: TextLine, words: List<String>) {
-        val visibleEnd = absStartX + visibleWidth
-        val endX = textLine.columns.lastOrNull()?.end ?: return
-        if (endX > visibleEnd) {
-            val cc = (endX - visibleEnd) / words.size
-            for (i in 0..words.lastIndex) {
-                textLine.getColumnReverseAt(i).let {
-                    val py = cc * (words.size - i)
-                    it.start = it.start - py
-                    it.end = it.end - py
-                }
-            }
-        }
+        return textChapter
     }
 
     /**
@@ -802,92 +290,468 @@ object ChapterProvider {
      */
     fun upStyle() {
         typeface = getTypeface(ReadBookConfig.textFont)
-        getPaints(typeface).let {
+        val titleTypeface = if (ReadBookConfig.resolvedTitleFont == ReadBookConfig.textFont) {
+            typeface
+        } else {
+            getTypeface(ReadBookConfig.resolvedTitleFont, typeface) {
+                ReadBookConfig.titleFont = ""
+            }
+        }
+        getPaints(titleTypeface, typeface).let {
             titlePaint = it.first
             contentPaint = it.second
-            reviewPaint.color = contentPaint.color
-            reviewPaint.textSize = contentPaint.textSize * 0.45f
-            reviewPaint.textAlign = Paint.Align.CENTER
+            titleNumberPaint = TextPaint(titlePaint).apply {
+                color = ReadBookConfig.titleNumberTextColor
+                textSize = (ReadBookConfig.textSize + ReadBookConfig.titleNumberSize)
+                    .toFloat().spToPx()
+            }
         }
+        reviewPaint.color = ReadBookConfig.reviewIconColor.takeIf { it != 0 }
+            ?: if (AppConfig.isNightTheme) {
+                ColorUtils.lightenColor(contentPaint.color)
+            } else {
+                ColorUtils.darkenColor(contentPaint.color)
+            }
+        reviewPaint.textSize = contentPaint.textSize * 0.45f
+        reviewPaint.textAlign = Paint.Align.CENTER
+        reviewPaint.isAntiAlias = true
         //间距
         lineSpacingExtra = ReadBookConfig.lineSpacingExtra / 10f
+        titleLineSpacingExtra =
+            (100 + ReadBookConfig.titleLineSpacingExtra.coerceIn(-20, 30)) / 100f
         paragraphSpacing = ReadBookConfig.paragraphSpacing
         titleTopSpacing = ReadBookConfig.titleTopSpacing.dpToPx()
         titleBottomSpacing = ReadBookConfig.titleBottomSpacing.dpToPx()
         val bodyIndent = ReadBookConfig.paragraphIndent
-        indentCharWidth = StaticLayout.getDesiredWidth(bodyIndent, contentPaint) / bodyIndent.length
+        indentCharWidth = if (bodyIndent.isNotEmpty()) {
+            var indentWidth = StaticLayout.getDesiredWidth(bodyIndent, contentPaint)
+            if (Build.VERSION.SDK_INT >= 35) {
+                indentWidth += contentPaint.letterSpacing * contentPaint.textSize
+            }
+            indentWidth / bodyIndent.length
+        } else {
+            0f
+        }
         titlePaintTextHeight = titlePaint.textHeight
+        titleNumberPaintTextHeight = titleNumberPaint.textHeight
         contentPaintTextHeight = contentPaint.textHeight
         titlePaintFontMetrics = titlePaint.fontMetrics
+        titleNumberPaintFontMetrics = titleNumberPaint.fontMetrics
         contentPaintFontMetrics = contentPaint.fontMetrics
         upLayout()
     }
 
-    private fun getTypeface(fontPath: String): Typeface? {
-        return kotlin.runCatching {
-            when {
-                fontPath.isContentScheme() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
-                    appCtx.contentResolver
-                        .openFileDescriptor(Uri.parse(fontPath), "r")!!
-                        .use {
-                            Typeface.Builder(it.fileDescriptor).build()
-                        }
-                }
-
-                fontPath.isContentScheme() -> {
-                    Typeface.createFromFile(RealPathUtil.getPath(appCtx, Uri.parse(fontPath)))
-                }
-
-                fontPath.isNotEmpty() -> Typeface.createFromFile(fontPath)
-                else -> when (AppConfig.systemTypefaces) {
-                    1 -> Typeface.SERIF
-                    2 -> Typeface.MONOSPACE
-                    else -> Typeface.SANS_SERIF
-                }
-            }
-        }.getOrElse {
-            ReadBookConfig.textFont = ""
-            ReadBookConfig.save()
-            Typeface.SANS_SERIF
-        } ?: Typeface.DEFAULT
+    fun setReviewProviders(
+        countProvider: ((Int, Int) -> Int)?,
+        keyProvider: ((Int, Int) -> String?)?,
+        chapterIndex: Int? = ReadBook.durChapterIndex,
+    ) {
+        synchronized(reviewColumnLock) {
+            reviewCountProvider = countProvider
+            reviewKeyProvider = keyProvider
+            reviewProviderChapterIndex = chapterIndex.takeIf { countProvider != null }
+            refreshReviewColumnsLocked()
+        }
     }
 
-    private fun getPaints(typeface: Typeface?): Pair<TextPaint, TextPaint> {
-        // 字体统一处理
-        val bold = Typeface.create(typeface, Typeface.BOLD)
-        val normal = Typeface.create(typeface, Typeface.NORMAL)
-        val (titleFont, textFont) = when (ReadBookConfig.textBold) {
+    fun hasReviewCountProvider(chapterIndex: Int): Boolean {
+        return reviewCountProvider != null && reviewProviderChapterIndex == chapterIndex
+    }
+
+    fun clearReviewProviders() {
+        setReviewProviders(null, null, null)
+    }
+
+    fun setReviewCountProvider(provider: ((Int) -> Int)?) {
+        val wrappedProvider = provider?.let { count ->
+            { _: Int, reviewId: Int -> count(reviewId) }
+        }
+        setReviewProviders(wrappedProvider, reviewKeyProvider)
+    }
+
+    fun setReviewKeyProvider(provider: ((Int) -> String?)?) {
+        val wrappedProvider = provider?.let { key ->
+            { _: Int, reviewId: Int -> key(reviewId) }
+        }
+        setReviewProviders(reviewCountProvider, wrappedProvider)
+    }
+
+    fun getReviewKeyById(
+        reviewId: Int,
+        chapterIndex: Int = ReadBook.durChapterIndex,
+    ): String? {
+        return reviewKeyProvider?.invoke(chapterIndex, reviewId)?.takeIf { it.isNotBlank() }
+    }
+
+    fun refreshReviewColumns() {
+        synchronized(reviewColumnLock) {
+            refreshReviewColumnsLocked()
+        }
+    }
+
+    fun refreshReviewColumnsForStyleChange() {
+        refreshReviewColumns()
+    }
+
+    private fun refreshReviewColumnsLocked() {
+        refreshReviewColumnsLocked(ReadBook.prevTextChapter)
+        refreshReviewColumnsLocked(ReadBook.curTextChapter)
+        refreshReviewColumnsLocked(ReadBook.nextTextChapter)
+    }
+
+    private fun refreshReviewColumnsLocked(textChapter: TextChapter?) {
+        textChapter ?: return
+        val chapterIndex = textChapter.chapter.index
+        textChapter.pages.forEach { page ->
+            refreshReviewColumnsLocked(page, chapterIndex)
+        }
+    }
+
+    internal fun refreshReviewColumns(textPage: TextPage, chapterIndex: Int) {
+        synchronized(reviewColumnLock) {
+            refreshReviewColumnsLocked(textPage, chapterIndex)
+        }
+    }
+
+    private fun refreshReviewColumnsLocked(textPage: TextPage, chapterIndex: Int) {
+        val titleHasReview = getReviewCount(
+            paragraphNum = 0,
+            isTitle = true,
+            chapterIndex = chapterIndex,
+        ) > 0
+        textPage.lines.forEach { line ->
+            val count = getReviewCount(
+                paragraphNum = line.paragraphNum,
+                isTitle = line.isReviewTitle,
+                titleOffset = line.reviewTitleOffset,
+                chapterIndex = chapterIndex,
+            )
+            val shouldShow = count > 0 && line.isParagraphEnd
+            var changed = updateReviewTrailingInset(line, titleHasReview)
+            if (!shouldShow) {
+                changed = line.removeColumns { it is ReviewColumn } || changed
+            } else {
+                val reviewColumn =
+                    line.columns.firstOrNull { it is ReviewColumn } as? ReviewColumn
+                if (reviewColumn == null) {
+                    appendReviewColumnIfNeeded(line, chapterIndex = chapterIndex)
+                    changed = true
+                } else {
+                    if (reviewColumn.count != count) {
+                        reviewColumn.count = count
+                        changed = true
+                    }
+                    if (updateReviewColumnLayout(reviewColumn, line)) {
+                        changed = true
+                    }
+                }
+            }
+            if (changed) line.invalidate()
+        }
+    }
+
+    private fun updateReviewTrailingInset(textLine: TextLine, applied: Boolean): Boolean {
+        val trailingPadding = textLine.reviewTrailingPadding ?: return false
+        val nextInset = ReviewColumnGeometry.trailingInset(
+            getReviewWidth(true),
+            trailingPadding,
+            1.dpToPx().toFloat(),
+        )
+        val delta = ReviewColumnGeometry.trailingShift(
+            textLine.reviewTrailingInset,
+            textLine.isReviewTrailingInsetApplied,
+            nextInset,
+            applied,
+        )
+        textLine.reviewTrailingInset = nextInset
+        textLine.isReviewTrailingInsetApplied = applied
+        if (delta == 0f) return false
+        textLine.columns.filterNot { it is ReviewColumn }.forEach { column ->
+            column.start += delta
+            column.end += delta
+        }
+        textLine.startX += delta
+        return true
+    }
+
+    fun getReviewCount(
+        paragraphNum: Int,
+        isTitle: Boolean = false,
+        titleOffset: Int = reviewTitleOffset,
+        chapterIndex: Int = ReadBook.durChapterIndex,
+    ): Int {
+        val provider = reviewCountProvider ?: return 0
+        if (isTitle) {
+            val titleCount = provider(chapterIndex, -1)
+            if (titleCount > 0) return titleCount
+        }
+        val reviewId = paragraphNum - titleOffset
+        if (reviewId <= 0) return 0
+        return provider(chapterIndex, reviewId)
+    }
+
+    fun appendReviewColumnIfNeeded(
+        textLine: TextLine,
+        titleOffset: Int? = null,
+        chapterIndex: Int = ReadBook.durChapterIndex,
+    ) {
+        if (textLine.columns.any { it is ReviewColumn }) return
+        val count = getReviewCount(
+            paragraphNum = textLine.paragraphNum,
+            isTitle = textLine.isReviewTitle,
+            titleOffset = titleOffset ?: textLine.reviewTitleOffset,
+            chapterIndex = chapterIndex,
+        )
+        if (count <= 0) return
+        val reviewColumn = ReviewColumn(start = 0f, end = 0f, count = count)
+        updateReviewColumnLayout(reviewColumn, textLine)
+        textLine.addColumn(reviewColumn)
+    }
+
+    private fun updateReviewColumnLayout(
+        reviewColumn: ReviewColumn,
+        textLine: TextLine,
+    ): Boolean {
+        val width = if (textLine.highlightReviewGap != null) textLine.highlightReviewWidth
+            else getReviewWidth(textLine.isReviewTitle)
+        val textEnd = textLine.columns.lastOrNull { it !is ReviewColumn }?.end
+            ?: textLine.lineEnd
+        val start = textLine.highlightReviewGap?.let { textEnd + it } ?: ReviewColumnGeometry.start(
+            textEnd = textEnd,
+            width = width,
+            viewWidth = viewWidth,
+            isDoublePage = doublePage,
+            isLeftLine = textLine.isLeftLine,
+            edgeInset = 1.dpToPx().toFloat(),
+        )
+        val end = start + width
+        if (reviewColumn.start == start && reviewColumn.end == end) return false
+        reviewColumn.start = start
+        reviewColumn.end = end
+        return true
+    }
+
+    fun getReviewWidth(isTitle: Boolean): Float {
+        val defaultWidth = getReviewHeight(isTitle) * 0.9f
+        val aspectRatio = getReviewIconAspectRatio()
+            ?.takeIf(::isReviewIconAspectRatioSupported)
+            ?: 1f
+        val width = defaultWidth * aspectRatio
+        val maxWidth = visibleWidth * reviewIconMaxPageWidthRatio
+        return if (maxWidth > 0f) minOf(width, maxWidth) else width
+    }
+
+    fun isReviewIconAspectRatioSupported(aspectRatio: Float): Boolean {
+        return aspectRatio > 0f && aspectRatio <= reviewIconMaxAspectRatio
+    }
+
+    fun getReviewHeight(isTitle: Boolean): Float {
+        val textSize = if (isTitle) titlePaint.textSize else contentPaint.textSize
+        return textSize * ReadBookConfig.reviewIconScale.coerceIn(50, 200) / 100f
+    }
+
+    fun getReviewCountText(count: Int): String {
+        return if (count > 999) "999" else count.toString()
+    }
+
+    fun clearReviewIconCache() = synchronized(reviewIconLock) {
+        lastReviewIconTemplate = null
+        invalidReviewIconTemplate = null
+        lastReviewIconAspectTemplate = null
+        reviewIconAspectRatio = null
+        reviewIconBitmapCache.evictAll()
+    }
+
+    private fun getReviewIconAspectRatio(): Float? = synchronized(reviewIconLock) {
+        val template = ReadBookConfig.reviewIconSvg.trim()
+        if (template.isBlank()) {
+            lastReviewIconAspectTemplate = null
+            reviewIconAspectRatio = null
+            return@synchronized null
+        }
+        if (lastReviewIconAspectTemplate != template) {
+            lastReviewIconAspectTemplate = template
+            reviewIconAspectRatio = SvgUtils.getAspectRatioFromSvgText(
+                template.replace(reviewIconPlaceholder, "88")
+            )
+        }
+        reviewIconAspectRatio
+    }
+
+    fun getReviewIconBitmap(count: Int, widthPx: Int, heightPx: Int): Bitmap? =
+        synchronized(reviewIconLock) {
+            if (count <= 0 || widthPx <= 0 || heightPx <= 0) return@synchronized null
+            val template = ReadBookConfig.reviewIconSvg.trim()
+            if (template.isBlank()) {
+                if (lastReviewIconTemplate != null) clearReviewIconCache()
+                return@synchronized null
+            }
+            if (lastReviewIconTemplate != template) {
+                reviewIconBitmapCache.evictAll()
+                invalidReviewIconTemplate = null
+                lastReviewIconTemplate = template
+            }
+            val aspectRatio = getReviewIconAspectRatio()
+            if (aspectRatio == null || !isReviewIconAspectRatioSupported(aspectRatio)) {
+                invalidReviewIconTemplate = template
+                return@synchronized null
+            }
+            if (invalidReviewIconTemplate == template) return@synchronized null
+            val countText = getReviewCountText(count)
+            val cacheKey = ReviewIconCacheKey(countText, widthPx, heightPx)
+            reviewIconBitmapCache.get(cacheKey)?.let { return@synchronized it }
+            val bitmap = SvgUtils.createBitmapFromSvgText(
+                template.replace(reviewIconPlaceholder, countText),
+                widthPx,
+                heightPx,
+            )
+            if (bitmap == null) {
+                invalidReviewIconTemplate = template
+                return@synchronized null
+            }
+            reviewIconBitmapCache.put(cacheKey, bitmap)
+            bitmap
+        }
+
+    private fun getTypeface(
+        fontPath: String,
+        fallback: Typeface? = null,
+        onInvalid: () -> Unit = { ReadBookConfig.textFont = "" },
+    ): Typeface? {
+        val fallbackTypeface = fallback ?: when (AppConfig.systemTypefaces) {
+            1 -> Typeface.SERIF
+            2 -> Typeface.MONOSPACE
+            else -> Typeface.SANS_SERIF
+        }
+        return kotlin.runCatching {
+            when {
+                fontPath.isNotEmpty() -> loadTypeface(fontPath)
+                else -> fallbackTypeface
+            }
+        }.getOrElse {
+            onInvalid()
+            ReadBookConfig.save()
+            fallbackTypeface
+        } ?: fallbackTypeface
+    }
+
+    private fun loadTypeface(fontPath: String): Typeface? = when {
+        fontPath.isContentScheme() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> {
+            appCtx.contentResolver.openFileDescriptor(fontPath.toUri(), "r")!!.use {
+                Typeface.Builder(it.fileDescriptor).build()
+            }
+        }
+
+        fontPath.isContentScheme() -> {
+            Typeface.createFromFile(RealPathUtil.getPath(appCtx, fontPath.toUri()))
+        }
+
+        else -> Typeface.createFromFile(fontPath)
+    }
+
+    private data class TypefaceResult(val typeface: Typeface?)
+
+    private val highlightTypefaceCache = object : LruCache<String, TypefaceResult>(8) {
+        override fun create(key: String): TypefaceResult {
+            return TypefaceResult(kotlin.runCatching { loadTypeface(key) }.getOrNull())
+        }
+    }
+
+    internal fun getHighlightTypeface(fontPath: String): Typeface? {
+        if (fontPath.isEmpty()) return null
+        return highlightTypefaceCache[fontPath]?.typeface
+    }
+
+    internal fun invalidateHighlightTypeface(fontPath: String) {
+        if (fontPath.isNotEmpty()) highlightTypefaceCache.remove(fontPath)
+    }
+
+    /**
+     * 无极字重：正数用 FILL_AND_STROKE 加粗（连续），负数用 STROKE 描边变细。
+     * 单位 0.1%：+100 = 10%（strokeWidth 约 0.5px），-100 = 10%（描边变细）。
+     */
+    /**
+     * 只改字重、不重排：TextLine.textPaint 每次绘制都从全局取，
+     * 所以改完 paint 属性后让视图 invalidate 就能实时看到正文变化（Eink 不闪）。
+     */
+    fun previewTextWeight(weight: Int) {
+        ReadBookConfig.textWeight = weight
+        applyWeightOffset(contentPaint)
+        applyWeightOffset(titlePaint)
+    }
+    private fun applyWeightOffset(paint: TextPaint) {
+        val offset = ReadBookConfig.textWeight
+        if (offset > 0) {
+            // 只做加粗：FILL_AND_STROKE 描边叠加，1% 步进连续可调（+10% ≈ 0.6px）
+            paint.style = Paint.Style.FILL_AND_STROKE
+            paint.strokeWidth = offset * 0.006f
+            paint.textScaleX = 1f
+        } else {
+            paint.style = Paint.Style.FILL
+            paint.strokeWidth = 0f
+            paint.textScaleX = 1f
+        }
+    }
+
+    private fun getPaints(        titleTypeface: Typeface?,
+        textTypeface: Typeface?,
+    ): Pair<TextPaint, TextPaint> {
+        val titleBold = Typeface.create(titleTypeface, Typeface.BOLD)
+        val titleNormal = Typeface.create(titleTypeface, Typeface.NORMAL)
+        val textBold = Typeface.create(textTypeface, Typeface.BOLD)
+        val textNormal = Typeface.create(textTypeface, Typeface.NORMAL)
+        val (legacyTitleFont, textFont) = when (ReadBookConfig.textBold) {
             1 -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-                    Pair(Typeface.create(typeface, 900, false), bold)
+                    Pair(Typeface.create(titleTypeface, 900, false), textBold)
                 else
-                    Pair(bold, bold)
+                    Pair(titleBold, textBold)
             }
 
             2 -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-                    Pair(normal, Typeface.create(typeface, 300, false))
+                    Pair(titleNormal, Typeface.create(textTypeface, 300, false))
                 else
-                    Pair(normal, normal)
+                    Pair(titleNormal, textNormal)
             }
 
-            else -> Pair(bold, normal)
+            else -> Pair(titleBold, textNormal)
+        }
+        val titleFont = when (ReadBookConfig.titleBold) {
+            0 -> titleNormal
+            1 -> titleBold
+            2 -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                Typeface.create(titleTypeface, 300, false)
+            } else {
+                titleNormal
+            }
+            else -> legacyTitleFont
         }
 
         //标题
         val tPaint = TextPaint()
-        tPaint.color = ReadBookConfig.textColor
+        tPaint.color = ReadBookConfig.titleTextColor
         tPaint.letterSpacing = ReadBookConfig.letterSpacing
         tPaint.typeface = titleFont
         tPaint.textSize = with(ReadBookConfig) { textSize + titleSize }.toFloat().spToPx()
-        tPaint.isAntiAlias = true
+        // Eink：抗锯齿会让窄笔画边缘发灰，交给设置项控制（默认关闭 → 字更实）
+        tPaint.isAntiAlias = AppConfig.useAntiAlias
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q && AppConfig.optimizeRender) {
+            tPaint.isLinearText = true
+        }
         //正文
         val cPaint = TextPaint()
         cPaint.color = ReadBookConfig.textColor
         cPaint.letterSpacing = ReadBookConfig.letterSpacing
         cPaint.typeface = textFont
         cPaint.textSize = ReadBookConfig.textSize.toFloat().spToPx()
-        cPaint.isAntiAlias = true
+        // Eink：同标题，跟随「抗锯齿」开关
+        cPaint.isAntiAlias = AppConfig.useAntiAlias
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q && AppConfig.optimizeRender) {
+            cPaint.isLinearText = true
+        }
+        applyWeightOffset(cPaint)
+        applyWeightOffset(tPaint)
         return Pair(tPaint, cPaint)
     }
 
@@ -895,12 +759,29 @@ object ChapterProvider {
      * 更新View尺寸
      */
     fun upViewSize(width: Int, height: Int) {
-        if (width > 0 && height > 0 && (width != viewWidth || height != viewHeight)) {
-            viewWidth = width
-            viewHeight = height
-            upLayout()
-            postEvent(EventBus.UP_CONFIG, true)
+        if (width <= 0 || height <= 0) {
+            return
         }
+        if (width != viewWidth || height != viewHeight) {
+            if (width == viewWidth) {
+                upViewSizeRunnable = handler.postDelayed(300) {
+                    upViewSizeRunnable = null
+                    notifyViewSizeChange(width, height)
+                }
+            } else {
+                notifyViewSizeChange(width, height)
+            }
+        } else if (upViewSizeRunnable != null) {
+            handler.removeCallbacks(upViewSizeRunnable!!)
+            upViewSizeRunnable = null
+        }
+    }
+
+    private fun notifyViewSizeChange(width: Int, height: Int) {
+        viewWidth = width
+        viewHeight = height
+        upLayout()
+        postEvent(EventBus.UP_CONFIG, arrayListOf(5))
     }
 
     /**
@@ -921,21 +802,52 @@ object ChapterProvider {
             }
         }
 
-        if (viewWidth > 0 && viewHeight > 0) {
-            paddingLeft = ReadBookConfig.paddingLeft.dpToPx()
-            paddingTop = ReadBookConfig.paddingTop.dpToPx()
-            paddingRight = ReadBookConfig.paddingRight.dpToPx()
-            paddingBottom = ReadBookConfig.paddingBottom.dpToPx()
-            visibleWidth = if (doublePage) {
-                viewWidth / 2 - paddingLeft - paddingRight
-            } else {
-                viewWidth - paddingLeft - paddingRight
-            }
-            //留1dp画最后一行下划线
-            visibleHeight = viewHeight - paddingTop - paddingBottom
-            visibleRight = viewWidth - paddingRight
-            visibleBottom = paddingTop + visibleHeight
+        if (viewWidth <= 0 || viewHeight <= 0) {
+            return
         }
+
+        paddingLeft = ReadBookConfig.paddingLeft.dpToPx()
+        paddingTop = ReadBookConfig.paddingTop.dpToPx()
+        paddingRight = ReadBookConfig.paddingRight.dpToPx()
+        paddingBottom = ReadBookConfig.paddingBottom.dpToPx()
+        visibleWidth = if (doublePage) {
+            viewWidth / 2 - paddingLeft - paddingRight
+        } else {
+            viewWidth - paddingLeft - paddingRight
+        }
+        //留1dp画最后一行下划线
+        visibleHeight = viewHeight - paddingTop - paddingBottom
+        visibleRight = viewWidth - paddingRight
+        visibleBottom = paddingTop + visibleHeight
+
+        if (paddingLeft >= visibleRight || paddingTop >= visibleBottom) {
+            AppLog.put("边距设置过大，请重新设置", toast = true)
+            setFallbackLayout()
+        }
+
+        visibleRect.set( //留余，让溢出时也显示
+            paddingLeft.toFloat() - 10,
+            paddingTop.toFloat() - 10,
+            viewWidth.toFloat(),
+            visibleBottom.toFloat() + 10f.dpToPx() //下划线最远10dp
+        )
+
+    }
+
+    private fun setFallbackLayout() {
+        paddingLeft = 20.dpToPx()
+        paddingTop = 5.dpToPx()
+        paddingRight = 20.dpToPx()
+        paddingBottom = 5.dpToPx()
+        visibleWidth = if (doublePage) {
+            viewWidth / 2 - paddingLeft - paddingRight
+        } else {
+            viewWidth - paddingLeft - paddingRight
+        }
+        //留1dp画最后一行下划线
+        visibleHeight = viewHeight - paddingTop - paddingBottom
+        visibleRight = viewWidth - paddingRight
+        visibleBottom = paddingTop + visibleHeight
     }
 
 }

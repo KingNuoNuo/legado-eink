@@ -1,6 +1,7 @@
 package io.legado.app.data.entities
 
 import cn.hutool.crypto.symmetric.AES
+import com.script.ScriptBindings
 import com.script.SimpleBindings
 import com.script.rhino.RhinoScriptEngine
 import io.legado.app.constant.AppConst
@@ -13,7 +14,7 @@ import io.legado.app.help.http.CookieStore
 import io.legado.app.model.SharedJsScope
 import io.legado.app.utils.*
 import org.intellij.lang.annotations.Language
-import org.mozilla.javascript.Scriptable
+import org.htmlunit.corejs.javascript.Scriptable
 
 /**
  * 可在js里调用,source.xxx()
@@ -238,12 +239,12 @@ interface BaseSource : JsExtensions {
         val context = RhinoScriptEngine.getScriptContext(bindings)
         val scope = RhinoScriptEngine.getRuntimeScope(context)
         getShareScope()?.let {
-            scope.prototype = it
+            scope.chainTo(it)
         }
         return RhinoScriptEngine.eval(jsStr, scope)
     }
 
-    fun getShareScope(): Scriptable? {
+    fun getShareScope(): ScriptBindings? {
         return SharedJsScope.getScope(jsLib)
     }
 }

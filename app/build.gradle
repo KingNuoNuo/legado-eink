@@ -12,7 +12,7 @@ static def releaseTime() {
 
 // Eink阅读：面向 Android 7.0+（API 24+），分 armv7 / arm64 两个产物
 def appName = "EinkReader"
-def version = "0.1"
+def version = "0.99"
 // 通过 -PtargetAbi=armv7 / arm64 切换产物；不传则两个 ABI 都打（约 2 倍体积）
 def targetAbi = (project.findProperty("targetAbi") ?: "all").toString()
 // Android Go / 低内存 32 位设备专用轻量产物：-PgoMode=true
@@ -62,11 +62,13 @@ android {
     defaultConfig {
         // 独立包名 com.eink.yuedu：可与官方「阅读」共存安装
         applicationId "com.eink.yuedu"
-        minSdk 24
+        minSdk 26
         targetSdk 33
-        versionCode 2061802
+        versionCode 2061803
         versionName version
         multiDexEnabled true
+        // 只保留中文（含 zh-HK/zh-TW）与英文资源，剥离 es/ja/pt/vi 等翻译以压缩包体
+        resConfigs "zh", "en"
         manifestPlaceholders.put("qrLaunchMode", qrCamera ? "singleTask" : "standard")
         manifestPlaceholders.put("qrTheme", qrCamera ? "@style/AppTheme.Light" : "@style/TodayTheme")
         ndk {
@@ -250,7 +252,7 @@ dependencies {
     implementation(project(path: ':modules:book'))
 
     //JS rhino
-    implementation(project(path: ':modules:rhino1.7.3'))
+    implementation(project(path: ':modules:rhino'))
 
     //网络
     implementation('com.squareup.okhttp3:okhttp:4.11.0')

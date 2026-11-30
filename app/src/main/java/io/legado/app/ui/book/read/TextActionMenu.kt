@@ -41,6 +41,7 @@ class TextActionMenu(private val context: Context, private val callBack: CallBac
         contentView = binding.root
 
         isTouchable = true
+        // 保持原版：不抢焦点（focusable 会让 ReadView 丢焦点、选择被 cancel，菜单与选区脱节）
         isOutsideTouchable = false
         isFocusable = false
 

@@ -36,6 +36,7 @@ object AppPattern {
     /**
      * 换行
      */
+    val noWordCountRegex = Regex("[\\s\\u200B-\\u200F\\uFEFF]")
     val rnRegex = Regex("[\\r\\n]")
 
     /**

@@ -25,6 +25,8 @@ class RefreshProgressBar @JvmOverloads constructor(
     var secondColor = -0x3e3e3f
     var fontColor = -0xc9c9ca
     var speed = 2
+    /** 墨水屏高对比模式：加粗黑底 + 白色滚动段，加载状态在 e-ink 上清晰可见 */
+    var einkMode = false
     var secondFinalProgress = 0
         private set
     private var paint: Paint = Paint()
@@ -63,13 +65,21 @@ class RefreshProgressBar @JvmOverloads constructor(
         bgColor = a.getColor(R.styleable.RefreshProgressBar_bg_color, bgColor)
         secondColor = a.getColor(R.styleable.RefreshProgressBar_second_color, secondColor)
         fontColor = a.getColor(R.styleable.RefreshProgressBar_font_color, fontColor)
+        einkMode = a.getBoolean(R.styleable.RefreshProgressBar_eink_mode, false)
+        if (einkMode) {
+            //高对比：黑底 + 白色滚动段，速度放慢便于看清
+            bgColor = 0xFF000000.toInt()
+            secondColor = 0xFFFFFFFF.toInt()
+            speed = 6
+        }
         a.recycle()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        paint.color = bgColor
+        //墨水屏模式：未加载时用纸白底，避免顶部常驻一条黑线
+        paint.color = if (einkMode && !isAutoLoading) 0xFFFFFFFF.toInt() else bgColor
         bgRect.set(0, 0, measuredWidth, measuredHeight)
         canvas.drawRect(bgRect, paint)
 
@@ -79,14 +89,23 @@ class RefreshProgressBar @JvmOverloads constructor(
                 secondDur = secondMaxProgress
             }
             paint.color = secondColor
-            val tempW =
-                (measuredWidth.toFloat() * 1.0f * (secondDur * 1.0f / secondMaxProgress)).toInt()
-            secondRect.set(
-                measuredWidth / 2 - tempW / 2,
-                0,
-                measuredWidth / 2 + tempW / 2,
-                measuredHeight
-            )
+            if (einkMode) {
+                //固定较宽的白色段，位置随进度左右移动，墨水屏上更容易看清
+                val segW = (measuredWidth * 0.28f).toInt().coerceAtLeast(24)
+                val maxLeft = measuredWidth - segW
+                val left = (maxLeft.toFloat() * secondDur / secondMaxProgress).toInt()
+                    .coerceIn(0, maxLeft)
+                secondRect.set(left, 0, left + segW, measuredHeight)
+            } else {
+                val tempW =
+                    (measuredWidth.toFloat() * 1.0f * (secondDur * 1.0f / secondMaxProgress)).toInt()
+                secondRect.set(
+                    measuredWidth / 2 - tempW / 2,
+                    0,
+                    measuredWidth / 2 + tempW / 2,
+                    measuredHeight
+                )
+            }
             canvas.drawRect(secondRect, paint)
         }
 

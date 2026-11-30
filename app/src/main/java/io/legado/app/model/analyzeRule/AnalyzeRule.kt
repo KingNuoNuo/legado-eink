@@ -14,7 +14,7 @@ import io.legado.app.utils.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.apache.commons.text.StringEscapeUtils
-import org.mozilla.javascript.NativeObject
+import org.htmlunit.corejs.javascript.NativeObject
 import java.net.URL
 import java.util.regex.Pattern
 
@@ -723,7 +723,7 @@ class AnalyzeRule(
         val context = RhinoScriptEngine.getScriptContext(bindings)
         val scope = RhinoScriptEngine.getRuntimeScope(context)
         source?.getShareScope()?.let {
-            scope.prototype = it
+            scope.chainTo(it)
         }
         return RhinoScriptEngine.eval(jsStr, scope)
     }

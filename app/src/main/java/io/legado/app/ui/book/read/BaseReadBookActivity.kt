@@ -116,13 +116,15 @@ abstract class BaseReadBookActivity :
         useBgMeanColor: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // 状态栏/导航栏显隐统一由桌面全屏开关控制
+            val deskFullscreen = getPrefBoolean("todayFullscreen", false)
             window.insetsController?.run {
-                if (toolBarHide && ReadBookConfig.hideNavigationBar) {
+                if (toolBarHide && deskFullscreen) {
                     hide(WindowInsets.Type.navigationBars())
                 } else {
                     show(WindowInsets.Type.navigationBars())
                 }
-                if (toolBarHide && ReadBookConfig.hideStatusBar) {
+                if (toolBarHide && deskFullscreen) {
                     hide(WindowInsets.Type.statusBars())
                 } else {
                     show(WindowInsets.Type.statusBars())
@@ -157,13 +159,15 @@ abstract class BaseReadBookActivity :
         if (!isInMultiWindow) {
             flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         }
-        if (ReadBookConfig.hideNavigationBar) {
+        // 状态栏/导航栏显隐统一由桌面全屏开关（todayFullscreen）控制
+        val deskFullscreen = getPrefBoolean("todayFullscreen", false)
+        if (deskFullscreen) {
             flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             if (toolBarHide) {
                 flag = flag or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             }
         }
-        if (ReadBookConfig.hideStatusBar && toolBarHide) {
+        if (deskFullscreen && toolBarHide) {
             flag = flag or View.SYSTEM_UI_FLAG_FULLSCREEN
         }
         window.decorView.systemUiVisibility = flag
@@ -184,7 +188,7 @@ abstract class BaseReadBookActivity :
         binding.navigationBar.run {
             if (bottomDialog > 0 || binding.readMenu.isVisible) {
                 val navigationBarHeight =
-                    if (ReadBookConfig.hideNavigationBar) navigationBarHeight else 0
+                    if (getPrefBoolean("todayFullscreen", false)) navigationBarHeight else 0
                 when (navigationBarGravity) {
                     Gravity.BOTTOM -> layoutParams =
                         (layoutParams as FrameLayout.LayoutParams).apply {

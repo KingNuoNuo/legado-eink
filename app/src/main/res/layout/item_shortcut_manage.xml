@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/today_row_line"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="6dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/tvName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/today_ink"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        tools:text="微信" />
+
+    <TextView
+        android:id="@+id/btnUp"
+        android:layout_width="40dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_touch_frame"
+        android:gravity="center"
+        android:text="←"
+        android:textColor="@color/today_ink"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/btnDown"
+        android:layout_width="40dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_touch_frame"
+        android:gravity="center"
+        android:text="→"
+        android:textColor="@color/today_ink"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/btnRemove"
+        android:layout_width="48dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_touch_frame"
+        android:gravity="center"
+        android:text="移除"
+        android:textColor="@color/today_ink"
+        android:textSize="12sp" />
+</LinearLayout>

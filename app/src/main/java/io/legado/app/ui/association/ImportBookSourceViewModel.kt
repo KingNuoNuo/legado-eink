@@ -18,6 +18,7 @@ import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.okHttpClient
 import io.legado.app.help.http.unCompress
 import io.legado.app.help.source.SourceHelp
+import io.legado.app.model.jsSource.JsSourceUpsert
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.fromJsonObject
@@ -173,8 +174,13 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
 
                 mText.isUri() -> {
                     val uri = Uri.parse(mText)
-                    uri.inputStream(context).getOrThrow().use { inputS ->
-                        GSON.fromJsonArray<BookSource>(inputS).getOrThrow().let {
+                    val text = uri.inputStream(context).getOrThrow().use { inputS ->
+                        String(inputS.readBytes(), Charsets.UTF_8)
+                    }.trim()
+                    if (text.looksLikeJsSource()) {
+                        allSources.add(JsSourceUpsert.save(text))
+                    } else {
+                        GSON.fromJsonArray<BookSource>(text).getOrThrow().let {
                             val source = it.firstOrNull() ?: return@let
                             if (source.bookSourceUrl.isEmpty()) {
                                 throw NoStackTraceException("不是书源")
@@ -182,6 +188,11 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
                             allSources.addAll(it)
                         }
                     }
+                }
+
+                //纯 JavaScript 单文件书源（.js 文本）
+                mText.looksLikeJsSource() -> {
+                    allSources.add(JsSourceUpsert.save(mText))
                 }
 
                 else -> throw NoStackTraceException(context.getString(R.string.wrong_format))
@@ -223,6 +234,11 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
         }.unCompress { inputStream ->
             // 官方书源包是数组；FnReader 这类自建服务也可能只给一个对象，两种都收
             val text = String(inputStream.readBytes(), Charsets.UTF_8).trim()
+            if (text.looksLikeJsSource()) {
+                //unCompress 的 lambda 不是 suspend，这里用 runBlocking 桥接一次（导入是后台流程）
+                allSources.add(kotlinx.coroutines.runBlocking { JsSourceUpsert.save(text) })
+                return@unCompress
+            }
             val list = when {
                 text.isJsonArray() -> GSON.fromJsonArray<BookSource>(text).getOrThrow()
                 text.isJsonObject() -> listOf(GSON.fromJsonObject<BookSource>(text).getOrThrow())
@@ -257,6 +273,19 @@ class ImportBookSourceViewModel(app: Application) : BaseViewModel(app) {
     companion object {
         // 形如 192.168.5.110:1122/api/m/booksource 这种缺协议的地址
         private val IP_HOST_REGEX = Regex("""^\d{1,3}(\.\d{1,3}){3}(:\d+)?(/\S*)?$""")
+
+        /**
+         * 判断是否为纯 JS 单文件书源：脚本里必须有 config 对象（含 bookSourceUrl）
+         * 且出现函数/箭头函数定义。JSON 书源不会同时满足这两条。
+         */
+        private fun String.looksLikeJsSource(): Boolean {
+            if (isJsonObject() || isJsonArray()) return false
+            if (!contains("bookSourceUrl")) return false
+            val hasConfigObject = Regex("""\bconfig\s*=""").containsMatchIn(this) ||
+                    Regex("""\bsource\s*=""").containsMatchIn(this)
+            val hasFunction = contains("function") || contains("=>")
+            return hasConfigObject && hasFunction
+        }
     }
 
 }

@@ -75,6 +75,15 @@
             app:allowDividerBelow="false"
             app:iconSpaceReserved="false" />
 
+        <io.legado.app.lib.prefs.EditTextPreference
+            android:key="webDavBackupKeepCount"
+            android:title="备份保留份数"
+            android:summary="0 = 不自动清理；填 N 则云端只保留最近 N 份 backup*.zip"
+            android:dependency="webDavAutoBackup"
+            app:allowDividerAbove="false"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
     </io.legado.app.lib.prefs.PreferenceCategory>
 
     <io.legado.app.lib.prefs.PreferenceCategory

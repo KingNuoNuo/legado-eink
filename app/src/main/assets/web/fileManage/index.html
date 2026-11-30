@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<title>文件管理</title>
+<link rel="stylesheet" href="../shared.css"/>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../index.html">‹</a>
+    <h1>文件管理</h1>
+    <button class="btn sm" id="btnUp">上级</button>
+    <button class="btn sm" id="btnRefresh">刷新</button>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot"></span>当前位置</h2>
+    <div class="muted" id="path" style="word-break:break-all;">读取中…</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot"></span>上传到当前目录</h2>
+    <div class="btn-row">
+      <label class="btn" style="cursor:pointer;" id="pickLabel">选择文件
+        <input type="file" id="file" multiple accept=".txt,.epub,.umd,.mobi,.azw3,.pdf,.ttf,.otf" style="display:none;"/>
+      </label>
+      <button class="btn primary" id="btnUpload" disabled>开始上传</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="dot"></span>当前目录 <span class="tiny" id="selCount"></span></h2>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button class="btn sm" id="btnCopy" disabled>复制</button>
+      <button class="btn sm" id="btnMove" disabled>移动</button>
+      <button class="btn sm" id="btnPaste" disabled>粘贴</button>
+      <button class="btn sm danger" id="btnDel" disabled>删除</button>
+      <button class="btn sm" id="btnMkdir">新建文件夹</button>
+    </div>
+    <div class="list" id="list"><div class="empty">读取中…</div></div>
+    <div class="tiny" style="margin-top:10px;">提示：点复选框选择，按住 Shift 再点可连选一段。</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var curPath = '', parentPath = null, data = null;
+  var sel = {};
+  var clip = { paths: [], mode: 'copy' };
+  var lastCheckedIdx = -1;
+  var shown = [];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var elPath = $('path'), elList = $('list'), elMsg = $('msg');
+  var elSelCount = $('selCount'), elFile = $('file'), elPickLabel = $('pickLabel');
+  var elUpload = $('btnUpload');
+
+  function fmt(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  function msg(t, cls) { elMsg.textContent = t || ''; elMsg.className = 'msg' + (cls ? ' ' + cls : ''); }
+
+  function get(url, cb) {
+    var x = new XMLHttpRequest();
+    x.open('GET', url);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var r = null; try { r = JSON.parse(x.responseText); } catch (e) {}
+      cb(r);
+    };
+    x.send();
+  }
+  function post(url, form, cb) {
+    var fd = new FormData();
+    for (var k in form) fd.append(k, form[k]);
+    var x = new XMLHttpRequest();
+    x.open('POST', url);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var r = null; try { r = JSON.parse(x.responseText); } catch (e) {}
+      cb(r);
+    };
+    x.send(fd);
+  }
+
+  function selPaths() { var o = []; for (var p in sel) if (sel[p]) o.push(p); return o; }
+  function syncButtons() {
+    var n = selPaths().length;
+    elSelCount.textContent = n > 0 ? ('已选 ' + n + ' 项') : '';
+    $('btnCopy').disabled = n === 0; $('btnMove').disabled = n === 0; $('btnDel').disabled = n === 0;
+    $('btnPaste').disabled = clip.paths.length === 0;
+    elUpload.disabled = !elFile.files || elFile.files.length === 0;
+  }
+
+  function render(d) {
+    data = d; curPath = d.path; parentPath = d.parent || null;
+    sel = {}; lastCheckedIdx = -1;
+    elPath.textContent = curPath;
+
+    var entries = d.entries || [];
+    var upRow = null;
+    if (entries.length && entries[0].isDir && parentPath && entries[0].path === parentPath) {
+      upRow = entries[0]; entries = entries.slice(1);
+    }
+    shown = entries;
+    elList.innerHTML = '';
+    if (upRow) {
+      var up = document.createElement('div'); up.className = 'row';
+      var upNm = document.createElement('div'); upNm.className = 'nm dir'; upNm.textContent = '.. 返回上级';
+      upNm.onclick = function () { load(parentPath); };
+      up.appendChild(upNm); elList.appendChild(up);
+    }
+    if (entries.length === 0 && !upRow) {
+      var e = document.createElement('div'); e.className = 'empty';
+      e.textContent = '此处没有文件，可上传书籍 / 字体或新建文件夹';
+      elList.appendChild(e);
+    }
+    entries.forEach(function (it, i) {
+      var row = document.createElement('div'); row.className = 'row';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.onclick = function (ev) {
+        if (ev.shiftKey && lastCheckedIdx >= 0) {
+          var a = Math.min(lastCheckedIdx, i), b = Math.max(lastCheckedIdx, i);
+          var on = cb.checked;
+          for (var j = a; j <= b; j++) {
+            var r2 = elList.children[upRow ? j + 1 : j];
+            var c2 = r2 && r2.querySelector('input[type=checkbox]');
+            if (c2) {
+              c2.checked = on;
+              var p = shown[j].path;
+              if (on) sel[p] = true; else delete sel[p];
+              r2.classList.toggle('sel', on);
+            }
+          }
+        } else {
+          if (cb.checked) sel[it.path] = true; else delete sel[it.path];
+          row.classList.toggle('sel', cb.checked);
+        }
+        lastCheckedIdx = i;
+        syncButtons();
+      };
+      row.appendChild(cb);
+      var nm = document.createElement('div');
+      nm.className = 'nm' + (it.isDir ? ' dir' : '');
+      nm.textContent = it.name;
+      nm.onclick = function () { if (it.isDir) load(it.path); };
+      row.appendChild(nm);
+      if (it.isFont || it.isBook) {
+        var t = document.createElement('span'); t.className = 'badge ' + (it.isFont ? 'blue' : 'green');
+        t.textContent = it.isFont ? '字体' : '书籍'; row.appendChild(t);
+      }
+      var sz = document.createElement('div'); sz.className = 'meta';
+      sz.textContent = it.isDir ? '目录' : fmt(it.size); row.appendChild(sz);
+      elList.appendChild(row);
+    });
+    syncButtons();
+  }
+
+  function load(path) {
+    get('../file/list' + (path ? '?path=' + encodeURIComponent(path) : ''), function (res) {
+      if (!res || !res.isSuccess) { msg('打不开该目录：' + ((res && res.errorMsg) || '未知错误'), 'err'); return; }
+      render(res.data);
+    });
+  }
+
+  $('btnUp').onclick = function () { if (parentPath) load(parentPath); else msg('已是存储根目录'); };
+  $('btnRefresh').onclick = function () { load(curPath); };
+  $('btnMkdir').onclick = function () {
+    var name = prompt('新建文件夹名称'); if (!name) return;
+    post('../file/mkdir', { path: curPath, name: name }, function (res) {
+      msg(res && res.isSuccess ? res.data : ('创建失败：' + ((res && res.errorMsg) || '')), res && res.isSuccess ? 'ok' : 'err');
+      if (res && res.isSuccess) load(curPath);
+    });
+  };
+  $('btnCopy').onclick = function () {
+    clip = { paths: selPaths(), mode: 'copy' };
+    msg('已复制 ' + clip.paths.length + ' 项，到目标目录点「粘贴」', 'ok'); syncButtons();
+  };
+  $('btnMove').onclick = function () {
+    clip = { paths: selPaths(), mode: 'move' };
+    msg('已剪切 ' + clip.paths.length + ' 项，到目标目录点「粘贴」', 'ok'); syncButtons();
+  };
+  $('btnPaste').onclick = function () {
+    if (!clip.paths.length) return;
+    post('../file/paste', { paths: JSON.stringify(clip.paths), dest: curPath, mode: clip.mode }, function (res) {
+      msg(res && res.isSuccess ? res.data : ('操作失败：' + ((res && res.errorMsg) || '')), res && res.isSuccess ? 'ok' : 'err');
+      if (res && res.isSuccess) { if (clip.mode === 'move') clip = { paths: [], mode: 'copy' }; load(curPath); }
+    });
+  };
+  $('btnDel').onclick = function () {
+    var paths = selPaths(); if (!paths.length) return;
+    if (!confirm('删除 ' + paths.length + ' 项？此操作不可恢复')) return;
+    post('../file/delete', { paths: JSON.stringify(paths) }, function (res) {
+      msg(res && res.isSuccess ? res.data : ('删除失败：' + ((res && res.errorMsg) || '')), res && res.isSuccess ? 'ok' : 'err');
+      if (res && res.isSuccess) load(curPath);
+    });
+  };
+
+  elFile.onchange = function () {
+    var n = elFile.files ? elFile.files.length : 0;
+    elPickLabel.firstChild.nodeValue = n > 0 ? ('已选 ' + n + ' 个文件') : '选择文件';
+    syncButtons(); msg('');
+  };
+
+  elUpload.onclick = function () {
+    var files = elFile.files; if (!files || !files.length) return;
+    elUpload.disabled = true;
+    var idx = 0, done = 0, fail = 0;
+    function next() {
+      if (idx >= files.length) {
+        msg('上传完成：成功 ' + done + ' 个' + (fail ? ('，失败 ' + fail + ' 个') : ''), fail ? 'err' : 'ok');
+        elFile.value = '';
+        elPickLabel.firstChild.nodeValue = '选择文件';
+        syncButtons(); load(curPath); return;
+      }
+      var f = files[idx++];
+      msg('正在上传 ' + f.name + '（' + idx + '/' + files.length + '）…');
+      var fd = new FormData();
+      fd.append('path', curPath);
+      fd.append('fileName', f.name);
+      fd.append('toShelf', 'false');
+      fd.append('file', f, f.name);
+      var x = new XMLHttpRequest();
+      x.open('POST', '../file/upload');
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var r = null; try { r = JSON.parse(x.responseText); } catch (e) {}
+        if (r && r.isSuccess) done++; else { fail++; msg('上传 ' + f.name + ' 失败：' + ((r && r.errorMsg) || x.responseText), 'err'); }
+        next();
+      };
+      x.send(fd);
+    }
+    next();
+  };
+
+  load('');
+})();
+</script>
+</body>
+</html>

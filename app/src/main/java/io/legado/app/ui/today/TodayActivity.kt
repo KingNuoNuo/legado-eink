@@ -28,8 +28,11 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityTodayBinding
 import io.legado.app.help.AppWebDav
+import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.isLocal
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.dialogs.alert
+import io.legado.app.model.CacheBook
 import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.ReadAloud
 import io.legado.app.service.BaseReadAloudService
@@ -41,6 +44,7 @@ import io.legado.app.ui.file.FileManageActivity
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefInt
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.startActivity
@@ -73,8 +77,10 @@ class TodayActivity : AppCompatActivity() {
     private var downY = 0f
     private var downX = 0f
     private var swipeConsumed = false
-    /** 起点是否落在当前手势方案要求的屏幕边缘带内 */
-    private var fromEdge = false
+    /** 本次手势起点落在哪些边缘带（右/左/底），三种手势据此互斥判定 */
+    private var rightEdgeStart = false
+    private var leftEdgeStart = false
+    private var bottomEdgeStart = false
     private var lastWifiOnline: Boolean? = null
     private var lastWifiConnected: Boolean? = null
     private var lastCellShown: Boolean? = null
@@ -87,6 +93,11 @@ class TodayActivity : AppCompatActivity() {
     private var fullscreenOn = false
     /** 数码管上次绘制的 HH:mm，避免每分钟重复 invalidate */
     private var lastClockText: String? = null
+    /** 阅读状态基文本（已读/最近阅读），与缓存后缀拼接 */
+    private var readFootBase: String = ""
+    private var cacheSuffix: String = ""
+    /** 当前主页显示的书，用于统计已缓存章节 */
+    private var currentBook: Book? = null
     /** DSEG7 Classic 数码管字体（assets/font），只含数字与冒号等 */
     private val segmentTypeface by lazy {
         Typeface.createFromAsset(assets, "font/DSEG7Classic-Regular.ttf")
@@ -96,11 +107,13 @@ class TodayActivity : AppCompatActivity() {
         private const val KEY_FULLSCREEN = "todayFullscreen"
         private const val KEY_WEB_ADDR = "todayWebAddr"
 
-        /** 进入「全部应用」的手势方案：0 下边缘上滑 / 1 左边缘右滑 / 2 右边缘左滑 */
+        /** 负一屏开关（主屏左边缘向右滑进入）。默认开。 */
+        const val KEY_NEGATIVE_SCREEN = "todayNegativeScreen"
+
+        /** 进入「全部应用」的手势方案（在主屏触发）：0 底部上滑 / 1 右边缘左滑。 */
         const val KEY_DRAWER_GESTURE = "todayDrawerGesture"
         const val GESTURE_BOTTOM = 0
-        const val GESTURE_LEFT = 1
-        const val GESTURE_RIGHT = 2
+        const val GESTURE_RIGHT = 1
         /** 边缘触发带宽度占对应屏幕边长的比例 */
         private const val EDGE_RATIO = 0.18f
         /** 触发所需最小滑动距离 */
@@ -172,19 +185,22 @@ class TodayActivity : AppCompatActivity() {
         observeEvent<Int>(EventBus.READ_ALOUD_CHAPTER) {
             binding.root.postDelayed({ refreshBook() }, 400)
         }
+        // 离线缓存进度：后台缓存章节时在底部留白区显示
+        observeEvent<String>(EventBus.UP_DOWNLOAD) { upCacheProgress() }
         // 系统「应用列表」键由 QQReader 空壳转发到这里，按设置打开对应页面
         handleHomeKeyAction(intent)
     }
 
     override fun onResume() {
         super.onResume()
-        // 兜底：从「全部应用」返回时清掉手势标志，确保桌面触摸立刻恢复可用
+        // 兜底：从其它页面返回时清掉手势标志，确保桌面触摸立刻恢复可用
         swipeConsumed = false
-        fromEdge = false
         // 手势方案可能在设置里改过，回到桌面时应用一次（含底部提示文字）
         applyDrawerGesture()
         // 朗读可能在后台被暂停/停止，回到桌面同步一次格子状态
         upAloudState()
+        // 回到桌面同步一次离线缓存进度
+        upCacheProgress()
         if (!syncing) {
             binding.tvQuickSync.setText(R.string.today_q_sync)
             setCellStyle(binding.qSync, binding.tvQuickSync, binding.ivQuickSync, false)
@@ -234,7 +250,7 @@ class TodayActivity : AppCompatActivity() {
         intent.removeExtra("home_key_action")
         binding.root.post {
             when (action) {
-                "apps" -> openDrawer()
+                "apps" -> openAllApps()
                 "shelf" -> openMain(MainActivity.TAB_SHELF)
                 "read" -> startActivity<ReadBookActivity>()
             }
@@ -256,8 +272,8 @@ class TodayActivity : AppCompatActivity() {
     }
 
     private fun bindQuickEntries() {
-        // 继续读：主卡片整块可点；不传 bookUrl，回退到 appDb.bookDao.lastReadBook
-        EinkRefresh.attachTap(binding.qReadCard) { startActivity<ReadBookActivity>() }
+        // 继续读：仅「继续阅读」按钮可点；不传 bookUrl，回退到 appDb.bookDao.lastReadBook
+        EinkRefresh.attachTap(binding.btnContinue) { startActivity<ReadBookActivity>() }
         EinkRefresh.attachTap(binding.qShelf) { openMain(MainActivity.TAB_SHELF) }
         EinkRefresh.attachTap(binding.qExplore) { openMain(MainActivity.TAB_EXPLORE) }
         EinkRefresh.attachTap(binding.qMark) { startActivity<AllBookmarkActivity>() }
@@ -273,7 +289,7 @@ class TodayActivity : AppCompatActivity() {
         binding.qAloud.setOnLongClickListener { stopAloud(); true }
         binding.qSync.setOnClickListener { doSync() }
         binding.qSync.setOnLongClickListener { openSyncSettings(); true }
-        EinkRefresh.attachTap(binding.tvSwipeHint) { openDrawer() }
+        EinkRefresh.attachTap(binding.tvSwipeHint) { openAllApps() }
     }
 
     // ---------- 听书 ----------
@@ -354,14 +370,15 @@ class TodayActivity : AppCompatActivity() {
             failed
         }.onSuccess { failed ->
             syncing = false
-            setSyncState(
-                if (failed) R.string.today_sync_fail else R.string.today_sync_done,
-                false,
-                autoReset = true
+            // 同步结束直接回到原来的「同步」样式，结果用轻提示告知，不在格子里留状态
+            setSyncState(R.string.today_q_sync, false, autoReset = false)
+            this@TodayActivity.toastOnUi(
+                getString(if (failed) R.string.today_sync_fail else R.string.today_sync_done)
             )
         }.onError {
             syncing = false
-            setSyncState(R.string.today_sync_fail, false, autoReset = true)
+            setSyncState(R.string.today_q_sync, false, autoReset = false)
+            this@TodayActivity.toastOnUi(getString(R.string.today_sync_fail))
         }
     }
 
@@ -390,9 +407,11 @@ class TodayActivity : AppCompatActivity() {
         cell: View,
         label: android.widget.TextView,
         icon: android.widget.ImageView,
-        active: Boolean
+        active: Boolean,
+        subs: List<android.widget.TextView> = emptyList()
     ) {
         val ink = ContextCompat.getColor(this, R.color.today_ink)
+        val ink2 = ContextCompat.getColor(this, R.color.today_ink2)
         val paper = ContextCompat.getColor(this, R.color.today_paper)
         cell.background = if (active) {
             ColorDrawable(ink)
@@ -401,6 +420,8 @@ class TodayActivity : AppCompatActivity() {
             ContextCompat.getDrawable(this, R.drawable.today_cell_line_r4)
         }
         label.setTextColor(if (active) paper else ink)
+        // 反色时副行（IP/Port）也要跟着变白，否则黑底黑字看不见
+        subs.forEach { it.setTextColor(if (active) paper else ink2) }
         icon.imageTintList = ColorStateList.valueOf(if (active) paper else ink)
     }
 
@@ -424,64 +445,75 @@ class TodayActivity : AppCompatActivity() {
      * 会导致触发一次手势后，桌面再也收不到新触摸（ACTION_DOWN 也被吞），
      * 表现为整个桌面假死。
      */
+    /**
+     * 主屏边缘手势（起点边缘互斥，互不冲突）：
+     *  - 左边缘起、向右滑 → 负一屏 AppDrawerActivity（受「负一屏开关」控制）
+     *  - 右边缘起、向左滑 → 全部应用 AllAppsActivity（设置选「右滑」时）
+     *  - 底部起、向上滑   → 全部应用 AllAppsActivity（设置选「上滑」时）
+     * swipeConsumed 每次 ACTION_DOWN 必须重置（防桌面假死）。
+     */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         val metrics = resources.displayMetrics
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                // 新手势开始，恢复可响应状态（防假死的关键）
                 swipeConsumed = false
                 downY = ev.y
                 downX = ev.x
-                fromEdge = when (drawerGesture()) {
-                    GESTURE_LEFT -> ev.x <= metrics.widthPixels * EDGE_RATIO
-                    GESTURE_RIGHT -> ev.x >= metrics.widthPixels * (1 - EDGE_RATIO)
-                    else -> ev.y >= metrics.heightPixels * (1 - EDGE_RATIO)
-                }
+                leftEdgeStart = ev.x <= metrics.widthPixels * EDGE_RATIO
+                rightEdgeStart = ev.x >= metrics.widthPixels * (1 - EDGE_RATIO)
+                bottomEdgeStart = ev.y >= metrics.heightPixels * (1 - EDGE_RATIO)
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!swipeConsumed && fromEdge && swipedEnough(ev)) {
-                    swipeConsumed = true
-                    // 让按住的子 View 复原，避免残留按下高亮或误触发点击
-                    val cancel = MotionEvent.obtain(ev)
-                    cancel.action = MotionEvent.ACTION_CANCEL
-                    super.dispatchTouchEvent(cancel)
-                    cancel.recycle()
-                    openDrawer()
+                if (swipeConsumed) return true
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                val min = dp(SWIPE_MIN_DP)
+                val tol = dp(SWIPE_TOLERANCE_DP)
+                // 左边缘向右滑 → 负一屏（开关开启时）
+                if (negativeScreenEnabled() && leftEdgeStart && dx > min && kotlin.math.abs(dy) < tol) {
+                    consumeAndOpen { openDrawer() }
+                    return true
+                }
+                // 全部应用：右边缘向左滑 或 底部向上滑，由设置二选一
+                val appListHit = when (drawerGesture()) {
+                    GESTURE_RIGHT -> rightEdgeStart && -dx > min && kotlin.math.abs(dy) < tol
+                    else -> bottomEdgeStart && -dy > min && kotlin.math.abs(dx) < tol
+                }
+                if (appListHit) {
+                    consumeAndOpen { openAllApps() }
                     return true
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 swipeConsumed = false
-                fromEdge = false
             }
         }
-        // 仅吃掉「同一次手势」判定后的残余事件
         if (swipeConsumed) return true
         return super.dispatchTouchEvent(ev)
     }
 
-    /** 当前手势方案：每次读偏好，设置页改完立即生效 */
-    private fun drawerGesture(): Int =
-        getPrefInt(KEY_DRAWER_GESTURE, GESTURE_BOTTOM)
-
-    /** 是否已达到当前方案要求的滑动方向与距离 */
-    private fun swipedEnough(ev: MotionEvent): Boolean {
-        val dx = ev.x - downX
-        val dy = ev.y - downY
-        val min = dp(SWIPE_MIN_DP)
-        val tolerance = dp(SWIPE_TOLERANCE_DP)
-        return when (drawerGesture()) {
-            GESTURE_LEFT -> dx > min && kotlin.math.abs(dy) < tolerance
-            GESTURE_RIGHT -> -dx > min && kotlin.math.abs(dy) < tolerance
-            else -> -dy > min && kotlin.math.abs(dx) < tolerance
-        }
+    /** 取消子 View 的按下态（发一个 CANCEL），避免残留按下高亮或误触发点击，然后跳转 */
+    private fun consumeAndOpen(action: () -> Unit) {
+        swipeConsumed = true
+        val now = android.os.SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, downX, downY, 0)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        action()
     }
 
-    /** 应用当前手势方案：同步底部提示文字的方向 */
+    /** 负一屏是否启用（默认开） */
+    private fun negativeScreenEnabled(): Boolean =
+        getPrefBoolean(KEY_NEGATIVE_SCREEN, true)
+
+    /** 当前「进入全部应用」手势方案：0 底部上滑 / 1 右边缘左滑（默认右边缘左滑） */
+    private fun drawerGesture(): Int =
+        getPrefInt(KEY_DRAWER_GESTURE, GESTURE_RIGHT).coerceIn(GESTURE_BOTTOM, GESTURE_RIGHT)
+
+    /** 应用「进入全部应用」手势方案：同步底部提示文字 */
     private fun applyDrawerGesture() {
         binding.tvSwipeHint.setText(
             when (drawerGesture()) {
-                GESTURE_LEFT -> R.string.today_swipe_hint_left
                 GESTURE_RIGHT -> R.string.today_swipe_hint_right
                 else -> R.string.today_swipe_hint_bottom
             }
@@ -497,8 +529,15 @@ class TodayActivity : AppCompatActivity() {
         overridePendingTransition(0, 0)
     }
 
+    /** 打开负一屏：阅读记录 + 应用快捷方式 */
     private fun openDrawer() {
         startActivity(Intent(this, AppDrawerActivity::class.java))
+        overridePendingTransition(0, 0)
+    }
+
+    /** 打开全部应用列表 */
+    private fun openAllApps() {
+        startActivity(Intent(this, AllAppsActivity::class.java))
         overridePendingTransition(0, 0)
     }
 
@@ -522,29 +561,89 @@ class TodayActivity : AppCompatActivity() {
     }
 
     /**
-     * 传书按钮状态 + 留白区地址。
-     * 服务运行时按钮反色（黑底白字）、留白区显示「IP:端口」；关闭时复原、留白清空。
+     * 传送按钮状态 + 格子内地址。
+     * 服务运行时：格子反色，图标 + 「传送」整体上移，下方显示完整地址 http://ip:port；
+     * 关闭时：头部复位、地址隐藏。
      */
     private fun upSendState(host: String? = null) {
         val running = WebService.isRun
-        // 按钮外观只在运行状态真正切换时重设，避免同一状态重复回调触发局刷
-        if (lastSendRunning != running) {
-            lastSendRunning = running
-            setCellStyle(binding.qSend, binding.tvQuickSend, binding.ivQuickSend, running)
-            EinkRefresh.partial(binding.qSend)
-        }
+        val addrView = binding.tvQuickSendAddr
 
         if (running) {
             // 优先用服务广播里的完整地址，其次实时取本机 IP + 端口
             val addr = host?.takeIf { it.isNotBlank() && it != "null" }
                 ?: buildWebAddress()
-            if (binding.tvIdleHint.text.toString() != addr) {
-                binding.tvIdleHint.text = addr
-                EinkRefresh.partial(binding.tvIdleHint)
+            // 完整地址确保以 http:// 开头（广播里已是该格式）
+            val full = if (addr.startsWith("http")) addr else "http://$addr"
+            if (addrView.text.toString() != full || addrView.visibility != View.VISIBLE) {
+                addrView.text = full
+                addrView.visibility = View.VISIBLE
+                EinkRefresh.partial(binding.qSend)
             }
-        } else if (binding.tvIdleHint.text.isNotEmpty()) {
-            binding.tvIdleHint.text = ""
-            EinkRefresh.partial(binding.tvIdleHint)
+            // 52dp 格子放得下两行。竖排组居中会让头部自然上移 8px，
+            // 这里下移同样距离，让「传送」与同行书签/文件保持同一水平线，地址仍落在框内。
+            val shift = 8f * resources.displayMetrics.density
+            if (binding.llSendHead.translationY != shift) binding.llSendHead.translationY = shift
+            // 地址 h 与飞机图标左边缘对齐：图标保持在内容区左缘，不额外右移
+            if (binding.ivQuickSend.translationX != 0f) binding.ivQuickSend.translationX = 0f
+        } else {
+            var changed = false
+            if (addrView.visibility == View.VISIBLE) {
+                addrView.text = ""
+                addrView.visibility = View.GONE
+                changed = true
+            }
+            if (binding.llSendHead.translationY != 0f) {
+                binding.llSendHead.translationY = 0f
+                changed = true
+            }
+            if (binding.ivQuickSend.translationX != 0f) {
+                binding.ivQuickSend.translationX = 0f
+                changed = true
+            }
+            if (changed) EinkRefresh.partial(binding.qSend)
+        }
+
+        // 按钮外观只在运行状态真正切换时重设
+        if (lastSendRunning != running) {
+            lastSendRunning = running
+            setCellStyle(
+                binding.qSend, binding.tvQuickSend, binding.ivQuickSend, running,
+                listOf(addrView)
+            )
+            EinkRefresh.partial(binding.qSend)
+        }
+    }
+
+    /**
+     * 离线缓存进度：拼到「已读X%  最近阅读·今天HH:mm」后面（加一个空格）。
+     * 缓存章节数从本地缓存文件实时统计，不依赖内存态，进程重启后依然准确。
+     * 运行中显示「缓存 已缓存数/(已缓存数+待下载+下载中) 章」；完成后显示「已缓存 N 章」。
+     */
+    private fun upCacheProgress() {
+        val book = currentBook
+        val cached = if (book != null && !book.isLocal) {
+            val chapters = runCatching { appDb.bookChapterDao.getChapterList(book.bookUrl) }
+                .getOrDefault(emptyList())
+            BookHelp.getCachedChapterCount(book, chapters)
+        } else 0
+        var pending = 0
+        CacheBook.cacheBookMap.values.forEach { m -> pending += m.waitCount + m.onDownloadCount }
+        cacheSuffix = when {
+            CacheBook.isRun && pending > 0 -> "  缓存${cached}/${cached + pending}章"
+            CacheBook.isRun -> "  缓存中"
+            cached > 0 -> "  已缓存${cached}章"
+            else -> ""
+        }
+        renderReadFoot()
+    }
+
+    /** 把阅读状态基文本与缓存后缀拼成最终一行 */
+    private fun renderReadFoot() {
+        val text = readFootBase + cacheSuffix
+        if (binding.tvReadFoot.text.toString() != text) {
+            binding.tvReadFoot.text = text
+            EinkRefresh.partial(binding.tvReadFoot)
         }
     }
 
@@ -583,6 +682,10 @@ class TodayActivity : AppCompatActivity() {
             lastClockText = timeText
             binding.tvTime.typeface = segmentTypeface
             binding.tvTime.text = timeText
+            // DSEG7 字形里 '1' 的墨迹贴在格子右侧，首位为 1 时整串看着偏右。
+            // 整体左移 36dp，使 "10:00" 的可视左边缘与 "09:32" 对齐（advance 不变，仅平移墨迹）。
+            val shiftPx = if (timeText.startsWith('1')) -36f * resources.displayMetrics.density else 0f
+            if (binding.tvTime.translationX != shiftPx) binding.tvTime.translationX = shiftPx
             EinkRefresh.partial(binding.tvTime)
         }
     }
@@ -607,8 +710,8 @@ class TodayActivity : AppCompatActivity() {
         val wifiColor = ContextCompat.getColor(
             this, if (wifi && online) R.color.today_ink else R.color.today_ink3
         )
-        // 移动信号：仅蜂窝连接时显示，黑色；否则隐藏
-        val showCell = cellular && online && !wifi
+        // 移动信号：仅全屏且蜂窝连接时显示，黑色；否则隐藏
+        val showCell = fullscreenOn && cellular && online && !wifi
         val cellColor = ContextCompat.getColor(this, R.color.today_ink)
 
         if (lastWifiOnline != online || lastWifiConnected != wifi || lastCellShown != showCell) {
@@ -635,6 +738,22 @@ class TodayActivity : AppCompatActivity() {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         }
+        applyStatusIcons()
+    }
+
+    /**
+     * 左下角状态图标（电池 + 网络）只在全屏时显示。
+     * 非全屏时系统状态栏自带电池与 WiFi，桌面底部再来一份属于重复信息。
+     * 用 INVISIBLE 而不是 GONE：底部这一行的高度不变，整页不重新排版，
+     * 墨水屏上不会出现内容整体位移与残影；右下角「上滑 · 全部应用」提示照常显示。
+     */
+    private fun applyStatusIcons() {
+        val target = if (fullscreenOn) View.VISIBLE else View.INVISIBLE
+        if (!fullscreenOn) binding.ivSignal.visibility = View.GONE
+        if (binding.llBattery.visibility == target && binding.ivWifi.visibility == target) return
+        binding.llBattery.visibility = target
+        binding.ivWifi.visibility = target
+        (binding.llBattery.parent as? View)?.let { EinkRefresh.partial(it) }
     }
 
     // ---------- 事件级刷新区 ----------
@@ -649,20 +768,31 @@ class TodayActivity : AppCompatActivity() {
     }
 
     private fun showBook(book: Book?) {
+        currentBook = book
         if (book == null) {
             binding.tvBookTitle.setText(R.string.today_no_book_title)
-            binding.tvBookMeta.setText(R.string.today_no_book)
-            binding.tvReadFoot.text = ""
+            binding.tvContinueSub.setText(R.string.today_no_book)
+            readFootBase = ""
+            cacheSuffix = ""
+            renderReadFoot()
             setReadingProgress(0)
             return
         }
-        binding.tvBookTitle.text = "《${book.name}》"
+        // 裸书名：不用《》，竖线锚点承担「当前书籍」的层级
+        binding.tvBookTitle.text = book.name
         val total = book.totalChapterNum.coerceAtLeast(1)
         val percent = ((book.durChapterIndex + 1) * 100 / total).coerceIn(0, 100)
-        val chapter = book.durChapterTitle?.trim()?.take(14)?.takeIf { it.isNotEmpty() }
-            ?: "第 ${book.durChapterIndex + 1} 章"
-        binding.tvBookMeta.text = chapter
-        binding.tvReadFoot.text = "已读 $percent%　·　上次 ${formatLastRead(book.durChapterTime)}"
+        // 副标题格式「第N章 章节名」。站点标题本身多为该格式，直接展示；
+        // 卷标题/番外等无章号的用「第N章」兜底，避免出现纯卷名。
+        val rawTitle = book.durChapterTitle?.trim().orEmpty()
+        val chapter = if (rawTitle.matches(Regex("第.+章.*"))) {
+            rawTitle
+        } else {
+            "第${book.durChapterIndex + 1}章"
+        }
+        binding.tvContinueSub.text = chapter
+        readFootBase = "已读${percent}%  最近阅读·${formatLastRead(book.durChapterTime)}"
+        upCacheProgress()
         setReadingProgress((percent / 10).coerceIn(0, 10))
         EinkRefresh.partial(binding.llProgress)
     }
@@ -684,9 +814,9 @@ class TodayActivity : AppCompatActivity() {
         val hm = SimpleDateFormat("HH:mm", Locale.CHINA).format(Date(time))
         return when {
             now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
-                now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR) -> "今天 $hm"
+                now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR) -> "今天$hm"
             now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
-                now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR) == 1 -> "昨天 $hm"
+                now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR) == 1 -> "昨天$hm"
             else -> SimpleDateFormat("MM/dd HH:mm", Locale.CHINA).format(Date(time))
         }
     }

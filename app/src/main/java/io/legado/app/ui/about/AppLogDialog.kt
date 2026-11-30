@@ -45,11 +45,26 @@ class AppLogDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
             recyclerView.layoutManager = LinearLayoutManager(requireContext())
             recyclerView.adapter = adapter
         }
-        adapter.setItems(AppLog.logs)
+        upLogs()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        //每次打开都刷新，日志来自全局 AppLog 镜像，不再为空
+        upLogs()
+    }
+
+    private fun upLogs() {
+        val logs = AppLog.logs
+        adapter.setItems(logs)
+        if (binding.recyclerView.adapter != adapter) {
+            binding.recyclerView.adapter = adapter
+        }
     }
 
     override fun onMenuItemClick(item: MenuItem?): Boolean {
         when (item?.itemId) {
+            R.id.menu_refresh -> upLogs()
             R.id.menu_clear -> {
                 AppLog.clear()
                 adapter.clearItems()

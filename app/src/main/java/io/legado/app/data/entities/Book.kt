@@ -329,6 +329,7 @@ data class Book(
         const val imgStyleDefault = "DEFAULT"
         const val imgStyleFull = "FULL"
         const val imgStyleText = "TEXT"
+    const val imgStyleSingle = "SINGLE"
     }
 
     @Parcelize
@@ -340,7 +341,12 @@ data class Book(
         var useReplaceRule: Boolean? = null,// 正文使用净化替换规则
         var delTag: Long = 0L,//去除标签
         var ttsEngine: String? = null,
-        var splitLongChapter: Boolean = true
+        var splitLongChapter: Boolean = true,
+        // —— 模拟追读（移植自支线）——
+        var readSimulating: Boolean = false,
+        var startDate: String? = null,      // ISO yyyy-MM-dd，为空时按今天算
+        var startChapter: Int? = null,      // 起始章节（模拟已读到这一章）
+        var dailyChapters: Int = 2          // 每天解锁的章节数
     ) : Parcelable
 
     class Converters {

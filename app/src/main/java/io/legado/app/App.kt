@@ -42,6 +42,10 @@ class App : Application() {
     private lateinit var oldConfig: Configuration
 
     override fun onCreate() {
+        // 首次启动导入内置高亮规则（12 条常用规则）
+        Thread {
+            runCatching { io.legado.app.help.HighlightRuleImporter.ensureDefaultRules() }
+        }.start()
         super.onCreate()
         // Android Go / 低 RAM 设备：桌面是常驻 HOME 进程，被回收后每次按 HOME 都会重跑 onCreate，
         // 所以冷启动的非必要重活一律延后或关闭（详见 TODAY_LAUNCHER.md 的裁剪清单）。
@@ -53,6 +57,10 @@ class App : Application() {
         LiveEventBus.config()
             .lifecycleObserverAlwaysActive(true)
             .autoClear(false)
+        // 所有书源解析日志镜像进 AppLog，修复下拉菜单「日志」为空
+        io.legado.app.model.Debug.addLogListener(
+            io.legado.app.ui.book.search.AppLogMirror
+        )
         registerActivityLifecycleCallbacks(LifecycleHelp)
         defaultSharedPreferences.registerOnSharedPreferenceChangeListener(AppConfig)
         // 墨水屏：接入厂商 SwtconControl 做真实波形刷新（仅 SPRD SC801/SC803，其它机型自动跳过）

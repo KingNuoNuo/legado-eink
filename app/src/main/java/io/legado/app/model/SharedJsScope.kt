@@ -1,6 +1,7 @@
 package io.legado.app.model
 
 import com.google.gson.reflect.TypeToken
+import com.script.ScriptBindings
 import com.script.SimpleBindings
 import com.script.rhino.RhinoScriptEngine
 import io.legado.app.exception.NoStackTraceException
@@ -12,7 +13,7 @@ import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isJsonObject
 import kotlinx.coroutines.runBlocking
-import org.mozilla.javascript.Scriptable
+import org.htmlunit.corejs.javascript.Scriptable
 import splitties.init.appCtx
 import java.io.File
 import java.lang.ref.WeakReference
@@ -23,9 +24,17 @@ object SharedJsScope {
     private val cacheFolder = File(appCtx.filesDir, "shareJs")
     private val aCache = ACache.get(cacheFolder)
 
-    private val scopeMap = hashMapOf<String, WeakReference<Scriptable>>()
+    private val scopeMap = hashMapOf<String, WeakReference<ScriptBindings>>()
 
-    fun getScope(jsLib: String?): Scriptable? {
+    fun remove(jsLib: String?) {
+        if (jsLib.isNullOrBlank()) return
+        scopeMap.remove(MD5Utils.md5Encode(jsLib))
+    }
+
+    fun getScope(
+        jsLib: String?,
+        coroutineContext: kotlin.coroutines.CoroutineContext? = null,
+    ): ScriptBindings? {
         if (jsLib.isNullOrBlank()) {
             return null
         }

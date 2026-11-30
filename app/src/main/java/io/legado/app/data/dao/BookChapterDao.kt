@@ -33,4 +33,5 @@ interface BookChapterDao {
     @Query("delete from chapters where bookUrl = :bookUrl")
     fun delByBook(bookUrl: String)
 
+
 }

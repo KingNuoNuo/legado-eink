@@ -15,18 +15,50 @@
         app:layout_constraintTop_toTopOf="parent"
         app:title="搜索" />
 
+    <!-- 墨水屏高对比加载条：黑底白段往返滚动，6dp 加粗便于看清 -->
     <io.legado.app.ui.widget.anima.RefreshProgressBar
         android:id="@+id/refresh_progress_bar"
         android:layout_width="match_parent"
-        android:layout_height="2dp"
+        android:layout_height="6dp"
+        app:eink_mode="true"
         app:layout_constraintTop_toBottomOf="@id/title_bar" />
+
+    <!-- 搜索过程面板（可折叠）：实时展示每个书源的请求/响应/解析/超时 -->
+    <LinearLayout
+        android:id="@+id/ll_process_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/refresh_progress_bar">
+
+        <TextView
+            android:id="@+id/tv_process_toggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_touch_frame"
+            android:padding="8dp"
+            android:text="▸ 搜索过程"
+            android:textColor="@color/today_ink"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_process"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:overScrollMode="never"
+            android:scrollbars="none"
+            android:maxHeight="240dp" />
+
+    </LinearLayout>
 
     <io.legado.app.ui.widget.dynamiclayout.DynamicFrameLayout
         android:id="@+id/content_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         app:layout_constraintBottom_toTopOf="@id/vDividerPager"
-        app:layout_constraintTop_toBottomOf="@id/refresh_progress_bar">
+        app:layout_constraintTop_toBottomOf="@id/ll_process_panel">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler_view"

@@ -2,6 +2,7 @@ package io.legado.app.ui.about
 
 import android.graphics.Typeface
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -14,13 +15,20 @@ import io.legado.app.ui.today.EinkRefresh
 import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.viewbindingdelegate.viewBinding
-import java.util.Locale
 
 /**
  * 关于：与「设置」一致的纸底、编号行与细分割线。
  * 不提供在线升级；开发人员仅作展示，不可点击。
  */
 class AboutActivity : BaseActivity<ActivityAboutBinding>() {
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { io.legado.app.ui.today.SwipeBackToHome(this) }
 
     override val binding by viewBinding(ActivityAboutBinding::inflate)
 
@@ -36,9 +44,18 @@ class AboutActivity : BaseActivity<ActivityAboutBinding>() {
         render()
     }
 
+    /** 参考项目链接，点击弹窗显示 */
+    private val referenceProjects = listOf(
+        "Legado" to "https://github.com/LegadoTeam/legado",
+        "Legado with MD3" to "https://github.com/HapeLee/legado-with-MD3",
+        "Legado E" to "https://github.com/Luoyacheng/legado-E",
+        "Legado (Gitee)" to "https://gitee.com/lyj09x/legado/tree/main"
+    )
+
     private fun buildSections(): List<Pair<String, List<Row>>> = listOf(
         getString(R.string.about) to listOf(
-            Row(getString(R.string.contributors), getString(R.string.contributors_summary))
+            Row(getString(R.string.contributors), getString(R.string.contributors_summary)),
+            Row("参考项目") { showReferenceProjects() }
         ),
         getString(R.string.other) to listOf(
             Row(getString(R.string.crash_log)) {
@@ -58,13 +75,12 @@ class AboutActivity : BaseActivity<ActivityAboutBinding>() {
 
     private fun render() {
         binding.llRows.removeAllViews()
-        var index = 0
         buildSections().forEach { (title, rows) ->
             binding.llRows.addView(buildSectionHeader(title))
             rows.forEach { row ->
-                index++
                 val item = ItemAboutRowBinding.inflate(layoutInflater, binding.llRows, false)
-                item.tvIdx.text = String.format(Locale.CHINA, "%02d", index)
+                // 关于页不显示序号
+                item.tvIdx.visibility = View.GONE
                 item.tvName.text = row.title
                 if (row.sub.isEmpty()) {
                     item.tvSub.visibility = View.GONE
@@ -89,6 +105,12 @@ class AboutActivity : BaseActivity<ActivityAboutBinding>() {
             setTextColor(ContextCompat.getColor(this@AboutActivity, R.color.today_ink2))
             setPadding(0, (10 * density).toInt(), 0, (2 * density).toInt())
         }
+    }
+
+    /** 参考项目：弹窗显示各开源项目地址 */
+    private fun showReferenceProjects() {
+        val text = referenceProjects.joinToString("\n\n") { (name, url) -> "$name\n$url" }
+        showDialogFragment(TextDialog("参考项目", text, TextDialog.Mode.TEXT))
     }
 
     private fun showMdFile(title: String, fileName: String) {

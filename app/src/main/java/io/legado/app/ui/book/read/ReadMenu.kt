@@ -48,6 +48,9 @@ class ReadMenu @JvmOverloads constructor(
         private const val BRIGHTNESS_STEP = 5
         private const val BRIGHTNESS_MIN = 1
         private const val BRIGHTNESS_MAX = 255
+        /** 关灯状态标记，以及关灯前记住的亮度 */
+        private const val PREF_LIGHT_OFF = "readLightOff"
+        private const val PREF_LIGHT_BRIGHTNESS = "readLightBrightness"
     }
 
     var cnaShowMenu: Boolean = false
@@ -110,14 +113,16 @@ class ReadMenu @JvmOverloads constructor(
         }
         val title = android.widget.TextView(context).apply {
             text = context.getString(R.string.book_source)
+            // D 标准 L1：标题 17sp 加粗、32dp 行、垂直居中
             textSize = 17f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ink)
-            setPadding(6.dpToPx(), 4.dpToPx(), 6.dpToPx(), 6.dpToPx())
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8.dpToPx(), 2.dpToPx(), 8.dpToPx(), 4.dpToPx())
         }
         val titleWrap = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            addView(title, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 36.dpToPx()))
+            addView(title, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 32.dpToPx()))
             addView(android.view.View(context).apply { setBackgroundResource(R.drawable.bg_eink_title_underline) },
                 android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 2.dpToPx()))
         }
@@ -127,13 +132,14 @@ class ReadMenu @JvmOverloads constructor(
         items.forEachIndexed { index, (label, action) ->
             val row = android.widget.TextView(context).apply {
                 text = label
-                textSize = 16f
+                // D 标准 L4：列表项 14sp、32dp 行高
+                textSize = 14f
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(8.dpToPx(), 0, 8.dpToPx(), 0)
                 setTextColor(ink)
                 setBackgroundResource(R.drawable.bg_touch_frame_d)
             }
-            root.addView(row, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 44.dpToPx()))
+            root.addView(row, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 32.dpToPx()))
             if (index < items.lastIndex) {
                 root.addView(android.view.View(context).apply { setBackgroundColor(context.getColor(R.color.today_ink)) },
                     android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1.dpToPx()))
@@ -227,8 +233,12 @@ class ReadMenu @JvmOverloads constructor(
         titleBar.toolbar.isVisible = false
         // llBottomBg 背景交给布局里的 bg_eink_panel_top（顶部 2dp 黑线代替阴影），此处不再覆盖
         // 触控反馈由布局的 bg_touch_frame 提供按下 2dp 黑框，不再用状态色 selector
-        // 墨水屏：显式「关闭」按钮替代原「点击空白处关闭」
-        tvMenuClose.setOnClickListener { runMenuOut() }
+        // 顶部「更多」按钮：弹出更多功能面板（原关闭按钮位置）
+        tvMenuClose.setOnClickListener { showMoreMenu() }
+        // 菜单是全屏覆盖层，中间空白区的点击到不了下层 ReadView；
+        // 这里由根布局承接「点中间关闭」，子控件（顶部/底部按钮）有各自点击不会冒泡到根。
+        binding.vwMenuRoot.isClickable = true
+        binding.vwMenuRoot.setOnClickListener { runMenuOut() }
         tvPre.setTextColor(textColor)
         tvNext.setTextColor(textColor)
         ivCatalog.setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
@@ -239,10 +249,12 @@ class ReadMenu @JvmOverloads constructor(
         tvFont.setTextColor(textColor)
         ivSetting.setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
         tvSetting.setTextColor(textColor)
-        // 亮度：滑条改为「− 亮度 xx% +」按钮组
+        // 亮度：滑条改为「− 灯泡 亮度 xx% +」按钮组
         tvBrightnessMinus.setOnClickListener { stepBrightness(-BRIGHTNESS_STEP) }
         tvBrightnessPlus.setOnClickListener { stepBrightness(BRIGHTNESS_STEP) }
+        ivLightToggle.setOnClickListener { toggleLight() }
         upBrightnessText()
+        upLightState()
         if (AppConfig.showReadTitleBarAddition) {
             titleBarAddition.visible()
         } else {
@@ -284,10 +296,49 @@ class ReadMenu @JvmOverloads constructor(
         // 方案 A：亮度改用「−/+」按钮，不再有自动亮度图标与滑条
         setScreenBrightness(AppConfig.readBrightness.toFloat())
         upBrightnessText()
+        upLightState()
     }
 
-    /** 亮度按钮：每次调整 5 个百分点，存储仍用 0..255。 */
+    /** 是否处于关灯态 */
+    private fun isLightOff() = context.getPrefBoolean(PREF_LIGHT_OFF, false)
+
+    /** 灯泡图标：开灯实心、关灯浅色 */
+    private fun upLightState() {
+        val off = isLightOff()
+        binding.ivLightToggle.alpha = if (off) 0.35f else 1f
+    }
+
+    /** 一键开关背景灯：关灯记住当前亮度并调到最低；开灯恢复记忆亮度 */
+    private fun toggleLight() {
+        context.putPrefBoolean("brightnessAuto", false)
+        if (isLightOff()) {
+            // 开灯：恢复记忆亮度
+            val restore = context.getPrefInt(PREF_LIGHT_BRIGHTNESS, BRIGHTNESS_MAX)
+            AppConfig.readBrightness = restore.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+            context.putPrefBoolean(PREF_LIGHT_OFF, false)
+        } else {
+            // 关灯：记住当前亮度，调到最低
+            context.putPrefInt(PREF_LIGHT_BRIGHTNESS, AppConfig.readBrightness)
+            AppConfig.readBrightness = BRIGHTNESS_MIN
+            context.putPrefBoolean(PREF_LIGHT_OFF, true)
+        }
+        setScreenBrightness(AppConfig.readBrightness.toFloat())
+        upBrightnessText()
+        upLightState()
+        EinkRefresh.partial(binding.ivLightToggle)
+        EinkRefresh.partial(binding.tvBrightnessValue)
+    }
+
+    /** 亮度按钮：每次调整 5 个百分点，存储仍用 0..255。关灯态下调整会自动开灯。 */
     private fun stepBrightness(delta: Int) {
+        if (isLightOff()) {
+            // 关灯时调整亮度 → 自动开灯并恢复记忆亮度，再在记忆亮度基础上调整
+            context.putPrefBoolean(PREF_LIGHT_OFF, false)
+            AppConfig.readBrightness = context.getPrefInt(PREF_LIGHT_BRIGHTNESS, BRIGHTNESS_MAX)
+                .coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+            upLightState()
+            EinkRefresh.partial(binding.ivLightToggle)
+        }
         val percent = (brightnessPercent() + delta).coerceIn(0, 100)
         val next = ((percent * BRIGHTNESS_MAX + 50) / 100)
             .coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
@@ -430,8 +481,8 @@ class ReadMenu @JvmOverloads constructor(
             }
         }
 
-        //更多（原「设置」入口 + 搜索/自动翻页/替换/夜间）
-        llSetting.setOnClickListener { showMoreMenu() }
+        //设置：直接进阅读设置面板（更多功能已移到顶部按钮）
+        llSetting.setOnClickListener { runMenuOut { callBack.showMoreSetting() } }
     }
 
     /**
@@ -448,27 +499,31 @@ class ReadMenu @JvmOverloads constructor(
             context.getString(R.string.refresh),
             context.getString(R.string.offline_cache),
             context.getString(R.string.bookmark_add),
-            context.getString(R.string.setting)
+            "高亮规则",
+            "模拟追读",
+            "重新分段"
         )
         val ink = context.getPrimaryTextColor(ColorUtils.isColorLight(context.bottomBackground))
         val root = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(12.dpToPx(), 8.dpToPx(), 12.dpToPx(), 12.dpToPx())
+            // D 标准：面板内边距收紧，避免四周留白过大
+            setPadding(12.dpToPx(), 6.dpToPx(), 12.dpToPx(), 8.dpToPx())
             setBackgroundResource(R.drawable.bg_eink_panel_d)
         }
         // 标题 + 下划线
         val title = android.widget.TextView(context).apply {
             text = context.getString(R.string.more)
-            textSize = 20f
+            // D 标准 L1：标题 17sp 加粗
+            textSize = 17f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ink)
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8.dpToPx(), 4.dpToPx(), 8.dpToPx(), 8.dpToPx())
+            setPadding(8.dpToPx(), 2.dpToPx(), 8.dpToPx(), 4.dpToPx())
         }
         val titleWrap = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             addView(title, android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 44.dpToPx()))
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 32.dpToPx()))
             addView(android.view.View(context).apply {
                 setBackgroundResource(R.drawable.bg_eink_title_underline)
             }, android.widget.LinearLayout.LayoutParams(
@@ -481,11 +536,11 @@ class ReadMenu @JvmOverloads constructor(
         // 2 列网格：每行两个按钮框
         val grid = android.widget.LinearLayout(context).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(0, 8.dpToPx(), 0, 0)
+            setPadding(0, 4.dpToPx(), 0, 0)
         }
         val btnH = 48.dpToPx()
         val gapX = 8.dpToPx()
-        val gapY = 8.dpToPx()
+        val gapY = 3.dpToPx()
         var row: android.widget.LinearLayout? = null
         lateinit var dialog: AlertDialog
         dialog = AlertDialog.Builder(context).setView(root).create()
@@ -498,7 +553,8 @@ class ReadMenu @JvmOverloads constructor(
             }
             val btn = android.widget.TextView(context).apply {
                 text = label
-                textSize = 17f
+                // D 标准：按钮 16sp
+                textSize = 16f
                 gravity = Gravity.CENTER
                 setTextColor(ink)
                 setBackgroundResource(R.drawable.bg_tool_btn)
@@ -518,7 +574,9 @@ class ReadMenu @JvmOverloads constructor(
                     4 -> runMenuOut { callBack.refreshChapter() }
                     5 -> runMenuOut { callBack.openDownloadDialog() }
                     6 -> runMenuOut { callBack.callAddBookmark() }
-                    else -> runMenuOut { callBack.showMoreSetting() }
+                    7 -> callBack.showHighlightRules()
+                    8 -> callBack.showReadSimulating()
+                    else -> callBack.toggleReSegment()
                 }
             }
             if (index % 2 == 1 || index == entries.lastIndex) {
@@ -537,7 +595,11 @@ class ReadMenu @JvmOverloads constructor(
             dialog.window?.run {
                 setBackgroundDrawableResource(R.drawable.bg_eink_panel_d)
                 setDimAmount(0f)
-                setGravity(Gravity.BOTTOM)
+                // 贴着顶部「更多」按钮下方弹出（按钮底边约 68dp，留一点缝）
+                setGravity(Gravity.TOP)
+                val lp = attributes
+                lp.y = 38.dpToPx()
+                attributes = lp
                 // 高度按内容自适应，不写死 0.72
                 setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -611,6 +673,15 @@ class ReadMenu @JvmOverloads constructor(
         fun changeSource()
         fun refreshChapter()
         fun openDownloadDialog()
+
+        /** 高亮规则管理面板 */
+        fun showHighlightRules()
+
+        /** 模拟追读设置面板 */
+        fun showReadSimulating()
+
+        /** 切换重新分段（重排正文） */
+        fun toggleReSegment()
         fun callAddBookmark()
     }
 

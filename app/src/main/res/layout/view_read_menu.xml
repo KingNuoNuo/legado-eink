@@ -48,7 +48,7 @@
 
                 <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
-                <TextView
+                <LinearLayout
                     android:id="@+id/tv_menu_close"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -56,13 +56,26 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:minWidth="44dp"
                     android:minHeight="36dp"
-                    android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
-                    android:text="@string/close"
-                    android:textColor="@color/today_ink"
-                    android:textSize="16sp" />
+                    android:orientation="horizontal"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp">
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:src="@drawable/ic_more"
+                        app:tint="@color/today_ink"
+                        android:contentDescription="@string/more" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/more"
+                        android:textColor="@color/today_ink"
+                        android:textSize="16sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -176,6 +189,20 @@
                             android:text="−"
                             android:textColor="@color/primaryText"
                             android:textSize="20sp" />
+
+                        <!-- 灯泡：一键开关背景灯；关灯态用浅色区分 -->
+                        <ImageView
+                            android:id="@+id/iv_light_toggle"
+                            android:layout_width="28dp"
+                            android:layout_height="match_parent"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:contentDescription="@string/brightness"
+                            android:gravity="center"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="2dp"
+                            android:src="@drawable/ic_lightbulb"
+                            android:tint="@color/primaryText" />
 
                         <TextView
                             android:id="@+id/tv_brightness_value"
@@ -371,8 +398,8 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             
-                            android:contentDescription="@string/more"
-                            android:src="@drawable/ic_more"
+                            android:contentDescription="@string/setting"
+                            android:src="@drawable/ic_settings"
                             app:tint="@color/primaryText"
                             tools:ignore="NestedWeights" />
 
@@ -384,7 +411,7 @@
                             android:layout_marginStart="4dp"
                             android:ellipsize="middle"
                             android:singleLine="true"
-                            android:text="@string/more"
+                            android:text="@string/setting"
                             android:textColor="@color/primaryText"
                             android:textSize="17sp" />
                     </LinearLayout>

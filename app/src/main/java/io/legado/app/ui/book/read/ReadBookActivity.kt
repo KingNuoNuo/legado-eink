@@ -7,6 +7,8 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.*
+import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
@@ -167,7 +169,58 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var reloadContent = false
     /** 从首页「听书」进入：正文加载完成后自动开播 */
     private var pendingReadAloud = false
-    private val autoPageRenderer by lazy { SyncedRenderer { doAutoPage(it) } }
+    // 定时整页翻：墨水屏不用逐帧滚动，改为每 N 秒整屏跳一页 + 每秒倒计时
+    /** 右边缘左滑返回书架（与主页五个功能页的右滑返回桌面一致） */
+    private val swipeBack by lazy {
+        io.legado.app.ui.today.SwipeBackToHome(this) {
+            if (isAutoPage) autoPageStop()
+            startActivity(Intent(this, io.legado.app.ui.main.MainActivity::class.java)
+                .putExtra(io.legado.app.ui.main.MainActivity.EXTRA_START_TAB,
+                    io.legado.app.ui.main.MainActivity.TAB_SHELF))
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+            finish()
+        }
+    }
+
+    private val autoPageHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var autoPageRemainSec = 0
+    private val autoPageTick = object : Runnable {
+        override fun run() {
+            if (!isAutoPage) return
+            if (menuLayoutIsVisible) {
+                //菜单显示时暂停倒计时，菜单关闭后由外部恢复
+                autoPageHandler.postDelayed(this, 1000L)
+                return
+            }
+            autoPageRemainSec--
+            if (autoPageRemainSec <= 0) {
+                //整页跳一次，只刷新一次屏幕
+                if (!binding.readView.fillPage(PageDirection.NEXT)) {
+                    autoPageStop()
+                    return
+                }
+                autoPageRemainSec = effectiveAutoPageSec()
+            }
+            updateAutoPageCountdown()
+            autoPageHandler.postDelayed(this, 1000L)
+        }
+    }
+    private val autoPageCountdown by lazy {
+        TextView(this).apply {
+            textSize = 13f
+            setTextColor(getCompatColor(R.color.secondaryText))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+    }
+
+    /** 自动翻页间隔（秒），下限 2 秒 */
+    private fun effectiveAutoPageSec(): Int = if (ReadBookConfig.autoReadSpeed < 2) 2 else ReadBookConfig.autoReadSpeed
+
+    private fun updateAutoPageCountdown() {
+        autoPageCountdown.text = "${autoPageRemainSec}秒"
+    }
 
     //恢复跳转前进度对话框的交互结果
     private var confirmRestoreProcess: Boolean? = null
@@ -180,6 +233,15 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.cursorLeft.setOnTouchListener(this)
         binding.cursorRight.setOnTouchListener(this)
         window.setBackgroundDrawable(null)
+        //自动翻页倒计时：右下角轻量文字，仅自动翻页时显示
+        binding.root.addView(autoPageCountdown, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.END
+            bottomMargin = 48
+            marginEnd = 24
+        })
         upScreenTimeOut()
         ReadBook.callBack?.notifyBookChanged()
         ReadBook.callBack = this
@@ -278,7 +340,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         super.onPause()
         autoPageStop()
         backupJob?.cancel()
-        ReadBook.saveRead()
+        // 节流的进度写在这里强制落库，保证切后台/退出后进度不丢
+        ReadBook.forceSaveRead()
         unregisterReceiver(timeBatteryReceiver)
         upSystemUiVisibility()
         if (!BuildConfig.DEBUG) {
@@ -423,11 +486,8 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
 
             R.id.menu_enable_replace -> changeReplaceRuleState()
-            R.id.menu_re_segment -> ReadBook.book?.let {
-                it.setReSegment(!it.getReSegment())
-                menu?.findItem(R.id.menu_re_segment)?.isChecked = it.getReSegment()
-                ReadBook.loadContent(false)
-            }
+            R.id.menu_re_segment -> toggleReSegment()
+
 
             R.id.menu_enable_review -> {
                 AppConfig.enableReview = !AppConfig.enableReview
@@ -594,6 +654,14 @@ class ReadBookActivity : BaseReadBookActivity(),
         return super.onKeyUp(keyCode, event)
     }
 
+    /** 右边缘左滑返回书架；菜单显示或文字选择时不拦截 */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!menuLayoutIsVisible && !binding.readView.isTextSelected && swipeBack.onTouchEvent(ev)) {
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     /**
      * view触摸,文字选择
      */
@@ -646,6 +714,10 @@ class ReadBookActivity : BaseReadBookActivity(),
         cursorLeft.visible(true)
         textMenuPosition.x = x
         textMenuPosition.y = top
+        // 选择开始即弹出原版操作条（新内核不再回调 showTextActionMenu）
+        if (!isFinishing && !isDestroyed) {
+            binding.root.post { showTextActionMenu() }
+        }
     }
 
     /**
@@ -655,6 +727,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         cursorRight.x = x
         cursorRight.y = y
         cursorRight.visible(true)
+
     }
 
     /**
@@ -698,6 +771,10 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun onMenuItemSelected(itemId: Int): Boolean {
         when (itemId) {
+            R.id.menu_highlight -> {
+                showHighlightStyleSelector()
+                true
+            }
             R.id.menu_aloud -> when (AppConfig.contentSelectSpeakMod) {
                 1 -> binding.readView.aloudStartSelect()
                 else -> speak(binding.readView.getSelectText())
@@ -817,6 +894,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             ReadAloud.upTtsProgress(this)
         }
         loadStates = true
+        upParagraphMode()
     }
 
     /**
@@ -830,6 +908,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         lifecycleScope.launch {
             autoPageProgress = 0
             binding.readView.upContent(relativePosition, resetPageOffset)
+            upParagraphMode()
             upSeekBarProgress()
             loadStates = false
             success?.invoke()
@@ -954,37 +1033,27 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun autoPageStop() {
         if (isAutoPage) {
             isAutoPage = false
-            autoPageRenderer.stop()
+            autoPageHandler.removeCallbacks(autoPageTick)
+            autoPageCountdown.visibility = View.GONE
+            autoPageProgress = 0
             binding.readView.invalidate()
             binding.readMenu.setAutoPage(false)
             upScreenTimeOut()
         }
     }
 
+    /** 启动定时整页翻：重置到整档秒数，显示倒计时并投第一个 tick */
     private fun autoPagePlus() {
-        autoPageRenderer.start()
+        autoPageRemainSec = effectiveAutoPageSec()
+        updateAutoPageCountdown()
+        autoPageCountdown.visibility = View.VISIBLE
+        autoPageHandler.removeCallbacks(autoPageTick)
+        autoPageHandler.postDelayed(autoPageTick, 1000L)
     }
 
-    private fun doAutoPage(frameTime: Double) {
-        if (menuLayoutIsVisible) {
-            return
-        }
-        val readTime = ReadBookConfig.autoReadSpeed * 1000.0
-        val height = binding.readView.height
-        val scrollOffset = (height / readTime * frameTime).toInt().coerceAtLeast(1)
-        if (binding.readView.isScroll) {
-            binding.readView.curPage.scroll(-scrollOffset)
-        } else {
-            autoPageProgress += scrollOffset
-            if (autoPageProgress >= height) {
-                autoPageProgress = 0
-                if (!binding.readView.fillPage(PageDirection.NEXT)) {
-                    autoPageStop()
-                }
-            } else {
-                binding.readView.invalidate()
-            }
-        }
+    /** 自动翻页面板里改了速度档位：若正在自动翻页，立即按新档位重置倒计时 */
+    override fun onAutoPageSpeedChanged() {
+        if (isAutoPage) autoPagePlus()
     }
 
     override fun openSourceEditActivity() {
@@ -1048,6 +1117,17 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun showMoreSetting() {
         showDialogFragment<MoreConfigDialog>()
+    }
+
+    /** 切换重新分段（更多面板入口），与阅读菜单里的 menu_re_segment 同逻辑 */
+    override fun toggleReSegment() {
+        ReadBook.book?.let {
+            val newValue = !it.getReSegment()
+            it.setReSegment(newValue)
+            menu?.findItem(R.id.menu_re_segment)?.isChecked = newValue
+            ReadBook.loadContent(false)
+            toastOnUi(if (newValue) "已开启重新分段" else "已关闭重新分段")
+        }
     }
 
     override fun showSearchSetting() {
@@ -1357,6 +1437,9 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     override fun onDestroy() {
         super.onDestroy()
+        //退出阅读时结算最后一段时长，避免只读不翻页时统计丢失
+        ReadBook.upReadTime()
+        autoPageHandler.removeCallbacks(autoPageTick)
         tts?.clearTts()
         textActionMenu.dismiss()
         popupAction.dismiss()
@@ -1471,5 +1554,173 @@ class ReadBookActivity : BaseReadBookActivity(),
                 keepScreenOn(false)
             }
         }
+    }
+
+    // —— 移植支线排版内核后新增的 CallBack 成员（Eink 侧为空实现） ——
+    override val imgBgPaddingStart: Int get() = 0
+
+    override val pageDelegate get() = binding.readView.pageDelegate
+
+    override fun onReadScroll(offset: Int) {
+        binding.readView.invalidate()
+    }
+
+    override fun oldClickImg(src: String): Boolean = false
+
+    override fun clickImg(click: String, src: String) = Unit
+
+    override fun onReviewClick(paragraphNum: Int, count: Int, chapterIndex: Int) = Unit
+
+    override fun onHighlightClick(highlight: io.legado.app.data.entities.BookHighlight, x: Float, y: Float) {
+        onExistingHighlightClick(highlight)
+    }
+
+    /**
+     * 段落阅读模式（移植自支线）：开启时用 ParagraphReadView 纵向滚动代替翻页。
+     * 章节切换或内容加载完成后同步一次。
+     */
+    /** 段落模式最近一次落库的字符位置（节流用） */
+    private var paragraphSavedPos = -1
+    /** 选择结束是否待弹菜单 */
+    private var selectionMenuPending = false
+
+    private fun upParagraphMode() {
+        val on = AppConfig.paragraphReadMode
+        binding.paragraphReadView.isVisible = on
+        binding.readView.isVisible = !on
+        if (!on) return
+        val textChapter = ReadBook.curTextChapter ?: return
+        binding.paragraphReadView.setChapter(
+            textChapter,
+            null,
+            ReadBook.durChapterPos
+        )
+        binding.paragraphReadView.onMenu = { binding.readMenu.runMenuIn() }
+        binding.paragraphReadView.onPreviousChapter = { ReadBook.moveToPrevChapter(true) }
+        binding.paragraphReadView.onNextChapter = { ReadBook.moveToNextChapter(true) }
+        binding.paragraphReadView.onPlayPause = { ReadBook.readAloud() }
+        binding.paragraphReadView.onTopItemChanged = { item ->
+            val pos = item.chapterPosition
+            if (kotlin.math.abs(pos - paragraphSavedPos) >= 200) {
+                paragraphSavedPos = pos
+                ReadBook.durChapterPos = pos
+                ReadBook.saveRead()
+            }
+        }
+        upParagraphAloudFollow()
+        binding.paragraphReadView.upStyle()
+    }
+    /**
+     * 高亮样式选择（Eink 版用系统 selector，避免引入上游 426 行的样式弹窗）。
+     * 选完立即对当前选中文本建高亮并落库。
+     *
+     * 时序坑：文本操作条点「高亮」返回后，TextActionMenu 紧接着调 onMenuActionFinally()
+     * → readView.curPage.cancelSelect()，把 selectStart/selectEnd reset 成 (-1,-1)。
+     * 样式弹窗是异步的，等用户点样式时再 createHighlight() 只能拿到空选择，
+     * 于是永远提示「请先选中文本」。所以在选择仍然有效的这一刻先把高亮草稿建出来，
+     * 弹窗回调里只替换样式后再落库。
+     */
+    private fun showHighlightStyleSelector() {
+        val page = binding.readView.curPage
+        val draft = page.createHighlight(HIGHLIGHT_STYLES[0])
+        if (draft == null) {
+            toastOnUi("请先选中文本")
+            return
+        }
+        selector(title = "高亮样式", items = HIGHLIGHT_STYLE_NAMES) { _, index ->
+            // 主键是 time，insert 用 REPLACE：同一段重复高亮只会改样式，不会插出第二条
+            draft.applyStyle(HIGHLIGHT_STYLES[index])
+            appDb.bookHighlightDao.insert(draft)
+            ReadBook.bumpHighlightVersion()
+            ReadBook.callBack?.upContent(resetPageOffset = false)
+            toastOnUi("已高亮")
+        }
+    }
+
+    /** 点已有高亮：批注编辑 / 删除 */
+    private fun onExistingHighlightClick(highlight: io.legado.app.data.entities.BookHighlight) {
+        selector(title = "高亮", items = listOf("编辑批注", "删除高亮")) { _, index ->
+            when (index) {
+                0 -> editHighlightNote(highlight)
+                else -> {
+                    appDb.bookHighlightDao.delete(highlight)
+                    ReadBook.bumpHighlightVersion()
+                    ReadBook.callBack?.upContent(resetPageOffset = false)
+                    toastOnUi("已删除高亮")
+                }
+            }
+        }
+    }
+
+    private fun editHighlightNote(highlight: io.legado.app.data.entities.BookHighlight) {
+        val input = android.widget.EditText(this).apply {
+            setText(highlight.note)
+            hint = "批注"
+            setPadding(32, 32, 32, 32)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("高亮批注")
+            .setView(input)
+            .setPositiveButton("保存") { _, _ ->
+                highlight.note = input.text?.toString().orEmpty()
+                appDb.bookHighlightDao.update(highlight)
+                ReadBook.bumpHighlightVersion()
+                ReadBook.callBack?.upContent(resetPageOffset = false)
+                toastOnUi("已保存批注")
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    companion object {
+        // Eink 是灰阶屏，填充色区分不出来，只保留下划线与描边两种样式
+        private val HIGHLIGHT_STYLE_NAMES = listOf("下划线", "描边")
+        private val HIGHLIGHT_STYLES = listOf(
+            io.legado.app.help.HighlightStyle(
+                underline = io.legado.app.help.HighlightStyle.Underline(
+                    io.legado.app.help.HighlightStyle.Kind.SOLID
+                )
+            ),
+            io.legado.app.help.HighlightStyle(
+                box = io.legado.app.help.HighlightStyle.Deco()
+            ),
+        )
+    }
+    /**
+     * 段落模式下跟随朗读：TTS 推进的是 ReadBook.durChapterPos，
+     * 这里每 800ms 把段落视图滚到该位置对应的段落（本地 BaseReadAloudService 没有
+     * 上游的 currentParagraphProgress()，用共享进度实现等价效果）。
+     */
+    private var paragraphFollowJob: kotlinx.coroutines.Job? = null
+
+    private fun upParagraphAloudFollow() {
+        paragraphFollowJob?.cancel()
+        paragraphFollowJob = null
+        if (!AppConfig.paragraphReadMode) return
+        if (!io.legado.app.service.BaseReadAloudService.isRun) return
+        // 用 lifecycleScope 驱动，Activity 销毁时自动取消，避免泄漏与后台空转
+        paragraphFollowJob = lifecycleScope.launch {
+            while (isActive) {
+                ReadBook.curTextChapter?.let {
+                    binding.paragraphReadView.scrollToPosition(ReadBook.durChapterPos)
+                }
+                kotlinx.coroutines.delay(800L)
+            }
+        }
+    }
+    /** 高亮规则管理：打开 D 标准管理弹窗 */
+    /** 拖动字重滑块时的实时预览：改全局 paint 后只重绘当前页，不重排 */
+    fun previewTextWeight(weight: Int) {
+        io.legado.app.ui.book.read.page.provider.ChapterProvider.previewTextWeight(weight)
+        binding.readView.invalidate()
+    }
+    override fun showHighlightRules() {
+        showDialogFragment(io.legado.app.ui.book.read.config.HighlightRuleManageDialog())
+    }
+
+    /** 模拟追读设置：打开 D 标准弹窗 */
+    override fun showReadSimulating() {
+        if (ReadBook.book == null) return
+        showDialogFragment(io.legado.app.ui.book.read.config.ReadSimulatingDialog())
     }
 }

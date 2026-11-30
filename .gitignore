@@ -25,3 +25,7 @@ keystore/
 
 # 构建产物（APK 分发目录）
 /dist/
+
+# 本地临时解压与调试截图
+/.tmp-jar/
+/eink-shots/

@@ -72,6 +72,7 @@
         <attr name="second_color" format="color" />
         <attr name="font_color" format="color" />
         <attr name="speed" format="dimension" />
+        <attr name="eink_mode" format="boolean" />
     </declare-styleable>
 
     <declare-styleable name="DetailSeekBar">

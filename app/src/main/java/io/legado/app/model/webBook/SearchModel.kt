@@ -8,6 +8,7 @@ import io.legado.app.data.entities.SearchBook
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.CompositeCoroutine
+import io.legado.app.ui.book.search.SearchProcessStore
 import io.legado.app.ui.book.search.SearchScope
 import io.legado.app.utils.getPrefBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -61,6 +62,9 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
                 callBack.onSearchCancel(NoStackTraceException("启用书源为空"))
                 return
             }
+            //过程面板：登记全部书源，先显示「等待」
+            SearchProcessStore.begin(searchKey)
+            SearchProcessStore.prepare(bookSourceList.map { it.bookSourceUrl to it.bookSourceName })
         } else {
             searchPage++
         }
@@ -78,6 +82,7 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
         searchIndex++
         val source = bookSourceList[searchIndex]
         val searchPool = searchPool ?: return
+        SearchProcessStore.onSourceStart(source.bookSourceUrl, source.bookSourceName)
         val task = WebBook.searchBook(
             scope,
             source,
@@ -89,6 +94,15 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
             .onSuccess {
                 ensureActive()
                 onSuccess(searchId, it)
+                SearchProcessStore.onSourceResult(source.bookSourceUrl, source.bookSourceName, it.size)
+            }
+            .onError { e ->
+                //超时/异常写入过程面板，避免只打 logcat 看不到
+                val msg = e.localizedMessage ?: e::class.java.simpleName
+                SearchProcessStore.onSourceError(source.bookSourceUrl, source.bookSourceName, msg)
+                io.legado.app.constant.AppLog.put(
+                    "搜索[${source.bookSourceName}]失败: $msg"
+                )
             }
             .onFinally {
                 onFinally(searchId)
@@ -116,6 +130,7 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
         if (searchIndex >= bookSourceList.lastIndex
             + min(bookSourceList.size, threadCount)
         ) {
+            SearchProcessStore.end()
             callBack.onSearchFinish(searchBooks.isEmpty())
         }
     }
@@ -189,6 +204,7 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
 
     fun cancelSearch() {
         close()
+        SearchProcessStore.end()
         callBack.onSearchCancel()
     }
 

@@ -77,6 +77,21 @@ object PreferKey {
     const val screenOrientation = "screenOrientation"
     const val syncBookProgress = "syncBookProgress"
     const val webDavAutoBackup = "webDavAutoBackup"
+
+    /** 渲染优化（CanvasRecorder 硬件记录），移植自支线 */
+    const val optimizeRender = "optimizeRender"
+
+    /** 排版内核移植新增（移植自支线） */
+    const val clickImgWay = "clickImgWay"
+    const val highlightActionTrigger = "highlightActionTrigger"
+
+    /** 段落阅读模式（移植自支线） */
+    const val paragraphReadMode = "paragraphReadMode"
+    const val paragraphReadProgress = "paragraphReadProgress"
+    const val paragraphReadControls = "paragraphReadControls"
+
+    /** WebDAV 备份保留份数，0 表示不清理（移植自支线 #1420） */
+    const val webDavBackupKeepCount = "webDavBackupKeepCount"
     const val cronet = "Cronet"
     const val antiAlias = "antiAlias"
     const val bitmapCacheSize = "bitmapCacheSize"
@@ -121,6 +136,9 @@ object PreferKey {
     const val showBookshelfFastScroller = "showBookshelfFastScroller"
     const val importKeepEnable = "importKeepEnable"
     const val previewImageByClick = "previewImageByClick"
+
+    /** 左滑面板：应用快捷方式包名列表（\n 分隔，默认空） */
+    const val shortcutPackages = "shortcutPackages"
 
     const val cPrimary = "colorPrimary"
     const val cAccent = "colorAccent"

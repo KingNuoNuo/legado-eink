@@ -279,4 +279,25 @@ fun tryParesExportFileName(jsStr: String): Boolean {
         RhinoScriptEngine.eval(jsStr, bindings)
         true
     }.getOrDefault(false)
+
 }
+
+fun Book.getBookSource(): io.legado.app.data.entities.BookSource? {
+    return io.legado.app.data.appDb.bookSourceDao.getBookSource(origin)
+}
+/**
+ * 模拟追读（移植自支线）：按起始日期与每日章数推算“当前应该读到第几章”，
+ * 用于让书架上的连载书呈现真实追更进度。
+ */
+fun Book.simulatedTotalChapterNum(): Int {
+    if (!config.readSimulating) return totalChapterNum
+    val today = java.time.LocalDate.now()
+    val start = config.startDate?.let {
+        runCatching { java.time.LocalDate.parse(it) }.getOrNull()
+    } ?: today
+    val days = java.time.temporal.ChronoUnit.DAYS.between(start, today).toInt() + 1
+    val unlocked = (config.startChapter ?: 0) + days * config.dailyChapters.coerceAtLeast(0)
+    return unlocked.coerceAtMost(totalChapterNum)
+}
+
+fun Book.readSimulating(): Boolean = config.readSimulating

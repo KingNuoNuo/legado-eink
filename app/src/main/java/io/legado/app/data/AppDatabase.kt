@@ -24,12 +24,13 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 73,
+    version = 76,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
         Bookmark::class, TxtTocRule::class, ReadRecord::class, HttpTTS::class, Cache::class,
-        RuleSub::class, DictRule::class, KeyboardAssist::class, Server::class],
+        RuleSub::class, DictRule::class, KeyboardAssist::class, Server::class,
+        BookHighlight::class, HighlightRule::class, ReadRecordDay::class],
     autoMigrations = [
         AutoMigration(from = 43, to = 44),
         AutoMigration(from = 44, to = 45),
@@ -59,6 +60,11 @@ val appDb by lazy {
         AutoMigration(from = 68, to = 69),
         AutoMigration(from = 69, to = 70),
         AutoMigration(from = 70, to = 71),
+        // 移植支线高亮体系：新增 highlights / highlightRules 两张表
+        AutoMigration(from = 74, to = 75),
+        // 左滑面板按天阅读统计：新增 readRecordDay 表
+        AutoMigration(from = 75, to = 76),
+
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -74,12 +80,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val cookieDao: CookieDao
     abstract val txtTocRuleDao: TxtTocRuleDao
     abstract val readRecordDao: ReadRecordDao
+    abstract val readRecordDayDao: ReadRecordDayDao
     abstract val httpTTSDao: HttpTTSDao
     abstract val cacheDao: CacheDao
     abstract val ruleSubDao: RuleSubDao
     abstract val dictRuleDao: DictRuleDao
     abstract val keyboardAssistsDao: KeyboardAssistsDao
     abstract val serverDao: ServerDao
+    abstract val bookHighlightDao: BookHighlightDao
+    abstract val highlightRuleDao: HighlightRuleDao
 
     companion object {
 

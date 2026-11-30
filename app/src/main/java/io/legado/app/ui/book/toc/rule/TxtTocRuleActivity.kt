@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.toc.rule
 
+import android.view.MotionEvent
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.Menu
@@ -35,6 +36,14 @@ class TxtTocRuleActivity : VMBaseActivity<ActivityTxtTocRuleBinding, TxtTocRuleV
     SelectActionBar.CallBack,
     TxtTocRuleEditDialog.Callback,
     PopupMenu.OnMenuItemClickListener {
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { io.legado.app.ui.today.SwipeBackToHome(this) }
 
     override val viewModel: TxtTocRuleViewModel by viewModels()
     override val binding: ActivityTxtTocRuleBinding by viewBinding(ActivityTxtTocRuleBinding::inflate)

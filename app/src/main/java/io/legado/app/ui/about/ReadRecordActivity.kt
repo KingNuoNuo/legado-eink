@@ -1,5 +1,6 @@
 package io.legado.app.ui.about
 
+import android.view.MotionEvent
 import android.content.Context
 import android.os.Bundle
 import android.view.Menu
@@ -34,6 +35,14 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swipeBack.onTouchEvent(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** 右边缘左滑返回上一级 */
+    private val swipeBack by lazy { io.legado.app.ui.today.SwipeBackToHome(this) }
 
     private val adapter by lazy { RecordAdapter(this) }
     private var sortMode

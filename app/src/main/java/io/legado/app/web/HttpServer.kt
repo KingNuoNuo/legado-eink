@@ -6,6 +6,7 @@ import io.legado.app.api.ReturnData
 import io.legado.app.api.controller.BookController
 import io.legado.app.api.controller.BookSourceController
 import io.legado.app.api.controller.ReplaceRuleController
+import io.legado.app.api.controller.WebFileController
 import io.legado.app.api.controller.WebImportController
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.service.WebService
@@ -53,17 +54,25 @@ class HttpServer(port: Int) : NanoHTTPD(port) {
                             "/saveBookSource" -> BookSourceController.saveSource(postData)
                             "/saveBookSources" -> BookSourceController.saveSources(postData)
                             "/deleteBookSources" -> BookSourceController.deleteSources(postData)
+                            "/booksource/test" -> BookSourceController.testSource(
+                                session.parameters
+                            )
                             "/saveBook" -> BookController.saveBook(postData)
                             "/deleteBook" -> BookController.deleteBook(postData)
                             "/saveBookProgress" -> BookController.saveBookProgress(postData)
-                            "/addLocalBook" -> BookController.addLocalBook(session.parameters)
                             "/saveReadConfig" -> BookController.saveWebReadConfig(postData)
                             "/saveReplaceRule" -> ReplaceRuleController.saveRule(postData)
                             "/deleteReplaceRule" -> ReplaceRuleController.delete(postData)
                             "/testReplaceRule" -> ReplaceRuleController.testRule(postData)
-                            "/uploadFont" -> WebImportController.uploadFont(session.parameters)
                             "/importHttpTts" -> WebImportController.importHttpTts(
                                 postData, session.parameters
+                            )
+                            "/file/upload" -> WebFileController.upload(session.parameters, files)
+                            "/file/mkdir" -> WebFileController.mkdir(session.parameters)
+                            "/file/delete" -> WebFileController.delete(session.parameters)
+                            "/file/paste" -> WebFileController.paste(session.parameters)
+                            "/file/setFontDir" -> WebFileController.setFontDir(
+                                session.parameters["path"]?.firstOrNull()
                             )
                             else -> null
                         }
@@ -84,8 +93,10 @@ class HttpServer(port: Int) : NanoHTTPD(port) {
                         "/image" -> BookController.getImg(parameters)
                         "/getReadConfig" -> BookController.getWebReadConfig()
                         "/getReplaceRules" -> ReplaceRuleController.allRules
-                        "/getFonts" -> WebImportController.fonts
                         "/getHttpTts" -> WebImportController.httpTtsNames
+                        "/file/list" -> WebFileController.list(
+                            parameters["path"]?.firstOrNull()
+                        )
                         else -> null
                     }
                 }

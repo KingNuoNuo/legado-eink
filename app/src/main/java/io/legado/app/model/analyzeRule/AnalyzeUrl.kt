@@ -270,7 +270,7 @@ class AnalyzeUrl(
         val context = RhinoScriptEngine.getScriptContext(bindings)
         val scope = RhinoScriptEngine.getRuntimeScope(context)
         source?.getShareScope()?.let {
-            scope.prototype = it
+            scope.chainTo(it)
         }
         return RhinoScriptEngine.eval(jsStr, scope)
     }

@@ -52,12 +52,25 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- 全部应用：零滚动分页清单 -->
+        <!-- 左滑面板：阅读记录四卡 + 七日柱状图 + 应用快捷方式 -->
         <activity
             android:name=".ui.today.AppDrawerActivity"
             android:configChanges="locale|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
             android:exported="false"
             android:launchMode="singleTop"
+            android:theme="@style/TodayTheme" />
+        <!-- 全部应用列表：主屏右滑/上滑进入，翻页代替滚动 -->
+        <activity
+            android:name=".ui.today.AllAppsActivity"
+            android:configChanges="locale|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/TodayTheme" />
+        <!-- 快捷方式管理：添加 / 排序 / 删除，最多 6 个 -->
+        <activity
+            android:name=".ui.today.ShortcutManagerActivity"
+            android:configChanges="locale|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+            android:exported="false"
             android:theme="@style/TodayTheme" />
         <!-- E-ink 能力探针：临时诊断页，验证能否调用厂商 SwtconControl（adb am start 触发） -->
         <activity

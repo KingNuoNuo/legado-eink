@@ -18,18 +18,18 @@
     <string name="today_gesture_left">左边缘右滑</string>
     <string name="today_gesture_right">右边缘左滑</string>
 
-    <string name="today_continue_read">继续阅读 ›</string>
+    <string name="today_continue_read">继续阅读</string>
     <string name="today_q_file">文件</string>
     <string name="today_q_shelf">书架</string>
     <string name="today_q_explore">发现</string>
     <string name="today_q_mark">书签</string>
-    <string name="today_q_send">传书</string>
+    <string name="today_q_send">传送</string>
     <string name="today_q_setting">设置</string>
     <string name="today_q_aloud">听书</string>
     <string name="today_q_sync">同步</string>
     <string name="today_aloud_playing">朗读中</string>
     <string name="today_aloud_paused">已暂停</string>
-    <string name="today_sync_doing">同步中</string>
+    <string name="today_sync_doing">正在同步</string>
     <string name="today_sync_done">已同步</string>
     <string name="today_sync_fail">失败</string>
     <string name="today_sync_unconfigured_t">同步未配置</string>
@@ -49,11 +49,12 @@
     <string name="today_read_record">阅读记录</string>
     <string name="today_fn_sync">飞牛同步</string>
     <string name="today_backup">备份与恢复</string>
-    <string name="today_web_service">传书服务</string>
+    <string name="today_web_service">传送服务</string>
     <string name="today_file_manage">文件管理</string>
     <string name="today_about">关于</string>
 
     <string name="today_drawer_title">全部应用</string>
+    <string name="today_app_icon">应用图标</string>
     <string name="today_settings_title">设置</string>
 
     <string name="today_wifi_on">WiFi 已连接</string>
@@ -64,12 +65,14 @@
 
     <!-- 传书运行态：留白区显示 IP 与端口 -->
     <string name="today_web_addr">%1$s:%2$d</string>
+    <string name="today_web_ip_fmt">IP:%1$s</string>
+    <string name="today_web_port_fmt">Port:%1$s</string>
     <string name="today_web_no_ip">无可用 IP</string>
 
     <!-- 桌面全屏开关 -->
     <string name="today_fullscreen">桌面全屏</string>
 
     <string name="today_set_default_home">设为默认桌面</string>
-    <string name="today_font_size">字体大小</string>
+    <string name="today_font_size">界面字体大小</string>
     <string name="today_full_threshold">全刷阈值</string>
 </resources>

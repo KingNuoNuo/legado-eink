@@ -226,6 +226,19 @@ object ReadBookConfig {
             config.textBold = value
         }
 
+    /**
+     * 字重偏移（单位 0.1%，范围 -100..+300）：
+     * - 0 = 正常字重
+     * - 正值 = 笔画加粗（FILL_AND_STROKE + strokeWidth）
+     * - 负值 = 笔画变细（STROKE 描边，Android 8.x 没有真正的细体字重）
+     * 与旧的 [textBold]（0/1/2）并存：textWeight 优先，为 0 时回退旧逻辑。
+     */
+    var textWeight: Int
+        get() = config.textWeight
+        set(value) {
+            config.textWeight = value
+        }
+
     var textSize: Int
         get() = config.textSize
         set(value) {
@@ -248,6 +261,18 @@ object ReadBookConfig {
         get() = config.paragraphSpacing
         set(value) {
             config.paragraphSpacing = value
+        }
+
+    var headerTextSize: Int
+        get() = config.headerTextSize
+        set(value) {
+            config.headerTextSize = value
+        }
+
+    var footerTextSize: Int
+        get() = config.footerTextSize
+        set(value) {
+            config.footerTextSize = value
         }
 
     /**
@@ -292,6 +317,155 @@ object ReadBookConfig {
         set(value) {
             config.underline = value
         }
+
+    // —— 排版内核移植（E1）：上游要求的配置面，读写落在 Config 上 ——
+    var titleFont: String
+        get() = config.titleFont
+        set(value) {
+            config.titleFont = value
+        }
+
+    var titleBold: Int
+        get() = config.titleBold
+        set(value) {
+            config.titleBold = value
+        }
+
+    var titleLineSpacingExtra: Int
+        get() = config.titleLineSpacingExtra
+        set(value) {
+            config.titleLineSpacingExtra = value
+        }
+
+    var splitChapterTitle: Boolean
+        get() = config.splitChapterTitle
+        set(value) {
+            config.splitChapterTitle = value
+        }
+
+    var titleNumberSize: Int
+        get() = config.titleNumberSize
+        set(value) {
+            config.titleNumberSize = value
+        }
+
+    var titleNumberColor: Int
+        get() = config.titleNumberColor
+        set(value) {
+            config.titleNumberColor = value
+        }
+
+    var titleNumberSpacing: Int
+        get() = config.titleNumberSpacing
+        set(value) {
+            config.titleNumberSpacing = value
+        }
+
+    /** 标题字色：0 表示跟随正文颜色；ChapterProvider 直接把它当 Paint.color，返回 0 会画成透明 */
+    var titleTextColor: Int
+        get() = config.titleTextColor.takeIf { it != 0 } ?: textColor
+        set(value) {
+            config.titleTextColor = value
+        }
+
+    /** 章节序号字色：0 回退到标题色 */
+    var titleNumberTextColor: Int
+        get() = config.titleNumberTextColor.takeIf { it != 0 } ?: titleTextColor
+        set(value) {
+            config.titleNumberTextColor = value
+        }
+
+
+    var textAccentColor: Int
+        get() = config.textAccentColorStr.takeIf { it.isNotBlank() }?.let {
+            runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
+        } ?: textColor
+        set(value) {
+            config.textAccentColorStr = String.format("#%06X", 0xFFFFFF and value)
+        }
+
+    var underlineMode: Int
+        get() = config.underlineMode
+        set(value) {
+            config.underlineMode = value
+        }
+
+    var underlineColor: Int
+        get() = config.underlineColor
+        set(value) {
+            config.underlineColor = value
+        }
+
+    var underlineColorSet: Boolean
+        get() = config.underlineColorSet
+        set(value) {
+            config.underlineColorSet = value
+        }
+
+    var underlineWidth: Float
+        get() = config.underlineWidth
+        set(value) {
+            config.underlineWidth = value
+        }
+
+    var underlineDistance: Float
+        get() = config.underlineDistance
+        set(value) {
+            config.underlineDistance = value
+        }
+
+    var underlineBodyEnabled: Boolean
+        get() = config.underlineBodyEnabled
+        set(value) {
+            config.underlineBodyEnabled = value
+        }
+
+    var underlineTitleEnabled: Boolean
+        get() = config.underlineTitleEnabled
+        set(value) {
+            config.underlineTitleEnabled = value
+        }
+
+    var reviewIconColor: Int
+        get() = config.reviewIconColor
+        set(value) {
+            config.reviewIconColor = value
+        }
+
+    var reviewIconSvg: String
+        get() = config.reviewIconSvg
+        set(value) {
+            config.reviewIconSvg = value
+        }
+
+    var reviewIconScale: Int
+        get() = config.reviewIconScale
+        set(value) {
+            config.reviewIconScale = value
+        }
+
+    /** 标题居右（titleMode==3） */
+    val isRightTitle: Boolean get() = titleMode == 3
+
+    /** 解析后的标题字体：空值表示跟随正文 */
+    val resolvedTitleFont: String get() = config.titleFont.takeIf { it.isNotBlank() } ?: textFont
+
+    /** 标点挤压模式 */
+    var punctuationCompressMode: io.legado.app.constant.PunctuationCompressMode
+        get() = io.legado.app.constant.PunctuationCompressMode.fromKey(config.punctuationCompressKey)
+        set(value) {
+            config.punctuationCompressKey = value.key
+        }
+
+    /** 兼容上游直接读 Boolean 的调用点 */
+    val punctuationCompress: Boolean get() = punctuationCompressMode.enabled
+    /** 段首标点悬挂 */
+    var hangingPunctuation: Boolean
+        get() = config.hangingPunctuation
+        set(value) {
+            config.hangingPunctuation = value
+        }
+
 
     var paddingBottom: Int
         get() = config.paddingBottom
@@ -482,6 +656,29 @@ object ReadBookConfig {
     @Keep
     data class Config(
         var name: String = "",
+        // —— 排版内核移植（E1）新增字段，缺省值对齐上游，老配置文件缺字段时由 Gson 走默认值 ——
+        var titleFont: String = "",
+        var titleBold: Int = -1,
+        var titleLineSpacingExtra: Int = 0,
+        var splitChapterTitle: Boolean = false,
+        var titleNumberSize: Int = 0,
+        var titleNumberColor: Int = 0,
+        var titleNumberSpacing: Int = 0,
+        var titleTextColor: Int = 0,
+        var titleNumberTextColor: Int = 0,
+        var textAccentColorStr: String = "",
+        var underlineMode: Int = 0,
+        var underlineColor: Int = 0,
+        var underlineColorSet: Boolean = false,
+        var underlineWidth: Float = 1.5f,
+        var underlineDistance: Float = 2f,
+        var underlineBodyEnabled: Boolean = true,
+        var underlineTitleEnabled: Boolean = true,
+        var reviewIconColor: Int = 0,
+        var reviewIconSvg: String = "",
+        var reviewIconScale: Int = 100,
+        var hangingPunctuation: Boolean = true,
+        var punctuationCompressKey: String = "adjacentLineEnd",
         var bgStr: String = "#FFFFFF",//背景（固化白底）
         var bgStrNight: String = "#FFFFFF",
         var bgStrEInk: String = "#FFFFFF",//EInk背景
@@ -499,10 +696,13 @@ object ReadBookConfig {
         private var pageAnimEInk: Int = 4,
         var textFont: String = "",//字体
         var textBold: Int = 0,//是否粗体字 0:正常, 1:粗体, 2:细体
+        var textWeight: Int = 0,//字重偏移，单位 0.1%，-100..+300（负细正粗）
         var textSize: Int = 20,//文字大小
         var letterSpacing: Float = 0.1f,//字间距
         var lineSpacingExtra: Int = 12,//行间距
         var paragraphSpacing: Int = 2,//段距
+        var headerTextSize: Int = 12,//页眉文字大小(sp)
+        var footerTextSize: Int = 12,//页脚文字大小(sp)
         var titleMode: Int = 0,//标题位置 0:居左 1:居中 2:隐藏
         var titleSize: Int = 0,
         var titleTopSpacing: Int = 0,

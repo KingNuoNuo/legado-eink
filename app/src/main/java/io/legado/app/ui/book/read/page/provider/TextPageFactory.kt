@@ -12,7 +12,10 @@ class TextPageFactory(dataSource: DataSource) : PageFactory<TextPage>(dataSource
     }
 
     override fun hasNext(): Boolean = with(dataSource) {
-        return hasNextChapter() || currentChapter?.isLastIndex(pageIndex) != true
+        // 新排版内核异步生成页面，pageSize==0 表示还在排版，此时不允许翻页（避免 1/0 与越界）
+        val chapter = currentChapter ?: return false
+        if (chapter.pageSize <= 0) return false
+        return hasNextChapter() || chapter.isLastIndex(pageIndex) != true
     }
 
     override fun hasNextPlus(): Boolean = with(dataSource) {

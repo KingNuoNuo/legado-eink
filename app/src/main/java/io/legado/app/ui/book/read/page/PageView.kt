@@ -117,8 +117,10 @@ class PageView(context: Context) : FrameLayout(context) {
      * 显示状态栏时隐藏header
      */
     fun upStatusBar() = with(binding.vwStatusBar) {
+        // 状态栏占位跟随桌面全屏开关：全屏时不占位，消除页眉上方的空白
+        val deskFullscreen = context.getPrefBoolean("todayFullscreen", false)
         setPadding(paddingLeft, context.statusBarHeight, paddingRight, paddingBottom)
-        isGone = ReadBookConfig.hideStatusBar || readBookActivity?.isInMultiWindow == true
+        isGone = deskFullscreen || readBookActivity?.isInMultiWindow == true
     }
 
     /**
@@ -152,66 +154,55 @@ class PageView(context: Context) : FrameLayout(context) {
             tag = ReadTipConfig.chapterTitle
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvTime = getTipView(ReadTipConfig.time)?.apply {
             tag = ReadTipConfig.time
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvBattery = getTipView(ReadTipConfig.battery)?.apply {
             tag = ReadTipConfig.battery
             isBattery = true
-            textSize = 11f
         }
         tvPage = getTipView(ReadTipConfig.page)?.apply {
             tag = ReadTipConfig.page
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvTotalProgress = getTipView(ReadTipConfig.totalProgress)?.apply {
             tag = ReadTipConfig.totalProgress
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvTotalProgress1 = getTipView(ReadTipConfig.totalProgress1)?.apply {
             tag = ReadTipConfig.totalProgress1
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvPageAndTotal = getTipView(ReadTipConfig.pageAndTotal)?.apply {
             tag = ReadTipConfig.pageAndTotal
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvBookName = getTipView(ReadTipConfig.bookName)?.apply {
             tag = ReadTipConfig.bookName
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvTimeBattery = getTipView(ReadTipConfig.timeBattery)?.apply {
             tag = ReadTipConfig.timeBattery
             isBattery = true
             typeface = ChapterProvider.typeface
-            textSize = 11f
         }
         tvBatteryP = getTipView(ReadTipConfig.batteryPercentage)?.apply {
             tag = ReadTipConfig.batteryPercentage
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
         tvTimeBatteryP = getTipView(ReadTipConfig.timeBatteryPercentage)?.apply {
             tag = ReadTipConfig.timeBatteryPercentage
             isBattery = false
             typeface = ChapterProvider.typeface
-            textSize = 12f
         }
     }
 
@@ -220,13 +211,19 @@ class PageView(context: Context) : FrameLayout(context) {
      * @param tip 信息类型
      */
     private fun getTipView(tip: Int): BatteryView? = binding.run {
+        // 页眉页脚文字大小跟随配置（信息面板可调）
+        val size = if (tip == ReadTipConfig.tipHeaderLeft ||
+            tip == ReadTipConfig.tipHeaderMiddle ||
+            tip == ReadTipConfig.tipHeaderRight
+        ) ReadBookConfig.headerTextSize else ReadBookConfig.footerTextSize
+        fun BatteryView.sized() = apply { textSize = size.toFloat() }
         return when (tip) {
-            ReadTipConfig.tipHeaderLeft -> tvHeaderLeft
-            ReadTipConfig.tipHeaderMiddle -> tvHeaderMiddle
-            ReadTipConfig.tipHeaderRight -> tvHeaderRight
-            ReadTipConfig.tipFooterLeft -> tvFooterLeft
-            ReadTipConfig.tipFooterMiddle -> tvFooterMiddle
-            ReadTipConfig.tipFooterRight -> tvFooterRight
+            ReadTipConfig.tipHeaderLeft -> tvHeaderLeft.sized()
+            ReadTipConfig.tipHeaderMiddle -> tvHeaderMiddle.sized()
+            ReadTipConfig.tipHeaderRight -> tvHeaderRight.sized()
+            ReadTipConfig.tipFooterLeft -> tvFooterLeft.sized()
+            ReadTipConfig.tipFooterMiddle -> tvFooterMiddle.sized()
+            ReadTipConfig.tipFooterRight -> tvFooterRight.sized()
             else -> null
         }
     }
@@ -289,9 +286,10 @@ class PageView(context: Context) : FrameLayout(context) {
 
     /**
      * 设置内容
+     * 进度文本由 ContentTextView.setContent 内部经 `upView` 回调统一刷新，
+     * 这里不再额外调一次 [setProgress]（原来每页会重复写 5 个 TextView）。
      */
     fun setContent(textPage: TextPage, resetPageOffset: Boolean = true) {
-        setProgress(textPage)
         if (resetPageOffset) {
             resetPageOffset()
         }
@@ -314,15 +312,27 @@ class PageView(context: Context) : FrameLayout(context) {
 
     /**
      * 设置进度
+     * 每次 setText 都会 requestLayout + 重新测量页眉页脚，所以先比对再写：
+     * 同一本书名、同一章标题在翻页时并不变，没必要每页重设。
      */
     @SuppressLint("SetTextI18n")
     fun setProgress(textPage: TextPage) = textPage.apply {
-        tvBookName?.text = ReadBook.book?.name
-        tvTitle?.text = textPage.title
-        tvPage?.text = "${index.plus(1)}/$pageSize"
-        tvTotalProgress?.text = readProgress
-        tvTotalProgress1?.text = "${textPage.chapterIndex.plus(1)}/${textPage.chapterSize}"
-        tvPageAndTotal?.text = "${index.plus(1)}/$pageSize  $readProgress"
+        val bookName = ReadBook.book?.name ?: ""
+        if (tvBookName != null && tvBookName?.text != bookName) tvBookName?.text = bookName
+        if (tvTitle != null && tvTitle?.text != textPage.title) tvTitle?.text = textPage.title
+        val pageText = "${index.plus(1)}/$pageSize"
+        if (tvPage != null && tvPage?.text != pageText) tvPage?.text = pageText
+        if (tvTotalProgress != null && tvTotalProgress?.text != readProgress) {
+            tvTotalProgress?.text = readProgress
+        }
+        val chapterText = "${textPage.chapterIndex.plus(1)}/${textPage.chapterSize}"
+        if (tvTotalProgress1 != null && tvTotalProgress1?.text != chapterText) {
+            tvTotalProgress1?.text = chapterText
+        }
+        val pageAndTotal = "${index.plus(1)}/$pageSize  $readProgress"
+        if (tvPageAndTotal != null && tvPageAndTotal?.text != pageAndTotal) {
+            tvPageAndTotal?.text = pageAndTotal
+        }
     }
 
     /**
@@ -442,6 +452,9 @@ class PageView(context: Context) : FrameLayout(context) {
     fun cancelSelect(clearSearchResult: Boolean = false) {
         binding.contentTextView.cancelSelect(clearSearchResult)
     }
+
+    fun createHighlight(style: io.legado.app.help.HighlightStyle) =
+        binding.contentTextView.createHighlight(style)
 
     fun createBookmark(): Bookmark? {
         return binding.contentTextView.createBookmark()

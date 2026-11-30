@@ -9,6 +9,13 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- 段落阅读模式（移植自支线）：默认隐藏，由 ReadBookActivity 按 paragraphReadMode 切换 -->
+    <io.legado.app.ui.book.read.paragraph.ParagraphReadView
+        android:id="@+id/paragraph_read_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <View
         android:id="@+id/text_menu_position"
         android:layout_width="0dp"
