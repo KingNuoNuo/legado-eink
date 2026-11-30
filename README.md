@@ -1,12 +1,18 @@
 # 阅读EINK
 
+![Profile Views](https://komarev.com/ghpvc/?username=KingNuoNuo&label=views&color=1a1a1a&style=flat-square)
+![Stars](https://img.shields.io/github/stars/KingNuoNuo/legado-eink?style=flat-square)
+![Forks](https://img.shields.io/github/forks/KingNuoNuo/legado-eink?style=flat-square)
+
+![阅读EINK 海报](docs/images/poster.png)
+
 面向**墨水屏 / 电子纸设备**定制的 Legado（阅读）分支。保留 Legado 的书源生态与排版内核，
 重做桌面、翻页与触控反馈，并可与 [FnReader](https://github.com/TZYLXS/FnReader) 协同，
 把飞牛服务器上的书架和书源直接读到本机。
 
 - 包名 `com.eink.yuedu`，可与官方「阅读」共存安装
 - Android 8.0+（API 26+），arm64-v8a / armeabi-v7a 双产物
-- 无广告、可持续迭代
+- 无广告、开源、可持续迭代
 
 > 需要 Android 4.4–5.1（API 19–22）的老设备，请移步 [yuedu-android4](https://github.com/TZYLXS/yuedu-android4)。
 
