@@ -4,7 +4,7 @@
     <string name="search_source_count">%d 源</string>
 
     <!-- 桌面与阅读二合一后的应用名，HOME 选择器里显示这个 -->
-    <string name="today_app_label">Eink阅读</string>
+    <string name="today_app_label">阅读EINK</string>
 
     <string name="today_reading">正 在 读</string>
     <string name="today_no_book">书架空空 · 点「书架」添加第一本书</string>

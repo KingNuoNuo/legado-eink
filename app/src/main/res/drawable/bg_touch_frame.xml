@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     墨水屏硬约束 B9：触控反馈不用 ripple / 背景高亮 / 缩放，
-    改为按下瞬间 2dp 纯黑描边，抬起即消失。静态两态，无动画。
+    改为按下瞬间 2dp 纯黑圆角描边（4dp 圆角矩形），抬起即消失。静态两态，无动画。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <solid android:color="@android:color/transparent" />
             <stroke android:width="2dp" android:color="#FF000000" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@android:color/transparent" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
 </selector>

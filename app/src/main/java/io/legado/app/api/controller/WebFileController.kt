@@ -126,7 +126,16 @@ object WebFileController {
             AppConfig.webFileDir = dir.absolutePath
             returnData.setData(msg.toString())
         } catch (e: Exception) {
-            returnData.setErrorMsg("保存失败：${e.localizedMessage}")
+            // Android 11+ 未授予「管理所有文件」时，往存储根目录/自定义目录写会 EPERM。
+            // 不跳转设置页，只在错误里明确告诉用户去哪开权限、或改存到 Download。
+            val hint = if (e.localizedMessage?.contains("EPERM", ignoreCase = true) == true ||
+                e.localizedMessage?.contains("Operation not permitted", ignoreCase = true) == true
+            ) {
+                "；请到系统设置 → 应用 → 阅读EINK → 允许管理所有文件，或把上传目录改到 Download"
+            } else {
+                ""
+            }
+            returnData.setErrorMsg("保存失败：${e.localizedMessage}$hint")
         } finally {
             // 清掉 NanoHTTPD 临时文件
             files["file"]?.let { runCatching { java.io.File(it).delete() } }

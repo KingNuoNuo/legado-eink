@@ -1,7 +1,9 @@
 package io.legado.app.ui.file
 
 import android.annotation.SuppressLint
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.MotionEvent
@@ -59,6 +61,24 @@ class FileManageActivity : VMBaseActivity<ActivityFileManageBinding, FileManageV
         viewModel.initPathChain(viewModel.rootDoc)
         pathAdapter.setItems(viewModel.subDocs)
         viewModel.upFiles(viewModel.rootDoc)
+        warnIfAllFilesAccessMissing()
+    }
+
+    /**
+     * Android 11+ 未授予「管理所有文件」时，复制到存储根/自定义目录会失败。
+     * 只弹提示，不跳转设置页；用户可自行到 系统设置 → 应用 → 阅读EINK 开启。
+     */
+    private fun warnIfAllFilesAccessMissing() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (Environment.isExternalStorageManager()) return
+        AlertDialog.Builder(this)
+            .setTitle("文件访问权限不足")
+            .setMessage(
+                "当前未获得「允许管理所有文件」权限，复制到部分目录会失败。" +
+                    "请到 系统设置 → 应用 → 阅读EINK → 允许管理所有文件 开启后重试。"
+            )
+            .setPositiveButton("知道了", null)
+            .show()
     }
 
     private fun initView() {

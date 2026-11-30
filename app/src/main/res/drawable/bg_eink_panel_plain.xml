@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 目录/书签内容区：纸白底 + 4dp 圆角，无描边（取消 D 标准黑框）。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/background_menu" />
+    <corners android:radius="4dp" />
+</shape>

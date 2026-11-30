@@ -12,7 +12,6 @@ import io.legado.app.databinding.ItemChapterListBinding
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.lib.theme.ThemeUtils
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.utils.getCompatColor
 import io.legado.app.utils.gone
@@ -118,12 +117,11 @@ class ChapterListAdapter(context: Context, val callback: Callback) :
                 }
                 tvChapterName.text = getDisplayTitle(item)
                 if (item.isVolume) {
-                    //卷名，如第一卷 突出显示
-                    tvChapterItem.setBackgroundColor(context.getCompatColor(R.color.btn_bg_press))
+                    //卷名，如第一卷 突出显示（4dp 圆角灰底）
+                    tvChapterItem.setBackgroundResource(R.drawable.bg_item_volume_round)
                 } else {
-                    //普通章节 保持不变
-                    tvChapterItem.background =
-                        ThemeUtils.resolveDrawable(context, android.R.attr.selectableItemBackground)
+                    //普通章节：4dp 圆角按下反馈，替代系统直角水波纹
+                    tvChapterItem.setBackgroundResource(R.drawable.bg_item_press_round)
                 }
                 if (!item.tag.isNullOrEmpty() && !item.isVolume) {
                     //卷名不显示tag(更新时间规则)

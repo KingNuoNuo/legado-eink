@@ -1,4 +1,4 @@
-# Eink阅读 —— Legado(阅读Pro) 墨水屏桌面二合一魔改说明
+# 阅读EINK —— Legado(阅读Pro) 墨水屏桌面二合一魔改说明
 
 基于 `TZYLXS/yuedu-pro`（Legado 3.23.110211 底座，上游包名 `io.legado.pro`，GPL-3.0）改造。
 目标：**一台 Android Go / 32 位墨水屏设备，开机即是桌面，点一下就是阅读器**，
@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 应用名 | Eink阅读 |
+| 应用名 | 阅读EINK |
 | 包名 | `com.eink.yuedu`（可与官方「阅读」共存；上游 `io.legado.pro` 已卸载） |
 | 主入口 | `.ui.today.TodayActivity`，`MAIN + HOME + DEFAULT + LAUNCHER` |
 | 原启动页 | `WelcomeActivity` 保留为显式阅读入口，不再是应用图标 |
@@ -388,7 +388,7 @@ adb install -r app/build/outputs/apk/app/release/*-armv7-go.apk
 adb shell cmd package set-home-activity com.eink.yuedu/.ui.today.TodayActivity
 ```
 
-或者在 设置 → 应用 → 默认应用 → 主屏幕 里选「Eink阅读」。
+或者在 设置 → 应用 → 默认应用 → 主屏幕 里选「阅读EINK」。
 部分 Android Go 定制系统锁了默认桌面，此时用上面的 `cmd package` 命令兜底。
 
 ### 32 位验证
@@ -400,7 +400,7 @@ adb shell getprop ro.product.cpu.abi          # 设备侧应为 armeabi-v7a
 adb shell getprop ro.build.version.sdk        # Go 设备常见 27+
 ```
 
-期望看到 `sdkVersion:'24'`、`native-code: 'armeabi-v7a'`、label「Eink阅读」。
+期望看到 `sdkVersion:'24'`、`native-code: 'armeabi-v7a'`、label「阅读EINK」。
 `extractNativeLibs=true` 会让 32 位设备安装后再存一份 `.so`（约 1.85 MB），
 这是兼容性取舍；若设备确认支持 unaligned 直接映射，可关掉省这份空间。
 
@@ -422,7 +422,7 @@ adb shell getprop ro.build.version.sdk        # Go 设备常见 27+
 ```
 package: name='com.eink.yuedu' versionName='2.6.18.2'
 sdkVersion:'24'   targetSdkVersion:'33'
-application-label:'Eink阅读'
+application-label:'阅读EINK'
 launchable-activity: name='io.legado.app.ui.today.TodayActivity'   ← 唯一启动器入口
 native-code: 'armeabi-v7a'      ← 32 位，无 arm64 混入
 locales: '--_--' 'zh'          ← -PgoMode=true 只留中文资源

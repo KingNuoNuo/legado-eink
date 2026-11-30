@@ -27,7 +27,7 @@
         android:layout_marginLeft="6dp"
         android:layout_marginRight="6dp"
         android:layout_marginBottom="6dp"
-        android:background="@drawable/bg_eink_panel_d"
+        android:background="@drawable/bg_eink_panel_plain"
         tools:ignore="SpeakableTextPresentCheck" />
 
 </LinearLayout>

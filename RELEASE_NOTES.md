@@ -1,7 +1,7 @@
-## Eink阅读 2.6.18.2（versionCode 2061802）
+## 阅读EINK 2.6.18.2（versionCode 2061802）
 
 Legado（阅读）`3.23.110211` 编译，**minSdk 26 / targetSdk 33**（Android 8.0+），分 **arm64-v8a** 与 **armeabi-v7a** 两个产物。
-应用名「Eink阅读」，包名 `com.eink.yuedu`，可与官方版、安卓 4.0 版共存安装。
+应用名「阅读EINK」，包名 `com.eink.yuedu`，可与官方版、安卓 4.0 版共存安装。
 与 **安卓 4.0 版（`io.legado.api19`）2.6.18.2** 同步发布、同一套版本号；版号基线取自服务端 `legado-web` **v2.6.18**。
 
 ### 本版仅跟进文档，无代码改动

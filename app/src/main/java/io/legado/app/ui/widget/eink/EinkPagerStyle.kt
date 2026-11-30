@@ -78,6 +78,9 @@ object EinkPagerStyle {
             view.gravity = Gravity.CENTER
             // 清掉箭头版 InsetDrawable 残留的 padding，否则文字被挤到换行
             view.setPadding(0, 0, 0, 0)
+            // 按下反馈统一由 EinkRefresh.attachTap 的 pressedFrame 绘制（3dp 4dp 圆角框，
+            // 整体内缩保证上下边不被裁）。这里不设背景，避免双层描边。
+            view.background = null
             bar.addView(view, LinearLayout.LayoutParams(dp(widthDp), dp(48)))
         }
 

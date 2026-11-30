@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 卷名行：4dp 圆角灰底，替换原来 setBackgroundColor 产生的直角纯色块。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/btn_bg_press" />
+    <corners android:radius="4dp" />
+</shape>

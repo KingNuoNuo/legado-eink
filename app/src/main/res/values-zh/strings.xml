@@ -1,7 +1,7 @@
 ﻿<resources>
     <!--App-->
-    <string name="app_name">Eink阅读</string>
-    <string name="receiving_shared_label">阅读·搜索</string>
+    <string name="app_name">阅读EINK</string>
+    <string name="receiving_shared_label">阅读EINK·搜索</string>
     <string name="tip_perm_request_storage">阅读需要访问存储卡权限，请前往“设置”—“应用权限”，打开所需权限</string>
 
     <!--Other-->
@@ -397,7 +397,7 @@
     <string name="sys_folder_picker">系统文件夹选择器</string>
     <string name="app_folder_picker">自带文件夹选择器</string>
     <string name="app_file_picker">自带文件选择器</string>
-    <string name="add_to_text_context_menu_s">长按文字在操作菜单中显示阅读·搜索</string>
+    <string name="add_to_text_context_menu_s">长按文字在操作菜单中显示阅读EINK·搜索</string>
     <string name="add_to_text_context_menu_t">文字操作显示搜索</string>
     <string name="record_log">记录日志</string>
     <string name="log">日志</string>

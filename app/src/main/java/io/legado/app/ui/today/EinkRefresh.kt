@@ -205,12 +205,26 @@ object EinkRefresh {
      */
     private fun pressedFrame(view: View, ink: Int): Drawable {
         val base = view.background
-        val stroke = (2 * view.context.resources.displayMetrics.density + 0.5f).toInt()
+        val density = view.context.resources.displayMetrics.density
+        // 3dp 描边：翻页条按钮上下只有 48dp 高，2dp 居中描边的外半边容易被父容器
+        // padding 裁掉，墨水屏 A2 快速刷又对细横线不敏感，导致上下边框看不清。
+        val stroke = (3 * density + 0.5f).toInt()
+        val radius = (4 * density + 0.5f).toInt()  // 4dp 圆角矩形，与 bg_touch_frame 一致
         val frame = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             setStroke(stroke, ink)
+            cornerRadius = radius.toFloat()
         }
-        return if (base == null) frame else LayerDrawable(arrayOf(base, frame))
+        if (base == null) {
+            // 无背景时用 InsetDrawable 把框整体内缩 1dp，保证描边落在 View 内不被裁
+            val inset = (1 * density + 0.5f).toInt()
+            return android.graphics.drawable.InsetDrawable(frame, inset, inset, inset, inset)
+        }
+        val layers = LayerDrawable(arrayOf(base, frame))
+        // 把描边层四边内缩 1dp（不影响原背景层）
+        val inset = (1 * density + 0.5f).toInt()
+        layers.setLayerInset(1, inset, inset, inset, inset)
+        return layers
     }
 
     /**

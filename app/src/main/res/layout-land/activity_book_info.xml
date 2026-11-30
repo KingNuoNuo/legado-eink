@@ -348,7 +348,7 @@
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:background="?attr/selectableItemBackground"
+                    android:background="@drawable/bg_item_press_round"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
