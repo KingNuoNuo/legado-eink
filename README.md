@@ -6,7 +6,7 @@
 
 - 包名 `com.eink.yuedu`，可与官方「阅读」共存安装
 - Android 8.0+（API 26+），arm64-v8a / armeabi-v7a 双产物
-- 无广告、开源、可持续迭代
+- 无广告、可持续迭代
 
 > 需要 Android 4.4–5.1（API 19–22）的老设备，请移步 [yuedu-android4](https://github.com/TZYLXS/yuedu-android4)。
 
