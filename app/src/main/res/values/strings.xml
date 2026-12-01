@@ -56,6 +56,12 @@
     <string name="fnreader_methods">One menu · pick what you need</string>
     <string name="fnreader_sync">Sync</string>
     <string name="fnreader_sync_idle">Not synced yet — tap Sync to pull shelf, progress and book sources</string>
+    <string name="fnreader_sync_log_title">Sync log</string>
+    <string name="fnreader_sync_log_hint">Last 50 records, kept after restart</string>
+    <string name="fnreader_sync_log_clear">Clear</string>
+    <string name="fnreader_sync_log_empty">No sync records yet</string>
+    <string name="fnreader_sync_log_duration">Duration %1$d ms</string>
+    <string name="fnreader_sync_log_failed">Failed: %1$s</string>
     <string name="other_setting_s">Some function-related settings</string>
     <string name="about">About</string>
     <string name="exit">Exit</string>

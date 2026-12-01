@@ -1,12 +1,15 @@
 package io.legado.app.ui.config
 
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
@@ -16,13 +19,16 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.databinding.DialogFnreaderConfigBinding
 import io.legado.app.databinding.ItemFnButtonBinding
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.model.FnReaderAutoSync
+import io.legado.app.model.FnReaderNb
 import io.legado.app.model.FnReaderRemote
 import io.legado.app.service.FnReaderBridgeService
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.browser.WebViewActivity
+import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.today.EinkRefresh
 import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefString
@@ -40,6 +46,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.ByteArrayInputStream
+import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -68,6 +75,15 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
 
         /** 最近一次心跳拿到的服务器版本号，空 = 当前离线 */
         const val KEY_ONLINE = "fnReaderOnlineVersion"
+
+        /** 客户端「目录先行」开关（1 = 只回目录，0 = 整本上传）；Eink 默认 0，BridgeService 领 TOC 任务时读 */
+        const val KEY_TOC_MODE = "fnReaderTocMode"
+        /** TRE 代理解析开关；Eink 默认 0（本机解析），避免把 EPUB/MOBI 交给在线设备 */
+        private const val KEY_TRE_PROXY = "fnReaderServerTreProxy"
+
+        /** 自动回传（加书/改书/翻页后自动推飞牛）：Eink 版默认关，保持纯手动省电 */
+        const val KEY_AUTO_PUSH = "fnReaderAutoPush"
+
         private const val DOC_SYNC = "https://github.com/TZYLXS/FnReader/blob/main/docs/APP同步接口.md"
         private const val DOC_APK = "https://github.com/TZYLXS/FnReader/blob/main/docs/APK接入.md"
         private const val DOC_PHONE = "https://github.com/TZYLXS/FnReader/blob/main/docs/手机接入API.md"
@@ -89,6 +105,8 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             "application/x-mobipocket-ebook",
             "application/vnd.amazon.ebook",
             "text/plain",
+            "text/markdown",
+            "text/x-markdown",
             "application/octet-stream",
             "*/*"
         )
@@ -116,11 +134,26 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     /** 探测成功后记住可用的地址，后续各菜单直接复用，避免每次再试一遍 */
     private var resolvedBase: String? = null
 
+    /** 服务端 /api/config 是否读取成功；没读到时开关仍可点，点完直接写回 */
+    private var remoteCfgLoaded = false
+    // Eink 默认关闭：TOC 目录先行 / TRE 代理解析，用户需要时再手动开启
+    private var tocOn = false
+    private var treOn = false
+
+    /** 长任务互斥门闩：同一时间只允许一个同步/上传/配对任务，避免连点起多个协程 */
+    @Volatile
+    private var actionRunning = false
+
     /** 传书选文件：只读一次，不申请持久化权限 */
     private val pickEbookFile =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) startUploadEbook(uri)
         }
+
+    /** 扫网页端「设置 → 手机接入」二维码：4.0.1 起只带一次性配对码，扫完走 /api/connect/pair */
+    private val scanConnect = registerForActivityResult(QrCodeResult()) { text ->
+        if (!text.isNullOrBlank()) applyConnectPayload(text)
+    }
 
     override fun onStart() {
         super.onStart()
@@ -133,12 +166,17 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         binding.editServer.setText(getPrefString(KEY_SERVER, ""))
         binding.editToken.setText(getPrefString(KEY_TOKEN, ""))
+        tocOn = getPrefString(KEY_TOC_MODE, "0") == "1"
+        treOn = getPrefString(KEY_TRE_PROXY, "0") == "1"
         EinkRefresh.attachTap(binding.tvSave) {
+            // 改了地址必须清掉探测缓存，否则后续菜单仍连旧服务器
+            resolvedBase = null
             savePrefs()
+            loadRemoteConfig(silent = true)
             toastOnUi("已保存服务器地址与令牌")
         }
         EinkRefresh.attachTap(binding.tvTest) { syncFromServer(silent = false) }
-        EinkRefresh.attachTap(binding.tvSync) { syncFromServer(silent = false) }
+        EinkRefresh.attachTap(binding.tvSync) { syncNow() }
         EinkRefresh.attachTap(binding.tvCancel) { dismiss() }
         binding.tvStatus.text = if (bridgeOn()) {
             val online = getPrefString(KEY_ONLINE, "").orEmpty()
@@ -155,6 +193,8 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         if (bridgeOn() && !FnReaderBridgeService.isRun) {
             runCatching { FnReaderBridgeService.start(requireContext()) }
         }
+        // 读取服务端 TOC/TRE 配置（静默），开关摘要会据此刷新
+        loadRemoteConfig(silent = true)
     }
 
     private fun savePrefs() {
@@ -164,46 +204,257 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
 
     private fun buildMethods() {
         binding.listMethods.removeAllViews()
-        addMethod("① 导入书源", "导入后搜索、目录、正文都走飞牛") { importSources() }
-        addMethod("② 同步书架到飞牛", "新书自动建、重名跳过、回传进度与封面") { uploadProgress() }
-        addMethod("③ 打开飞牛阅读网页", "内置浏览器打开网页书架") { openWebShelf() }
-        addMethod("④ 接入手册", "同步接口 / APK / 手机接入 API 三份文档") { showDocs() }
+
+        addSection("连接")
+        addMethod("扫码接入", "扫网页端「手机接入」二维码，自动填地址并换令牌（4.0.1+）") {
+            scanConnect.launch(null)
+        }
+
+        addSection("同步")
+        addMethod("导入书源", "导入后搜索、目录、正文都走飞牛") { importSources() }
+        addMethod("同步书架到飞牛", "新书自动建、重名跳过、回传进度与封面") { uploadProgress() }
+        addMethod("立即同步书源与缓存", "手动执行一次书源双向同步 + 缓存上传") { syncNow() }
+        addMethod("同步记录", "最近 50 条上传 / 下载 / 删除结果，重启后仍保留") {
+            startActivity<FnReaderSyncLogActivity>()
+        }
+
+        addSection("功能开关")
         addMethod(
-            if (bridgeOn()) "⑤ 手机解析待命 · 已开启（点此关闭）"
-            else "⑤ 手机解析待命 · 已关闭（点此开启）",
+            if (bridgeOn()) "手机解析待命 · 已开启（点此关闭）"
+            else "手机解析待命 · 已关闭（点此开启）",
             "飞牛跑不了的书源派给本机解析，需后台常驻"
         ) { toggleBridge() }
-        addMethod("⑥ 接入书源桥", "一个「飞牛书库」源读完所有书") { importBridge() }
-        addMethod("⑦ 查看软总线", "哪台设备在代理解析、解析了多少次") { showBus() }
-        addMethod("⑧ 传书到飞牛", "选本机 pdf / epub / txt 直接推上去") {
+        addMethod(
+            if (tocOn) "TOC 目录先行 · 已开启（点此关闭）"
+            else "TOC 目录先行 · 已关闭（点此开启）",
+            "目录先上传、正文按需回传；关闭则整本上传"
+        ) { toggleToc() }
+        addMethod(
+            if (treOn) "TRE 代理解析 · 已开启（点此关闭）"
+            else "TRE 代理解析 · 已关闭（点此开启）",
+            if (remoteCfgLoaded) "EPUB / MOBI 交给在线设备解析；关闭则只用本机"
+            else "服务端设置未读取，切换后直接写入；关闭则只用本机"
+        ) { toggleTre() }
+        addMethod(
+            if (autoPushOn()) "自动回传 · 已开启（点此关闭）"
+            else "自动回传 · 已关闭（点此开启）",
+            "加书 2 秒 / 翻页 3 秒自动推飞牛；默认关闭以省电"
+        ) { toggleAutoPush() }
+
+        addSection("工具")
+        addMethod("接入书源桥", "一个「飞牛书库」源读完所有书") { importBridge() }
+        addMethod("查看软总线", "哪台设备在代理解析、解析了多少次") { showBus() }
+        addMethod("打开飞牛阅读网页", "内置浏览器打开网页书架") { openWebShelf() }
+        addMethod("接入手册", "同步接口 / APK / 手机接入 API 三份文档") { showDocs() }
+        addMethod("传书到飞牛", "md / nb / pdf / mobi / azw3 / epub / txt；nb 本机转 md 再传") {
             pickEbookFile.launch(UPLOAD_MIMES)
         }
-        // 书源同步 + 缓存上传改为「纯手动」：不再后台每 5 分钟自动跑，点这里执行一次。
-        addMethod("⑨ 立即同步书源与缓存", "手动执行一次书源双向同步 + 缓存上传") { syncNow() }
+    }
+
+    /** Eink 风格分组小标题：纯文字、无背景色，靠字重和间距区分 */
+    private fun addSection(title: String) {
+        TextView(requireContext()).apply {
+            text = title
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(resources.getColor(R.color.today_ink2, null))
+            val d = resources.displayMetrics.density
+            setPadding((4 * d).toInt(), (18 * d).toInt(), (4 * d).toInt(), (6 * d).toInt())
+        }.also { binding.listMethods.addView(it) }
+    }
+
+    private fun autoPushOn(): Boolean = getPrefString(KEY_AUTO_PUSH, "0") == "1"
+
+    private fun toggleAutoPush() {
+        val on = !autoPushOn()
+        putPrefString(KEY_AUTO_PUSH, if (on) "1" else "0")
+        if (!on) FnReaderAutoSync.cancelPendingPushes()
+        buildMethods()
+        toastOnUi("自动回传已${if (on) "开启" else "关闭"}（关闭后仅手动同步）")
+    }
+
+    private fun toggleToc() {
+        tocOn = !tocOn
+        putPrefString(KEY_TOC_MODE, if (tocOn) "1" else "0")
+        buildMethods()
+        toastOnUi("TOC 目录先行已${if (tocOn) "开启" else "关闭"}")
+    }
+
+    private fun toggleTre() {
+        if (!tryStartAction("正在设置 TRE 代理解析")) return
+        val previous = treOn
+        val base = requireServerAndToken() ?: run {
+            finishAction()
+            buildMethods()
+            return
+        }
+        val enabling = !treOn
+        execute {
+            request("POST", "$base/api/config", token(),
+                JSONObject().put("treProxy", enabling).toString())
+        }.releaseOnFinish().onSuccess { r ->
+            if (r.first in 200..299) {
+                // 不读响应体覆盖状态：POST /api/config 的返回未必带 treProxy，
+                // 以用户本次点击的意图为准，避免刚关掉又被 optBoolean 默认值 true 改回来。
+                treOn = enabling
+                putPrefString(KEY_TRE_PROXY, if (treOn) "1" else "0")
+                buildMethods()
+                binding.tvStatus.text = "TRE 代理解析已${if (enabling) "开启" else "关闭"}"
+                toastOnUi("TRE 代理解析已${if (enabling) "开启" else "关闭"}")
+            } else {
+                treOn = previous
+                buildMethods()
+                binding.tvStatus.text = "设置失败：HTTP ${r.first} ${explain(r.second)}"
+                toastOnUi("TRE 代理解析设置失败")
+            }
+        }.onError {
+            treOn = previous
+            buildMethods()
+            val msg = FnReaderRemote.describeError(it)
+            binding.tvStatus.text = "设置失败：$msg"
+            toastOnUi("TRE 代理解析设置失败：$msg")
+        }
     }
 
     private fun bridgeOn(): Boolean = getPrefString(KEY_BRIDGE, "0") == "1"
 
+    /** 读取服务端 TOC/TRE 配置（静默）；读不到时开关仍可点，点完直接写回 */
+    private fun loadRemoteConfig(silent: Boolean) {
+        if (rawServer().isEmpty() || token().isEmpty()) {
+            remoteCfgLoaded = false
+            return
+        }
+        // 用 requireServerAndToken 走候选地址探测（1122 / 反代退化），与手动入口口径一致
+        val base = requireServerAndToken() ?: return
+        execute {
+            request("GET", "$base/api/config", token(), null)
+        }.onSuccess { r ->
+            if (r.first in 200..299) {
+                readConfig(r.second)
+            } else {
+                remoteCfgLoaded = false
+                if (!silent) toastOnUi("读取服务端设置失败：HTTP ${r.first}")
+            }
+        }.onError {
+            remoteCfgLoaded = false
+            if (!silent) toastOnUi("读取服务端设置失败：${FnReaderRemote.describeError(it)}")
+        }
+    }
+
+    private fun readConfig(body: String) {
+        val obj = runCatching { JSONObject(body) }.getOrNull() ?: return
+        remoteCfgLoaded = true
+        // Eink：本地开关是唯一权威，不用服务端 treProxy 覆盖（否则「默认关闭」会被服务端默认值翻回开）。
+        // 用户主动点开关时 toggleTre() 才会 POST /api/config 写回服务端。
+        // 异步读到配置后重建按钮，保证 remoteCfgLoaded 驱动的提示文案是最新的。
+        if (isAdded) buildMethods()
+    }
+
+    /** 扫码得到的一次性配对码 / 旧版令牌：写入地址与令牌 */
+    private fun applyConnectPayload(text: String) {
+        val payload = runCatching { JSONObject(text.trim()) }.getOrNull()
+        if (payload == null) {
+            val plain = text.trim()
+            if (plain.startsWith("http://", true) || plain.startsWith("https://", true)) {
+                putPrefString(KEY_SERVER, plain)
+                // 换了服务器必须清掉旧令牌，否则 loadRemoteConfig 会带旧 token 打新地址
+                putPrefString(KEY_TOKEN, "")
+                binding.editToken.setText("")
+                resolvedBase = null
+                binding.editServer.setText(plain)
+                savePrefs()
+                toastOnUi("已填入服务器地址，访问令牌还要另填")
+                // token 已空，loadRemoteConfig 会自行短路，无需带旧令牌发请求
+            } else {
+                toastOnUi("这不是 FnReader 的接入二维码")
+            }
+            return
+        }
+        val type = payload.optString("type")
+        if (type.isNotEmpty() && type != "fnreader-connect") {
+            toastOnUi("二维码类型不支持：$type")
+            return
+        }
+        val baseStr = FnReaderRemote.normalizeBase(
+            payload.optString("base").ifEmpty { payload.optString("url") }
+        )
+        if (baseStr.isEmpty()) {
+            toastOnUi("二维码里没有服务器地址")
+            return
+        }
+        val pairToken = payload.optString("pairToken")
+        val legacyToken = payload.optString("token")
+        val expiresAt = payload.optLong("expiresAt", 0L)
+        if (expiresAt > 0 && System.currentTimeMillis() > expiresAt) {
+            toastOnUi("二维码已过期（10 分钟有效），网页端刷新后重扫")
+            return
+        }
+        when {
+            pairToken.isNotEmpty() -> {
+                if (!tryStartAction("正在与 $baseStr 配对")) return
+                execute { FnReaderRemote.pair(baseStr, pairToken, Build.MODEL.orEmpty()) }
+                    .releaseOnFinish().onSuccess { info ->
+                        saveConnect(info.base, info.token)
+                        val where = info.name.ifEmpty { info.base }
+                        binding.tvStatus.text = "配对成功，已接入 $where"
+                        toastOnUi("配对成功，已接入 $where")
+                    }.onError {
+                        val msg = FnReaderRemote.describeError(it)
+                        binding.tvStatus.text = "配对失败：$msg"
+                        toastOnUi("配对失败：$msg")
+                    }
+            }
+            legacyToken.isNotEmpty() -> {
+                saveConnect(baseStr, legacyToken)
+                toastOnUi("已填入地址与令牌（4.0.0 版二维码）")
+            }
+            else -> toastOnUi("二维码里既没有配对码也没有令牌")
+        }
+    }
+
+    private fun saveConnect(base: String, apiToken: String) {
+        putPrefString(KEY_SERVER, base)
+        putPrefString(KEY_TOKEN, apiToken)
+        resolvedBase = null
+        binding.editServer.setText(base)
+        binding.editToken.setText(apiToken)
+        savePrefs()
+        loadRemoteConfig(silent = true)
+    }
+
     /** 纯手动同步：执行一次书源双向同步 + 缓存上传（后台不再自动跑） */
     private fun syncNow() {
+        if (!tryStartAction("正在同步书源与缓存")) return
         val base = serverBase()
         if (base == null) {
+            finishAction()
             toastOnUi("先填服务器地址")
             return
         }
         if (token().isEmpty()) {
+            finishAction()
             toastOnUi("先填访问令牌")
             return
         }
         savePrefs()
-        toastOnUi("正在同步书源与缓存…")
-        io.legado.app.help.coroutine.Coroutine.async {
+        // 用 lifecycleScope 绑定的 execute，避免对话框关闭后回调仍访问 binding
+        execute {
             FnReaderAutoSync.run(base, token())
-        }.onSuccess {
+        }.releaseOnFinish().onSuccess {
             val s = it.summary()
-            toastOnUi(s.ifEmpty { "同步完成（服务端未开放相关接口）" })
+            val detail = buildString {
+                if (s.isNotEmpty()) append(s)
+                if (it.uploaded > 0 || it.pulled > 0 || it.deleted > 0) {
+                    if (isNotEmpty()) append("\n")
+                    append(it.countText())
+                }
+            }
+            binding.tvStatus.text = detail.ifEmpty { "同步完成（服务端未开放相关接口）" }
+            toastOnUi(detail.lineSequence().firstOrNull().orEmpty().ifEmpty { "同步完成" })
         }.onError {
-            toastOnUi("同步失败：${it.localizedMessage}")
+            val msg = FnReaderRemote.describeError(it)
+            binding.tvStatus.text = "同步失败：$msg"
+            toastOnUi("同步失败：$msg")
         }
     }
 
@@ -228,6 +479,8 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         }
         val openBase = resolvedBase ?: base
         putPrefString(KEY_SERVER, openBase)
+        // 同步控件文本，避免随后 savePrefs() 把旧地址写回、让服务连错端口
+        binding.editServer.setText(openBase)
         putPrefString(KEY_BRIDGE, "1")
         runCatching { FnReaderBridgeService.start(ctx) }
         buildMethods()
@@ -242,6 +495,30 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         item.tvSub.text = sub
         EinkRefresh.attachTap(item.root) { action() }
         binding.listMethods.addView(item.root)
+    }
+
+    /**
+     * 长任务开始：置门闩并在状态栏给反馈；已有任务在跑时拒绝，避免连点起多个协程。
+     * 结束务必通过 [finishAction] 释放（execute 链尾的 invokeOnCompletion 会兜底）。
+     */
+    private fun tryStartAction(title: String): Boolean {
+        if (actionRunning) {
+            toastOnUi("已有任务在运行，请等它完成")
+            return false
+        }
+        actionRunning = true
+        binding.tvStatus.text = "$title…"
+        return true
+    }
+
+    private fun finishAction() {
+        actionRunning = false
+    }
+
+    /** 挂到 execute 链尾：无论成功 / 失败 / 取消，都释放长任务门闩 */
+    private fun <T> Coroutine<T>.releaseOnFinish(): Coroutine<T> {
+        invokeOnCompletion { finishAction() }
+        return this
     }
 
     // ---------------- 地址与令牌 ----------------
@@ -338,9 +615,14 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     )
 
     private fun syncFromServer(silent: Boolean) {
+        if (!tryStartAction("正在测试连接")) return
         val bases = candidateBases()
-        if (bases.isEmpty()) return
+        if (bases.isEmpty()) {
+            finishAction()
+            return
+        }
         if (token().isEmpty()) {
+            finishAction()
             toastOnUi("先填访问令牌（FnReader 设置 → 手机接入 里那个）")
             return
         }
@@ -370,7 +652,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                 }
             }
             SyncOutcome(okBase, lastCode, lastBody, lastUrl, merged)
-        }.onSuccess { result ->
+        }.releaseOnFinish().onSuccess { result ->
             val okBase = result.okBase
             if (okBase != null) {
                 resolvedBase = okBase
@@ -380,11 +662,9 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                 binding.tvStatus.text = if (result.merged != null) "$summary\n${result.merged}" else summary
                 if (!silent) toastOnUi(result.merged ?: "同步完成")
             } else {
-                val reason = if (result.code == 401) {
-                    "令牌不对或已被重置：FnReader 设置 → 手机接入 里重置后会换新令牌，要重新填一次"
-                } else {
-                    explain(result.body)
-                }
+                // 用上游 explainCode：§18 广域网登录门禁（4.0.3+）能给出「先网页登录 / 扫码接入」提示，
+                // 而不是笼统报「令牌不对」
+                val reason = FnReaderRemote.explainCode(result.code, result.body)
                 binding.tvStatus.text = "同步失败：$reason\n试过：${result.triedUrl}"
                 if (!silent) toastOnUi("同步失败：$reason")
             }
@@ -418,6 +698,10 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         val plain = body.trim()
         val lower = plain.lowercase()
         return when {
+            // §18：4.0.3 起广域网默认需登录，先提示去网页登录 / 扫码，而不是笼统说令牌不对
+            lower.contains("\"login\"") || lower.contains("\"auth\"") ||
+                lower.contains("accessmode") || plain.contains("登录") ->
+                "服务端开了登录校验（4.0.3 起广域网默认必须登录）：网页登录后在「设置 → 手机接入」取令牌，或用「扫码接入」换令牌"
             lower.contains("invalid token") || plain.contains("token 无效") ||
                 plain.contains("token无效") || lower.contains("unauthorized") ->
                 "令牌不对或已被重置（FnReader 设置 → 手机接入 → 重置后要在 App 里重新填）。" +
@@ -478,10 +762,11 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
      * 就会出现在这里；这个条目只做展示，暂停某台仍走网页设置。
      */
     private fun showBus() {
-        val base = requireServerAndToken(needToken = false) ?: return
+        if (!tryStartAction("正在读取软总线")) return
+        val base = requireServerAndToken(needToken = false) ?: run { finishAction(); return }
         execute {
             request("GET", "$base/api/bus", token(), null)
-        }.onSuccess { r ->
+        }.releaseOnFinish().onSuccess { r ->
             if (r.first !in 200..299) {
                 toastOnUi("查不到软总线：HTTP ${r.first}")
                 return@onSuccess
@@ -499,7 +784,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                     if (ver.isNotEmpty()) append("　v").append(ver)
                     append("\n")
                 }
-                if (isEmpty()) append("还没有设备报到：打开 ⑤ 手机解析待命后，这里会出现本机")
+                if (isEmpty()) append("还没有设备报到：在「功能开关」里开启「手机解析待命」后，这里会出现本机")
                 val pending = obj?.optInt("pending") ?: 0
                 if (pending > 0) append("\n排队中的任务：$pending")
             }
@@ -522,8 +807,10 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
      * - 封面：在线封面给 coverUrl；本机缓存的封面图转 base64 走 coverData，NAS 落盘到 covers/
      */
     private fun uploadProgress() {
-        val base = requireServerAndToken() ?: return
-        binding.tvStatus.text = "全部同步中…（先比对飞牛书架）"
+        if (!tryStartAction("正在同步书架到飞牛")) {
+            return
+        }
+        val base = requireServerAndToken() ?: run { finishAction(); return }
         execute {
             val (code, body) = request("GET", syncApi(base), token(), null)
             if (code !in 200..299) throw IllegalStateException("读取飞牛书架失败：${explain(body)}")
@@ -675,7 +962,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                 if (noOrigin > 0) append("　无匹配书源 $noOrigin 本")
                 append("\n飞牛书架共 $shelfTotal 本（已发送 ${toProgress.size} 本进度，origin=bookSourceUrl）")
             }
-        }.onSuccess { summary ->
+        }.releaseOnFinish().onSuccess { summary ->
             binding.tvStatus.text = summary
             toastOnUi(summary.replace("\n", "　"))
         }.onError {
@@ -686,9 +973,10 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     }
 
     /**
-     * ⑧ 上传本机缓存（文档 §16）：把 book_cache 里已缓存的章节原文原样发给 /api/m/cache，
-     * NAS 自己转码成段落文本，网页阅读从此读本地文件。
-     * 不做任何预处理（文档明确要求 raw 原样），一次一本，超上限的本子跳过。
+     * [LEGACY 死代码，勿接回] 旧版手工上传缓存（文档 §16）：把 book_cache 里已缓存的章节原文原样发给 /api/m/cache。
+     * 合并 4.0.15.1 后书源/缓存同步统一走 FnReaderAutoSync.run()（菜单「立即同步」），
+     * 本方法与其下的 syncSourcesBoth() 已无任何调用点，保留仅为对照，勿再接回旧契约
+     * （syncSourcesBoth 的 deleted 是对象数组，与当前 AutoSync 的字符串数组契约相反）。
      */
     private fun uploadCache() {
         val base = requireServerAndToken() ?: return
@@ -766,37 +1054,76 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
      * 上传令牌由 FnReaderRemote 每次现取，面板里不放这个字段——服务端重置过也不影响。
      */
     private fun startUploadEbook(uri: Uri) {
-        val base = requireServerAndToken() ?: return
+        if (!tryStartAction("正在准备传书")) return
+        val base = requireServerAndToken() ?: run { finishAction(); return }
         val tk = token()
         val ctx = requireContext()
         val name = ebookName(uri)
         val size = ebookSize(uri)
-        binding.tvStatus.text = "传书中…$name"
+        val isNb = name.endsWith(".nb", true)
+        binding.tvStatus.text = if (isNb) "本机把 .nb 转 Markdown…$name" else "传书中…$name"
         execute {
-            val r = FnReaderRemote.uploadEbook(base, tk, name, size) {
-                ctx.contentResolver.openInputStream(uri)
-                    ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
+            // .nb 由客户端按 FNBK1 解析成 md 再传，长度用实际字节数
+            var nbChapters = 0
+            var nbChars = 0
+            val uploadName: String
+            val uploadSize: Long
+            val open: () -> InputStream
+            if (isNb) {
+                val md = FnReaderNb.toMarkdown {
+                    ctx.contentResolver.openInputStream(uri)
+                        ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
+                }
+                nbChapters = md.chapters
+                nbChars = md.chars
+                val mdBytes = md.bytes
+                val bookName = md.name.ifEmpty { name.substringBeforeLast('.') }.ifEmpty { name }
+                uploadName = "$bookName.md"
+                uploadSize = mdBytes.size.toLong()
+                open = { ByteArrayInputStream(mdBytes) }
+            } else {
+                uploadName = name
+                uploadSize = size
+                open = {
+                    ctx.contentResolver.openInputStream(uri)
+                        ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
+                }
             }
+            val r = FnReaderRemote.uploadEbook(base, tk, uploadName, uploadSize, open)
             val status = r.optString("status")
             val sha = r.optString("sha1")
+            val dup = r.optBoolean("duplicate", false)
             buildString {
-                append("已传：").append(r.optString("name", name))
-                val bytes = r.optLong("size", size)
-                if (bytes > 0) {
-                    append("（")
-                        .append(String.format(Locale.US, "%.1f", bytes / 1024.0 / 1024.0))
-                        .append(" MB）")
-                }
-                append("\n")
-                if (status == "complete") {
-                    append("飞牛已入库并解析完成，网页书架里可以直接读")
+                if (dup) {
+                    append("未重复上传：").append(r.optString("name", uploadName))
+                    append("\n服务端已有同名同大小文件，沿用它，网页书架里可以直接读")
                 } else {
-                    append("飞牛已入库（").append(status.ifEmpty { "queued" }).append("）")
-                    append("，本机「手机解析待命」开着就由手机解析，解析完网页书架就能读")
+                    append(if (isNb) "已转 Markdown 上传：" else "已传：")
+                        .append(r.optString("name", uploadName))
+                    val bytes = r.optLong("size", uploadSize)
+                    if (bytes > 0) {
+                        append("（")
+                            .append(String.format(Locale.US, "%.1f", bytes / 1024.0 / 1024.0))
+                            .append(" MB）")
+                    }
+                    if (isNb) {
+                        append("\n.nb 已由客户端解析成 md（")
+                            .append(nbChapters).append(" 章 / ").append(nbChars).append(" 字）")
+                    }
+                    append("\n")
+                    when {
+                        status == "complete" -> append("飞牛已入库并解析完成，网页书架里可以直接读")
+                        sha.isEmpty() -> append("服务端已接收文件，但还没入库（")
+                            .append(status.ifEmpty { "discovered" }).append("）：稍等重扫一次")
+                        else -> {
+                            append("飞牛已入库（").append(status.ifEmpty { "queued" }).append("）")
+                            append("，本机「手机解析待命」开着就由手机解析，解析完网页书架就能读")
+                        }
+                    }
                 }
                 if (sha.isNotEmpty()) append("\nsha1 ").append(sha)
             }
-        }.onSuccess { summary ->
+        }.releaseOnFinish().onSuccess { summary ->
             binding.tvStatus.text = summary
             toastOnUi(summary.lineSequence().first())
         }.onError {

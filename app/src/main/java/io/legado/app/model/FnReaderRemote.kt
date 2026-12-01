@@ -1,6 +1,7 @@
 package io.legado.app.model
 
 import android.net.Uri
+import android.util.Log
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
@@ -34,11 +35,16 @@ object FnReaderRemote {
 
     class RemoteException(message: String) : Exception(message)
 
+    /** 任务缺少书源地址：直接跳过，不向服务端回传失败，避免刷「解析失败」通知 */
+    class SkipJobException(message: String) : Exception(message)
+
     data class Job(
         val id: String,
         val type: String,
         val payload: JSONObject,
-        val age: Long
+        val age: Long,
+        /** 服务端按「设备实测 + 任务类」建模后下发的执行预算（毫秒）；0 表示老服务端没给 */
+        val timeoutMs: Long = 0L
     )
 
     /**
@@ -66,6 +72,8 @@ object FnReaderRemote {
      *
      * 1.8.0 起带上 id / name / model / ver，服务端会自动把本机登记成
      * 「软总线」里的解析设备（网页 设置 → 软总线 能看到它、也能单独暂停它）。
+     * 2.6.19 起再带上能力上报（cores / mem / inflight / supports）：
+     * 服务端据此给初值分并按任务类切分额度，不再把所有新设备当 50 分处理。
      */
     suspend fun poll(
         base: String,
@@ -75,13 +83,23 @@ object FnReaderRemote {
         deviceId: String = "",
         deviceName: String = "",
         deviceModel: String = "",
-        appVer: String = ""
+        appVer: String = "",
+        cores: Int = 0,
+        memMb: Int = 0,
+        maxInflight: Int = 0,
+        supports: List<String> = emptyList()
     ): Pending = withContext(Dispatchers.IO) {
         val query = StringBuilder("?wait=$waitMs&limit=$limit")
         if (deviceId.isNotEmpty()) query.append("&id=").append(Uri.encode(deviceId))
         if (deviceName.isNotEmpty()) query.append("&name=").append(Uri.encode(deviceName))
         if (deviceModel.isNotEmpty()) query.append("&model=").append(Uri.encode(deviceModel))
         if (appVer.isNotEmpty()) query.append("&ver=").append(Uri.encode(appVer))
+        if (cores > 0) query.append("&cores=").append(cores)
+        if (memMb > 0) query.append("&mem=").append(memMb)
+        if (maxInflight > 0) query.append("&inflight=").append(maxInflight)
+        if (supports.isNotEmpty()) {
+            query.append("&supports=").append(Uri.encode(supports.joinToString(",")))
+        }
         val url = "$base/api/m/remote/pending$query"
         val (code, body) = request("GET", url, token, null, waitMs + 15000)
         if (code !in 200..299) throw RemoteException(explain(code, body))
@@ -95,7 +113,8 @@ object FnReaderRemote {
                     id = it.optString("id"),
                     type = it.optString("type"),
                     payload = it.optJSONObject("payload") ?: JSONObject(),
-                    age = it.optLong("age")
+                    age = it.optLong("age"),
+                    timeoutMs = it.optLong("timeoutMs", 0L)
                 )
             }
         }.filter { it.id.isNotEmpty() && it.type.isNotEmpty() }
@@ -183,7 +202,7 @@ object FnReaderRemote {
             conn.requestMethod = "GET"
             conn.connectTimeout = 10000
             conn.readTimeout = 90000
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             val start = if (dest.exists()) dest.length() else 0L
             if (start > 0) conn.setRequestProperty("Range", "bytes=$start-")
             val code = conn.responseCode
@@ -223,7 +242,7 @@ object FnReaderRemote {
             conn.connectTimeout = 10000
             conn.readTimeout = 60000
             conn.doOutput = true
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             val bytes = json.toByteArray(Charsets.UTF_8)
             conn.setFixedLengthStreamingMode(bytes.size)
@@ -257,7 +276,7 @@ object FnReaderRemote {
             conn.connectTimeout = 10000
             conn.readTimeout = 30000
             conn.doOutput = true
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             val bytes = json.toByteArray(Charsets.UTF_8)
             conn.setFixedLengthStreamingMode(bytes.size)
@@ -274,8 +293,26 @@ object FnReaderRemote {
 
     // ---------------- 传书（本机电子书推给飞牛，2.4.0 起） ----------------
 
-    /** 传书支持的扩展名（与服务端 UPLOAD_FORMATS 一致，prc/azw 按 mobi 处理） */
-    private val UPLOAD_EXTS = setOf("pdf", "mobi", "prc", "azw", "azw3", "epub", "txt")
+    /** 本地兜底清单：服务端没返回 formats 时才用（prc/azw 按 mobi 处理） */
+    private val LOCAL_UPLOAD_EXTS = setOf("pdf", "mobi", "prc", "azw", "azw3", "epub", "txt")
+
+    /**
+     * 传书允许的扩展名：以服务端 `GET /api/ebook/upload` 返回的 `formats` 为准
+     * （4.0.3 起带 `md`，4.0.5 起带 `nb`，由服务端转 md），没返回或为空时回落到本地清单。
+     * 服务端加格式客户端自动跟上，不用两边各改一次。
+     */
+    private fun allowedUploadExts(info: JSONObject): Set<String> {
+        val arr = info.optJSONArray("formats")
+        if (arr != null && arr.length() > 0) {
+            val out = LinkedHashSet<String>()
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i).trim().removePrefix(".").lowercase()
+                if (s.isNotEmpty()) out.add(s)
+            }
+            if (out.isNotEmpty()) return out
+        }
+        return LOCAL_UPLOAD_EXTS
+    }
 
     /**
      * 传书配置：`GET /api/ebook/upload`（走 X-Api-Token）→ `{enabled, token, dir, maxMB, formats, endpoint}`
@@ -309,8 +346,9 @@ object FnReaderRemote {
             throw RemoteException("服务端已关闭客户端传书（设置 → 手机接入 → 传书）")
         }
         val ext = fileName.substringAfterLast('.', "").lowercase()
-        if (ext !in UPLOAD_EXTS) {
-            throw RemoteException("只支持 pdf / mobi / azw3 / epub / txt，这个文件是 .$ext")
+        val allowed = allowedUploadExts(info)
+        if (ext !in allowed) {
+            throw RemoteException("服务端只接收 " + allowed.joinToString(" / ") + "，这个文件是 .$ext")
         }
         val maxMB = info.optInt("maxMB", 1024)
         if (maxMB > 0 && size > maxMB.toLong() * 1024 * 1024) {
@@ -354,7 +392,13 @@ object FnReaderRemote {
             conn.readTimeout = 120000
             conn.doOutput = true
             conn.setRequestProperty("X-Upload-Token", uploadToken)
-            conn.setRequestProperty("Content-Type", "application/octet-stream")
+            // 4.0.8 起服务端把 .md 当一等格式：按扩展名给对的 Content-Type，其余仍走二进制
+            val ext = fileName.substringAfterLast('.', "").lowercase()
+            conn.setRequestProperty(
+                "Content-Type",
+                if (ext == "md" || ext == "markdown") "text/markdown; charset=utf-8"
+                else "application/octet-stream"
+            )
             if (size > 0) {
                 conn.setFixedLengthStreamingMode(size)
             } else {
@@ -398,7 +442,10 @@ object FnReaderRemote {
     // ---------------- 三种任务 ----------------
 
     private fun source(sourceUrl: String): BookSource {
-        if (sourceUrl.isEmpty()) throw RemoteException("任务里没有书源地址")
+        if (sourceUrl.isBlank()) {
+            Log.d("FnReaderRemote", "skipped empty source")
+            throw SkipJobException("任务里没有书源地址")
+        }
         appDb.bookSourceDao.getBookSource(sourceUrl)?.let { return it }
         // 飞牛库里存的地址和本机可能差个结尾斜杠 / http(s)，按归一化再找一遍
         val key = normalizeUrl(sourceUrl)
@@ -485,16 +532,16 @@ object FnReaderRemote {
             author = payload.optString("author")
         }
         val result = WebBook.getChapterListAwait(bs, book)
-        val chapters = result.getOrThrow()
+        val chapters = FnReaderToc.normalize(result.getOrThrow())
         val array = JSONArray()
         chapters.forEachIndexed { index, chapter ->
             array.put(JSONObject().apply {
-                put("index", if (chapter.index > 0) chapter.index else index)
+                put("index", index)
                 put("title", chapter.title)
-                put("url", runCatching { chapter.getAbsoluteURL() }.getOrElse { chapter.url })
+                put("url", chapter.url)
             })
         }
-        return JSONObject().put("chapters", array)
+        return JSONObject().put("chapters", array).put("normalized", true)
     }
 
     private suspend fun content(payload: JSONObject): JSONObject {
@@ -521,13 +568,21 @@ object FnReaderRemote {
             bookChapter = chapter,
             needSave = false
         )
+        // 3.4.3 §17.8：正文除 paragraphs 外再回一份 markdown（段落之间空行拼接），
+        // 服务端阅读页按 markdown 渲染；paragraphs 保持原样，旧服务端忽略新字段不受影响。
         val paragraphs = JSONArray()
+        val markdown = StringBuilder()
         text.split("\n").forEach { line ->
             val trimmed = line.trim()
-            if (trimmed.isNotEmpty()) paragraphs.put(trimmed)
+            if (trimmed.isNotEmpty()) {
+                paragraphs.put(trimmed)
+                if (markdown.isNotEmpty()) markdown.append("\n\n")
+                markdown.append(trimmed)
+            }
         }
         return JSONObject().apply {
             put("paragraphs", paragraphs)
+            put("markdown", markdown.toString())
             put("title", chapter.title)
         }
     }
@@ -757,6 +812,48 @@ object FnReaderRemote {
     /** 把 HTTP 状态码翻成人话，供自动同步的失败提示复用 */
     fun explainCode(code: Int, body: String): String = explain(code, body)
 
+    /** 扫码配对结果：一次性 pairToken 换回的 apiToken 与规范化后的地址 */
+    data class PairInfo(val base: String, val token: String, val name: String)
+
+    /**
+     * POST /api/connect/pair（文档 §17.9，4.0.1 起）：一次性配对码换令牌。
+     * 配对码 10 分钟过期、单次使用，失败按 IP 限流（10 次 / 10 分钟）。
+     * 4.0.0 的二维码里带的还是 apiToken，走不到这里，由界面直接写入。
+     */
+    suspend fun pair(base: String, pairToken: String, deviceName: String = ""): PairInfo =
+        withContext(Dispatchers.IO) {
+            val root = normalizeBase(base)
+            if (root.isEmpty()) throw RemoteException("二维码里没有服务器地址")
+            val body = JSONObject().apply {
+                put("pairToken", pairToken)
+                if (deviceName.isNotEmpty()) put("name", deviceName)
+            }.toString()
+            val (code, text) = request("POST", "$root/api/connect/pair", "", body, 15000)
+            val obj = runCatching { JSONObject(text) }.getOrNull()
+            val token = obj?.optString("token").orEmpty()
+            if (code in 200..299 && obj != null && obj.optBoolean("ok", true) && token.isNotEmpty()) {
+                return@withContext PairInfo(
+                    base = normalizeBase(obj.optString("base").ifEmpty { root }),
+                    token = token,
+                    name = obj.optString("name")
+                )
+            }
+            throw RemoteException(pairError(code, text))
+        }
+
+    /** 配对失败的原因：403 = 过期/已用，429 = 同一 IP 试太多次，404 = 服务端还没升级 */
+    private fun pairError(code: Int, body: String): String {
+        val lower = body.lowercase()
+        return when {
+            code == 403 || lower.contains("expired") || lower.contains("used") ->
+                "配对码已过期或已被使用（二维码 10 分钟内有效且只能换一次，刷新网页端二维码再扫）"
+            code == 429 ->
+                "尝试太频繁被限流（同一 IP 10 分钟最多 10 次），过一会儿再扫"
+            code == 404 -> "服务端没有 /api/connect/pair（版本低于 4.0.1），请先把飞牛端升级"
+            body.isBlank() -> "配对失败（HTTP $code）"
+            else -> "配对失败（HTTP $code）${body.take(80)}"
+        }
+    }
     private fun request(
         method: String,
         url: String,
@@ -770,7 +867,7 @@ object FnReaderRemote {
             conn.requestMethod = method
             conn.connectTimeout = 8000
             conn.readTimeout = readTimeoutMs
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Accept", "application/json")
             if (jsonBody != null) {
                 conn.doOutput = true
@@ -790,6 +887,10 @@ object FnReaderRemote {
         val plain = body.trim()
         val lower = plain.lowercase()
         return when {
+            // 4.0.3 起默认广域网模式：除 /api/health、/api/login、/api/connect/pair 外都要过登录门禁
+            code == 401 && (lower.contains("\"login\"") || lower.contains("\"auth\"") ||
+                lower.contains("accessmode") || lower.contains("登录")) ->
+                "服务端开了登录校验（4.0.3 起广域网默认必须登录）：网页登录后在「设置 → 手机接入」取令牌，或用 App 的「扫码接入」换令牌"
             code == 401 || lower.contains("invalid token") || lower.contains("unauthorized") ->
                 "令牌不对或已被重置（FnReader 设置 → 手机接入 → 重置后，App 里要重新填）"
             code == 403 -> "令牌没有访问这个接口的权限（HTTP 403）"

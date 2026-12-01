@@ -55,6 +55,12 @@
     <string name="fnreader_methods">一集菜单（点一行执行）</string>
     <string name="fnreader_sync">同步</string>
     <string name="fnreader_sync_idle">未同步：点「同步」拉取书架、进度与书源</string>
+    <string name="fnreader_sync_log_title">同步记录</string>
+    <string name="fnreader_sync_log_hint">最近 50 条，杀进程重启后仍保留</string>
+    <string name="fnreader_sync_log_clear">清空</string>
+    <string name="fnreader_sync_log_empty">还没有同步记录</string>
+    <string name="fnreader_sync_log_duration">耗时 %1$d ms</string>
+    <string name="fnreader_sync_log_failed">失败：%1$s</string>
     <string name="other_setting_s">与功能相关的一些设置</string>
     <string name="about">关于</string>
     <string name="exit">退出</string>

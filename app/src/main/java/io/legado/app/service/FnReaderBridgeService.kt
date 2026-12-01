@@ -3,6 +3,7 @@ package io.legado.app.service
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -51,6 +52,12 @@ class FnReaderBridgeService : BaseService() {
          * 手机这边必须比它早放手，否则飞牛早就按原样返回了，我们还在啃一个啃不动的详情页。
          */
         private const val JOB_TIMEOUT_BOOKINFO = 9000L
+        /**
+         * 封面 / 简介（cover、intro）服务端只等 8 秒（remoteMedia 的 timeout=8000），
+         * 2.6.18.2 之前这里没有分支，落到 default 20 秒 —— 手机白啃 12 秒，
+         * 飞牛那边早就按原样返回了。2.6.19 起给它们独立预算。
+         */
+        private const val JOB_TIMEOUT_MEDIA = 7000L
         private const val JOB_TIMEOUT_DEFAULT = 20000L
 
         /** 电子书解析可能要几分钟，但不能超过服务端的 10 分钟 TTL */
@@ -73,6 +80,9 @@ class FnReaderBridgeService : BaseService() {
                 else -> 2
             }
         }
+
+        /** 交互式 TOC 独立两条线程，批量搜索占满检索池时目录仍能响应 */
+        private val tocConcurrency: Int by lazy { 2 }
 
         /** 封面 / 简介专用线程数：单独一条池，永远不跟检索任务抢线程 */
         private val infoConcurrency: Int by lazy { if (cpuCores >= 8) 2 else 1 }
@@ -98,9 +108,24 @@ class FnReaderBridgeService : BaseService() {
             "content" -> JOB_TIMEOUT_CONTENT
             "rank" -> JOB_TIMEOUT_CONTENT
             "bookinfo" -> JOB_TIMEOUT_BOOKINFO
+            "cover", "intro" -> JOB_TIMEOUT_MEDIA
             "ebook-parse" -> EBOOK_TIMEOUT
             "ebook-chapter" -> EBOOK_CHAPTER_TIMEOUT
             else -> JOB_TIMEOUT_DEFAULT
+        }
+
+        /**
+         * 最终执行预算：服务端按「设备实测 + 任务类」建模下发的值优先（2.6.19 起），
+         * 没下发（0）才回落到本地经验值；本地值再兜一层硬上限，避免 ebook 这类被误裁。
+         */
+        private fun budgetOf(job: FnReaderRemote.Job): Long {
+            val server = job.timeoutMs
+            if (server > 0) {
+                val margin = 500L // 留出回传与网络的时间，别和服务端同时到点
+                val hardCap = maxOf(timeoutOf(job.type), server)
+                return minOf(hardCap, maxOf(3000L, server - margin))
+            }
+            return timeoutOf(job.type)
         }
     }
 
@@ -113,6 +138,21 @@ class FnReaderBridgeService : BaseService() {
         if (maker.isEmpty() || model.startsWith(maker, true)) model else "$maker $model"
     }
     private val appVersion: String by lazy { AppConst.appInfo.versionName }
+
+    /**
+     * 能力上报（2.6.19）：核数 / 最大堆 / 本地并发 / 支持的任务类型。
+     * 服务端用它给初值分并按任务类切分额度，代替「所有新设备一律 50 分」的盲配。
+     */
+    private val capsCores: Int by lazy { cpuCores }
+    private val capsMemMb: Int by lazy { (Runtime.getRuntime().maxMemory() / (1024 * 1024)).toInt() }
+    private val capsInflight: Int by lazy { searchConcurrency + tocConcurrency + infoConcurrency }
+    private val capsSupports: List<String> by lazy {
+        listOf(
+            "search", "toc", "content", "rank",
+            "bookinfo", "cover", "intro",
+            "ebook-parse", "ebook-chapter"
+        )
+    }
 
     private var loopJob: Job? = null
 
@@ -130,6 +170,7 @@ class FnReaderBridgeService : BaseService() {
      * - 简介队列（只装 bookinfo，补简介与封面）：单并发，永远不排在检索任务后面。
      */
     private val searchQueue = Channel<QueuedJob>(Channel.UNLIMITED)
+    private val tocQueue = Channel<QueuedJob>(Channel.UNLIMITED)
     private val infoQueue = Channel<QueuedJob>(Channel.UNLIMITED)
 
     /** 电子书解析单独一条队列：解析整本书很吃 CPU，不能挤掉搜索/正文任务 */
@@ -144,6 +185,9 @@ class FnReaderBridgeService : BaseService() {
     private val parseDispatcher = Executors.newFixedThreadPool(
         searchConcurrency
     ) { r -> Thread(r, "fnreader-parse").apply { isDaemon = true } }.asCoroutineDispatcher()
+    private val tocDispatcher = Executors.newFixedThreadPool(
+        if (cpuCores >= 4) 2 else 1
+    ) { r -> Thread(r, "fnreader-toc").apply { isDaemon = true } }.asCoroutineDispatcher()
     private val infoDispatcher = Executors.newFixedThreadPool(
         infoConcurrency
     ) { r -> Thread(r, "fnreader-info").apply { isDaemon = true } }.asCoroutineDispatcher()
@@ -189,6 +233,7 @@ class FnReaderBridgeService : BaseService() {
         loopJob?.cancel()
         loopJob = null
         runCatching { parseDispatcher.close() }
+        runCatching { tocDispatcher.close() }
         runCatching { infoDispatcher.close() }
         runCatching { ebookDispatcher.close() }
         super.onDestroy()
@@ -208,6 +253,11 @@ class FnReaderBridgeService : BaseService() {
                     for (item in searchQueue) {
                         runJob(item.base, item.token, item.job, item.onlineText)
                     }
+                }
+            }
+            launch(tocDispatcher) {
+                for (item in tocQueue) {
+                    runJob(item.base, item.token, item.job, item.onlineText)
                 }
             }
             launch(infoDispatcher) {
@@ -232,7 +282,9 @@ class FnReaderBridgeService : BaseService() {
                 if (base.isEmpty() || token.isEmpty()) {
                     notificationContent = "还没填服务器地址或令牌，去「我的 → 接入 FnReader 服务器」里填"
                     upNotification()
-                    delay(5000)
+                    // Eink 省电：未配置时不要每 5 秒空转唤醒一次，退避到 30 秒。
+                    // 该服务仅在用户手动开启「手机解析待命」后才常驻，配置缺失属于异常态。
+                    delay(30_000)
                     continue
                 }
                 // 保活心跳：连上之后每 60 秒探一次 /api/m/info，
@@ -251,8 +303,8 @@ class FnReaderBridgeService : BaseService() {
                         upNotification()
                     }
                 }
-                // 书源同步 / 缓存上传已改为「纯手动」：不再每 5 分钟自动跑，
-                // 需要时在「接入 FnReader 服务器」里点「⑨ 立即同步书源与缓存」。
+                // Eink 版：书源同步 / 缓存上传改为纯手动（配置面板「立即同步」触发），
+                // 服务不再后台每 5 分钟自动跑；同步模块自带通知与记录页。
                 val pending = try {
                     FnReaderRemote.poll(
                         base = base,
@@ -262,7 +314,11 @@ class FnReaderBridgeService : BaseService() {
                         deviceId = deviceId,
                         deviceName = deviceName,
                         deviceModel = deviceModel,
-                        appVer = appVersion
+                        appVer = appVersion,
+                        cores = capsCores,
+                        memMb = capsMemMb,
+                        maxInflight = capsInflight,
+                        supports = capsSupports
                     )
                 } catch (e: Exception) {
                     val msg = FnReaderRemote.describeError(e)
@@ -289,6 +345,13 @@ class FnReaderBridgeService : BaseService() {
                 // 任务按类型分进两条队列：bookinfo（简介/封面）走独立队列，
                 // 不和搜索抢并发；其余统一进检索队列，由 2 个工作者轮流跑。
                 for (job in jobs) {
+                    // T3：软总线任务没有书源地址时直接跳过，不入队、不回传失败。
+                    if (job.type != "ebook-parse" && job.type != "ebook-chapter" &&
+                        job.payload.optString("source").isBlank()
+                    ) {
+                        Log.d("FnReaderBridgeService", "skipped empty source: ${job.type}/${job.id}")
+                        continue
+                    }
                     val item = QueuedJob(base, token, job, onlineText)
                     when (job.type) {
                         // media 类（bookinfo 及 2.6.17 拆分出的 cover/intro）统一走简介队列，
@@ -298,6 +361,7 @@ class FnReaderBridgeService : BaseService() {
                         "ebook-parse" -> ebookQueue.trySend(item)
                         // 目录先行（toc-only）之后，飞牛按需来要某一章
                         "ebook-chapter" -> ebookQueue.trySend(item)
+                        "toc" -> tocQueue.trySend(item)
                         else -> searchQueue.trySend(item)
                     }
                 }
@@ -318,11 +382,18 @@ class FnReaderBridgeService : BaseService() {
     ) {
         notificationContent = "正在解析：${job.type}"
         upNotification()
-        val timeout = timeoutOf(job.type)
+        val timeout = budgetOf(job)
         val timeoutMessage = "解析超时（${timeout / 1000} 秒没出结果），这个书源本机也跑不动"
         val result = runCatching {
             withTimeoutOrNull(timeout) { FnReaderRemote.execute(job) }
                 ?: throw FnReaderRemote.RemoteException(timeoutMessage)
+        }
+        // T3：空书源地址的兜底，跳过且不 submit，不刷「解析失败」通知
+        if (result.exceptionOrNull() is FnReaderRemote.SkipJobException) {
+            Log.d("FnReaderBridgeService", "skipped empty source: ${job.type}/${job.id}")
+            notificationContent = onlineText.ifEmpty { "已连接　待命中" }
+            upNotification()
+            return
         }
         val ok = result.isSuccess
         val error = result.exceptionOrNull()?.let { FnReaderRemote.describeError(it) } ?: "解析失败"
@@ -367,10 +438,13 @@ class FnReaderBridgeService : BaseService() {
         val fileUrl = payload.optString("fileUrl")
         // 下载原文件用的是任务里单独下发的令牌，避免客户端配置里的令牌不匹配
         val fileToken = payload.optString("token").ifEmpty { item.token }
-        // 目录先行：服务端在 payload 里带 tocOnly/mode=toc，客户端就只回 part0，
+        // 目录先行：服务端在 payload 里带 tocOnly/mode=toc，且本机开关开着，才只回 part0；
         // 正文留给 ebook-chapter 任务按需补（见 fnreader-toc-only-server-spec-20261115.md）
-        val tocOnly = payload.optBoolean("tocOnly", false) ||
+        // Eink 默认关闭（"0"），只有用户在配置面板显式开启才生效。
+        val tocRequested = payload.optBoolean("tocOnly", false) ||
             payload.optString("mode").equals("toc", true)
+        val tocOnly = tocRequested &&
+            getPrefString(FnReaderConfigDialog.KEY_TOC_MODE, "0") == "1"
 
         var ok = false
         var data: JSONObject? = null

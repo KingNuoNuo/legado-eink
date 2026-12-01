@@ -174,7 +174,7 @@ object ReadBook : CoroutineScope by MainScope() {
         if (book.isLocal) {
             bookSource = null
         } else {
-            appDb.bookSourceDao.getBookSource(book.origin)?.let {
+            BookSourceResolver.bind(book)?.let {
                 bookSource = it
                 if (book.getImageStyle().isNullOrBlank()) {
                     book.setImageStyle(it.getContentRule().imageStyle)
@@ -712,6 +712,8 @@ object ReadBook : CoroutineScope by MainScope() {
                 }
             }
             appDb.bookDao.update(book)
+            // 自动回传进度（默认关闭，需在 FnReader 面板显式开启；未开启时内部零成本跳过）
+            FnReaderAutoSync.scheduleProgressPush(book)
         }
     }
 
