@@ -1063,24 +1063,26 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         val isNb = name.endsWith(".nb", true)
         binding.tvStatus.text = if (isNb) "本机把 .nb 转 Markdown…$name" else "传书中…$name"
         execute {
-            // .nb 由客户端按 FNBK1 解析成 md 再传，长度用实际字节数
+            // .nb 由客户端按 FNBK1 流式转成临时 md 文件再传：
+            // 原始大小预检 + 解压上限 + 结果直接落盘，不把整本文件攒在堆里。
             var nbChapters = 0
             var nbChars = 0
             val uploadName: String
             val uploadSize: Long
             val open: () -> InputStream
+            var mdFile: FnReaderNb.MarkdownFile? = null
             if (isNb) {
-                val md = FnReaderNb.toMarkdown {
+                val md = FnReaderNb.toMarkdownFile({
                     ctx.contentResolver.openInputStream(uri)
                         ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
-                }
+                }, size)
+                mdFile = md
                 nbChapters = md.chapters
                 nbChars = md.chars
-                val mdBytes = md.bytes
                 val bookName = md.name.ifEmpty { name.substringBeforeLast('.') }.ifEmpty { name }
                 uploadName = "$bookName.md"
-                uploadSize = mdBytes.size.toLong()
-                open = { ByteArrayInputStream(mdBytes) }
+                uploadSize = md.bytes
+                open = { java.io.FileInputStream(md.file) }
             } else {
                 uploadName = name
                 uploadSize = size
@@ -1089,7 +1091,11 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                         ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
                 }
             }
-            val r = FnReaderRemote.uploadEbook(base, tk, uploadName, uploadSize, open)
+            val r = try {
+                FnReaderRemote.uploadEbook(base, tk, uploadName, uploadSize, open)
+            } finally {
+                mdFile?.delete()
+            }
             val status = r.optString("status")
             val sha = r.optString("sha1")
             val dup = r.optBoolean("duplicate", false)
