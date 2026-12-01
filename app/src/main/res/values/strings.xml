@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--App-->
     <string name="app_name">阅读EINK</string>
@@ -107,6 +107,25 @@
     <string name="audio_play">Play</string>
     <string name="refresh">Refresh</string>
     <string name="start">Start</string>
+    <string name="cache_thread_count">Threads</string>
+    <string name="cache_interval_ms">Interval(ms)</string>
+    <string name="cache_progress">Background cache</string>
+    <string name="cache_progress_start">Start</string>
+    <string name="cache_progress_retry">Retry failed</string>
+    <string name="cache_progress_retry_none">No failed chapter</string>
+    <string name="cache_progress_retry_done">%1$d failed chapters queued again</string>
+    <string name="cache_range_invalid">Invalid chapter range</string>
+    <string name="cache_progress_clear">Clear history</string>
+    <string name="cache_progress_stop">Stop</string>
+    <string name="cache_progress_running">Caching, %1$d chapters left</string>
+    <string name="cache_progress_idle">Not downloading</string>
+    <string name="cache_progress_count">%1$d/%2$d done, %3$d failed</string>
+    <string name="cache_progress_fails">Failed: %1$s</string>
+    <string name="cache_progress_time">Updated: %1$s</string>
+    <string name="cache_progress_none">No cache record</string>
+    <string name="cache_progress_cleared">Cache progress cleared</string>
+    <string name="cache_progress_stopped">Background cache stopped, downloaded chapters kept</string>
+    <string name="cache_progress_stop_none">No cache task is running</string>
     <string name="stop">Stop</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>

@@ -63,6 +63,10 @@ class ScreenWifiReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_SCREEN_ON -> {
                 android.util.Log.e("ScreenWifi", "screenOn disabledByUs=$disabledByUs")
+                // 亮屏兜底：上次缓存任务没跑完（进程被回收过）就重新排队，接着下
+                runCatching {
+                    io.legado.app.service.CacheBookService.resumePending(context)
+                }
                 if (disabledByUs) {
                     @Suppress("DEPRECATION")
                     val byApi = wifi.setWifiEnabled(true)
@@ -98,6 +102,8 @@ class ScreenWifiReceiver : BroadcastReceiver() {
         }
         // 正在朗读：保护 HTTP TTS 的网络流
         if (BaseReadAloudService.isRun && !BaseReadAloudService.pause) return true
+        // 正在离线缓存：断网会让下载中断
+        if (io.legado.app.model.CacheBook.isRun) return true
         // 兜底：系统里有任何音频在播放
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         return am?.isMusicActive == true

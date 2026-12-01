@@ -40,6 +40,10 @@ object PreferKey {
     const val backupPath = "backupUri"
     const val restoreIgnore = "restoreIgnore"
     const val threadCount = "threadCount"
+    /** 离线缓存并发线程数 */
+    const val cacheThreadCount = "cacheThreadCount"
+    /** 离线缓存同一书源请求最小间隔（毫秒） */
+    const val cacheIntervalMs = "cacheIntervalMs"
     const val webPort = "webPort"
     const val keepLight = "keep_light"
     const val webService = "webService"

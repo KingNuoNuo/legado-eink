@@ -569,7 +569,10 @@ object ReadBook : CoroutineScope by MainScope() {
         }
         // 每次排版请求分配一个代际：同一章的旧排版回调即使晚到也会被 isLayoutCurrent 丢弃
         val layoutToken = newLayoutToken(chapter.index)
-        Coroutine.async {
+        // 必须显式指定 IO：Coroutine.async 默认 executeContext = Dispatchers.Main，
+        // 离线缓存批量下载时每章都会走到这里，若在主线程做内容处理+排版会占满主线程
+        // （实测缓存时主线程 90% CPU + 大量 GC → ANR）。UI 刷新由 callBack 内部切主线程。
+        Coroutine.async(executeContext = IO) {
             val contentProcessor = ContentProcessor.get(book.name, book.origin)
             val displayTitle = chapter.getDisplayTitle(
                 contentProcessor.getTitleReplaceRules(),

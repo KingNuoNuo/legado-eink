@@ -205,6 +205,29 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.threadCount, value)
         }
 
+    /** 离线缓存：并发线程数（1..MAX_CACHE_THREAD） */
+    var cacheThreadCount: Int
+        get() = appCtx.getPrefInt(PreferKey.cacheThreadCount, DEFAULT_CACHE_THREAD)
+            .coerceIn(1, MAX_CACHE_THREAD)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.cacheThreadCount, value.coerceIn(1, MAX_CACHE_THREAD))
+        }
+
+    /** 离线缓存：同一书源两次请求的最小间隔，毫秒（0 表示不限速） */
+    var cacheIntervalMs: Int
+        get() = appCtx.getPrefInt(PreferKey.cacheIntervalMs, DEFAULT_CACHE_INTERVAL)
+            .coerceIn(0, MAX_CACHE_INTERVAL)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.cacheIntervalMs, value.coerceIn(0, MAX_CACHE_INTERVAL))
+        }
+
+    /** 缓存线程上限：这台机器 4 核 1G，再高只会 GC 抖动，且限速闸门会让多出的线程空排队 */
+    const val MAX_CACHE_THREAD = 4
+    /** 缓存请求间隔上限：5s/请求（约 0.2 章/秒），再慢收益为零 */
+    const val MAX_CACHE_INTERVAL = 5000
+    const val DEFAULT_CACHE_THREAD = 2
+    const val DEFAULT_CACHE_INTERVAL = 1500
+
     var remoteServerId: Long
         get() = appCtx.getPrefLong(PreferKey.remoteServerId)
         set(value) {

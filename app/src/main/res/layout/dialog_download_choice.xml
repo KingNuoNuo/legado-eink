@@ -5,80 +5,264 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/background"
-    android:gravity="center"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:padding="16dp">
 
+    <!-- 章节区间 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginRight="5dp"
+            android:text="@string/chapter"
+            android:textColor="@color/primaryText"
+            android:textSize="16sp"
+            tools:ignore="RtlHardcoded" />
+
+        <EditText
+            android:id="@+id/edit_start"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/bg_edit"
+            android:hint="@string/start"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:lines="1"
+            android:maxLength="5"
+            android:minWidth="60dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="4dp"
+            android:paddingRight="5dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/primaryText"
+            android:textCursorDrawable="@drawable/shape_text_cursor"
+            android:textSize="16sp"
+            tools:ignore="TouchTargetSizeCheck,TextContrastCheck" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginLeft="5dp"
+            android:layout_marginRight="5dp"
+            android:text="@string/to"
+            android:textColor="@color/primaryText"
+            android:textSize="16sp" />
+
+        <EditText
+            android:id="@+id/edit_end"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/bg_edit"
+            android:hint="@string/end"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:lines="1"
+            android:maxLength="5"
+            android:minWidth="60dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="4dp"
+            android:paddingRight="5dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/primaryText"
+            android:textCursorDrawable="@drawable/shape_text_cursor"
+            android:textSize="16sp"
+            tools:ignore="TouchTargetSizeCheck,SpeakableTextPresentCheck,TextContrastCheck" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+    </LinearLayout>
+
+    <!-- 线程数与限速：线程 1-4，间隔 0-5000ms -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginRight="5dp"
+            android:text="@string/cache_thread_count"
+            android:textColor="@color/primaryText"
+            android:textSize="16sp"
+            tools:ignore="RtlHardcoded" />
+
+        <EditText
+            android:id="@+id/edit_cache_thread"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/bg_edit"
+            android:hint="1-4"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:lines="1"
+            android:maxLength="1"
+            android:minWidth="45dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="4dp"
+            android:paddingRight="5dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/primaryText"
+            android:textCursorDrawable="@drawable/shape_text_cursor"
+            android:textSize="16sp"
+            tools:ignore="TouchTargetSizeCheck,TextContrastCheck" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginLeft="12dp"
+            android:layout_marginRight="5dp"
+            android:text="@string/cache_interval_ms"
+            android:textColor="@color/primaryText"
+            android:textSize="16sp" />
+
+        <EditText
+            android:id="@+id/edit_cache_interval"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/bg_edit"
+            android:hint="0-5000"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:lines="1"
+            android:maxLength="4"
+            android:minWidth="60dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="4dp"
+            android:paddingRight="5dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/primaryText"
+            android:textCursorDrawable="@drawable/shape_text_cursor"
+            android:textSize="16sp"
+            tools:ignore="TouchTargetSizeCheck,TextContrastCheck" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+    </LinearLayout>
+
+    <!-- 后台缓存进度：状态 / 成功失败数 / 失败章节 / 记录时间 + 清空历史、终止下载 -->
+    <!-- 分隔线必须写死高度：纯 View 用 wrap_content 在 AT_MOST 下会吃掉整块剩余空间（实测 796px 黑条） -->
     <View
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/bg_eink_title_underline" />
 
     <TextView
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical"
-        android:layout_marginRight="5dp"
-        android:text="@string/chapter"
+        android:layout_marginTop="10dp"
+        android:text="@string/cache_progress"
         android:textColor="@color/primaryText"
-        android:textSize="16sp"
-        tools:ignore="RtlHardcoded" />
-
-    <EditText
-        android:id="@+id/edit_start"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical"
-        android:background="@drawable/bg_edit"
-        android:hint="@string/start"
-        android:importantForAutofill="no"
-        android:inputType="number"
-        android:lines="1"
-        android:maxLength="5"
-        android:minWidth="60dp"
-        android:paddingLeft="5dp"
-        android:paddingTop="4dp"
-        android:paddingRight="5dp"
-        android:paddingBottom="4dp"
-        android:textColor="@color/primaryText"
-        android:textCursorDrawable="@drawable/shape_text_cursor"
-        android:textSize="16sp"
-        tools:ignore="TouchTargetSizeCheck,TextContrastCheck" />
+        android:textSize="15sp"
+        android:textStyle="bold" />
 
     <TextView
-        android:layout_width="wrap_content"
+        android:id="@+id/tv_cache_status"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical"
-        android:layout_marginLeft="5dp"
-        android:layout_marginRight="5dp"
-        android:text="@string/to"
+        android:layout_marginTop="4dp"
         android:textColor="@color/primaryText"
-        android:textSize="16sp" />
+        android:textSize="14sp"
+        tools:text="正在缓存，剩余 128 章" />
 
-    <EditText
-        android:id="@+id/edit_end"
-        android:layout_width="wrap_content"
+    <TextView
+        android:id="@+id/tv_cache_count"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical"
-        android:background="@drawable/bg_edit"
-        android:hint="@string/end"
-        android:importantForAutofill="no"
-        android:inputType="number"
-        android:lines="1"
-        android:maxLength="5"
-        android:minWidth="60dp"
-        android:paddingLeft="5dp"
-        android:paddingTop="4dp"
-        android:paddingRight="5dp"
-        android:paddingBottom="4dp"
+        android:layout_marginTop="2dp"
         android:textColor="@color/primaryText"
-        android:textCursorDrawable="@drawable/shape_text_cursor"
-        android:textSize="16sp"
-        tools:ignore="TouchTargetSizeCheck,SpeakableTextPresentCheck,TextContrastCheck" />
+        android:textSize="14sp"
+        tools:text="成功 578 / 计划 710 章，失败 12 章" />
 
-    <View
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+    <TextView
+        android:id="@+id/tv_cache_fail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/primaryText"
+        android:textSize="14sp"
+        android:visibility="gone"
+        tools:text="失败章节：45、88、132"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/tv_cache_time"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="@color/primaryText"
+        android:textSize="13sp"
+        android:visibility="gone"
+        tools:text="记录时间：11-30 18:22"
+        tools:visibility="visible" />
+
+    <!-- 四个操作按钮同一排：开始缓存 / 失败重试 / 清空历史 / 终止下载
+         （弹窗不再有"是/否"按钮，返回键或点弹窗外区域退出） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btn_cache_start"
+            style="@style/CacheDialogActionButton"
+            android:layout_marginRight="6dp"
+            android:text="@string/cache_progress_start" />
+
+        <TextView
+            android:id="@+id/btn_cache_retry"
+            style="@style/CacheDialogActionButton"
+            android:layout_marginRight="6dp"
+            android:text="@string/cache_progress_retry" />
+
+        <TextView
+            android:id="@+id/btn_cache_clear"
+            style="@style/CacheDialogActionButton"
+            android:layout_marginRight="6dp"
+            android:text="@string/cache_progress_clear" />
+
+        <TextView
+            android:id="@+id/btn_cache_stop"
+            style="@style/CacheDialogActionButton"
+            android:text="@string/cache_progress_stop" />
+
+    </LinearLayout>
 
 </LinearLayout>

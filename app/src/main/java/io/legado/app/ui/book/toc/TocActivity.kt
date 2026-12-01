@@ -32,6 +32,7 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.model.CacheBook
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.about.AppLogDialog
+import io.legado.app.ui.book.cache.CacheProgressPanel
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.widget.dialog.WaitDialog
@@ -238,26 +239,28 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
         }
     }
 
-    /** 缓存章节：整本下载/指定区间，复用阅读页的离线缓存对话框。 */
+    /**
+     * 缓存章节：整本下载/指定区间。
+     * 弹窗里自带「开始缓存 / 失败重试 / 清空历史 / 终止下载」四个按钮和后台进度面板，
+     * 所以不再给「是/否」——返回键或点弹窗外区域退出。
+     */
     @SuppressLint("InflateParams", "SetTextI18n")
     private fun showDownloadDialog() {
         val book = viewModel.bookData.value ?: return
-        alert(titleResource = R.string.offline_cache) {
-            val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
-                root.setBackgroundColor(root.context.backgroundColor)
-                editStart.setText("1")
-                editEnd.setText(book.totalChapterNum.toString())
-            }
-            customView { alertBinding.root }
-            yesButton {
-                alertBinding.run {
-                    val start = editStart.text?.toString()?.toIntOrNull() ?: 1
-                    val end = editEnd.text?.toString()?.toIntOrNull() ?: book.totalChapterNum
-                    CacheBook.start(this@TocActivity, book, start - 1, end - 1)
-                }
-            }
-            noButton()
+        val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
+            root.setBackgroundColor(root.context.backgroundColor)
+            editStart.setText("1")
+            editEnd.setText(book.totalChapterNum.toString())
         }
+        val dialog = alert(titleResource = R.string.offline_cache) {
+            customView { alertBinding.root }
+            setCancelable(true)
+        }
+        val progressPanel = CacheProgressPanel(alertBinding, book)
+        dialog.setCancelable(true)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.setOnDismissListener { progressPanel.release() }
+        progressPanel.start()
     }
 
     override fun onTocRegexDialogResult(tocRegex: String) {

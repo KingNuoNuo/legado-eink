@@ -317,20 +317,32 @@ object BookHelp {
     /**
      * 统计某书已缓存（正文已下载到本地）的章节数。
      * 直接从缓存目录的文件算，不依赖内存态，进程重启后依然准确。
+     *
+     * 只扫一遍目录再查表：原来每章一次 File.exists()（等价一次 stat syscall），
+     * 710 章的书写在墨水屏机器上要几百毫秒，被桌面每次进度刷新调用就会拖死主线程。
      */
     fun getCachedChapterCount(book: Book, chapters: List<BookChapter>): Int {
-        val folder = downloadDir.getFile(cacheFolderName, book.getFolderName())
-        if (!folder.exists()) return 0
-        var count = 0
+        return getCachedChapterIndexes(book, chapters).size
+    }
+
+    /**
+     * 已缓存章节的序号集合（同样的单次目录扫描实现）。
+     *
+     * 离线缓存排队时用它剔除已经下好的章节：否则重复点"缓存整本"会把 700 多章
+     * 已缓存章节重新塞进队列，桌面首页的分母（已缓存+待下载）就会越堆越大
+     * （实测出现过"缓存 644/1336 章"，而全书只有 710 章）。
+     */
+    fun getCachedChapterIndexes(book: Book, chapters: List<BookChapter>): HashSet<Int> {
+        val result = HashSet<Int>(chapters.size * 2)
+        // list() 在目录不存在/不是目录时返回 null，与原逻辑的 0 一致
+        val names = downloadDir.getFile(cacheFolderName, book.getFolderName()).list() ?: return result
+        if (names.isEmpty()) return result
+        val cachedNames = HashSet<String>(names.size * 2)
+        names.forEach { cachedNames.add(it) }
         chapters.forEach { chapter ->
-            val file = downloadDir.getFile(
-                cacheFolderName,
-                book.getFolderName(),
-                chapter.getFileName()
-            )
-            if (file.exists()) count++
+            if (cachedNames.contains(chapter.getFileName())) result.add(chapter.index)
         }
-        return count
+        return result
     }
 
     /**

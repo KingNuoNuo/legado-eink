@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -19,6 +20,7 @@ import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.AppContextWrapper
@@ -98,6 +100,22 @@ class TodayActivity : AppCompatActivity() {
     private var cacheSuffix: String = ""
     /** 当前主页显示的书，用于统计已缓存章节 */
     private var currentBook: Book? = null
+    /** 缓存进度刷新节流：UP_DOWNLOAD 每秒可能来十几次，合并成 ≥800ms 一次 */
+    private var cacheRefreshPending = false
+    private var lastCacheRefreshAt = 0L
+    /** 上一轮统计还没跑完时直接丢弃新事件，避免后台任务堆积 */
+    private var cacheRefreshBusy = false
+    /** 节流任务：到底后补一次刷新（合并期间到达的事件靠它收敛） */
+    private val cacheRefreshTask = Runnable {
+        cacheRefreshPending = false
+        if (isPageResumed) {
+            lastCacheRefreshAt = SystemClock.elapsedRealtime()
+            upCacheProgress()
+        }
+    }
+
+    private val isPageResumed: Boolean
+        get() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     /** DSEG7 Classic 数码管字体（assets/font），只含数字与冒号等 */
     private val segmentTypeface by lazy {
         Typeface.createFromAsset(assets, "font/DSEG7Classic-Regular.ttf")
@@ -120,6 +138,8 @@ class TodayActivity : AppCompatActivity() {
         private const val SWIPE_MIN_DP = 56
         /** 允许的侧向偏差，超过视为斜划不触发 */
         private const val SWIPE_TOLERANCE_DP = 120
+        /** 离线缓存进度的最小刷新间隔；缓存任务本身每秒会抛十几次事件 */
+        private const val CACHE_REFRESH_MIN_GAP = 800L
     }
 
     private val tickReceiver = object : BroadcastReceiver() {
@@ -186,7 +206,8 @@ class TodayActivity : AppCompatActivity() {
             binding.root.postDelayed({ refreshBook() }, 400)
         }
         // 离线缓存进度：后台缓存章节时在底部留白区显示
-        observeEvent<String>(EventBus.UP_DOWNLOAD) { upCacheProgress() }
+        // 注意：缓存服务的这个事件一秒能抛十几次，绝不能在这里直接干重活（见 requestCacheProgress）
+        observeEvent<String>(EventBus.UP_DOWNLOAD) { requestCacheProgress() }
         // 系统「应用列表」键由 QQReader 空壳转发到这里，按设置打开对应页面
         handleHomeKeyAction(intent)
     }
@@ -200,7 +221,7 @@ class TodayActivity : AppCompatActivity() {
         // 朗读可能在后台被暂停/停止，回到桌面同步一次格子状态
         upAloudState()
         // 回到桌面同步一次离线缓存进度
-        upCacheProgress()
+        requestCacheProgress(force = true)
         if (!syncing) {
             binding.tvQuickSync.setText(R.string.today_q_sync)
             setCellStyle(binding.qSync, binding.tvQuickSync, binding.ivQuickSync, false)
@@ -616,26 +637,69 @@ class TodayActivity : AppCompatActivity() {
     }
 
     /**
+     * UP_DOWNLOAD 事件入口：先按可见性和时间窗合并，再进入 [upCacheProgress]。
+     * 背景永不参与——桌面在阅读页背后时不需要算进度，回来时 onResume 会 force 补一次。
+     */
+    private fun requestCacheProgress(force: Boolean = false) {
+        if (!isPageResumed) return
+        val now = SystemClock.elapsedRealtime()
+        val gap = if (force) CACHE_REFRESH_MIN_GAP else now - lastCacheRefreshAt
+        if (gap >= CACHE_REFRESH_MIN_GAP) {
+            lastCacheRefreshAt = now
+            upCacheProgress()
+        } else if (!cacheRefreshPending) {
+            cacheRefreshPending = true
+            binding.root.postDelayed(cacheRefreshTask, CACHE_REFRESH_MIN_GAP - gap)
+        }
+    }
+
+    /**
      * 离线缓存进度：拼到「已读X%  最近阅读·今天HH:mm」后面（加一个空格）。
      * 缓存章节数从本地缓存文件实时统计，不依赖内存态，进程重启后依然准确。
      * 运行中显示「缓存 已缓存数/(已缓存数+待下载+下载中) 章」；完成后显示「已缓存 N 章」。
+     *
+     * 目录查询 + 逐章文件统计在 700+ 章的书上要几百毫秒，而且 [CacheBook] 每完成/开始
+     * 一章、缓存服务每秒的定时器都会抛一次 UP_DOWNLOAD——这些都发生在主线程上时，
+     * 阅读页的启动/绘制和返回键派发会被一直往后挤，最终触发 ANR（03 上就是这样炸的）。
+     * 所以：统计放 IO 线程，结果回主线程只拼字符串。
      */
     private fun upCacheProgress() {
         val book = currentBook
-        val cached = if (book != null && !book.isLocal) {
-            val chapters = runCatching { appDb.bookChapterDao.getChapterList(book.bookUrl) }
-                .getOrDefault(emptyList())
-            BookHelp.getCachedChapterCount(book, chapters)
-        } else 0
-        var pending = 0
-        CacheBook.cacheBookMap.values.forEach { m -> pending += m.waitCount + m.onDownloadCount }
-        cacheSuffix = when {
-            CacheBook.isRun && pending > 0 -> "  缓存${cached}/${cached + pending}章"
-            CacheBook.isRun -> "  缓存中"
-            cached > 0 -> "  已缓存${cached}章"
-            else -> ""
+        if (book == null || book.isLocal) {
+            cacheSuffix = ""
+            renderReadFoot()
+            return
         }
-        renderReadFoot()
+        if (cacheRefreshBusy) return
+        cacheRefreshBusy = true
+        lifecycleScope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                val cached = runCatching {
+                    val chapters = appDb.bookChapterDao.getChapterList(book.bookUrl)
+                    BookHelp.getCachedChapterCount(book, chapters)
+                }.getOrDefault(0)
+                // 只算这本书自己的队列：以前把所有书的 wait+onDownload 加起来，
+                // 再叠加"已缓存"就出现「缓存644/1336章」——全书其实只有 710 章
+                var pending = 0
+                CacheBook.cacheBookMap[book.bookUrl]?.let {
+                    pending = it.waitCount + it.onDownloadCount
+                }
+                Triple(cached, pending, CacheBook.isRun)
+            }
+            cacheRefreshBusy = false
+            // 算的过程中可能换了书 / 页面已销毁，丢弃过期结果
+            if (!isPageResumed || currentBook?.bookUrl != book.bookUrl) return@launch
+            val (cached, pending, running) = snapshot
+            // 分母以目录章数为准，且不小于分子，避免出现 644/1336 这种自相矛盾的数
+            val total = book.totalChapterNum.coerceAtLeast(cached + pending).coerceAtLeast(1)
+            cacheSuffix = when {
+                running && pending > 0 -> "  缓存${cached.coerceAtMost(total)}/${total}章"
+                running -> "  缓存中"
+                cached > 0 -> "  已缓存${cached}章"
+                else -> ""
+            }
+            renderReadFoot()
+        }
     }
 
     /** 把阅读状态基文本与缓存后缀拼成最终一行 */

@@ -32,6 +32,7 @@ import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.config.ClickActionConfigDialog
 import io.legado.app.ui.book.read.config.PaddingConfigDialog
 import io.legado.app.ui.book.read.config.PageKeyDialog
+import io.legado.app.ui.book.cache.CacheProgressPanel
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.utils.*
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -244,29 +245,27 @@ abstract class BaseReadBookActivity :
         }
     }
 
+    /**
+     * 离线缓存弹窗：四个按钮（开始缓存/失败重试/清空历史/终止下载）都在弹窗内，
+     * 不给「是/否」——返回键或点弹窗外区域退出。
+     */
     @SuppressLint("InflateParams", "SetTextI18n")
     fun showDownloadDialog() {
         ReadBook.book?.let { book ->
-            alert(titleResource = R.string.offline_cache) {
-                val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
-                    root.setBackgroundColor(root.context.backgroundColor)
-                    editStart.setText((book.durChapterIndex + 1).toString())
-                    editEnd.setText(book.totalChapterNum.toString())
-                }
-                customView { alertBinding.root }
-                yesButton {
-                    alertBinding.run {
-                        val start = editStart.text!!.toString().let {
-                            if (it.isEmpty()) 0 else it.toInt()
-                        }
-                        val end = editEnd.text!!.toString().let {
-                            if (it.isEmpty()) book.totalChapterNum else it.toInt()
-                        }
-                        CacheBook.start(this@BaseReadBookActivity, book, start - 1, end - 1)
-                    }
-                }
-                noButton()
+            val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
+                root.setBackgroundColor(root.context.backgroundColor)
+                editStart.setText((book.durChapterIndex + 1).toString())
+                editEnd.setText(book.totalChapterNum.toString())
             }
+            val dialog = alert(titleResource = R.string.offline_cache) {
+                customView { alertBinding.root }
+                setCancelable(true)
+            }
+            val progressPanel = CacheProgressPanel(alertBinding, book)
+            dialog.setCancelable(true)
+            dialog.setCanceledOnTouchOutside(true)
+            dialog.setOnDismissListener { progressPanel.release() }
+            progressPanel.start()
         }
     }
 

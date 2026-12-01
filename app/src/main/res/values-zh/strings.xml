@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <!--App-->
     <string name="app_name">阅读EINK</string>
     <string name="receiving_shared_label">阅读EINK·搜索</string>
@@ -106,6 +106,25 @@
     <string name="audio_play">播放</string>
     <string name="refresh">刷新</string>
     <string name="start">开始</string>
+    <string name="cache_thread_count">线程数</string>
+    <string name="cache_interval_ms">间隔(ms)</string>
+    <string name="cache_progress">后台缓存进度</string>
+    <string name="cache_progress_start">开始缓存</string>
+    <string name="cache_progress_retry">失败重试</string>
+    <string name="cache_progress_retry_none">没有失败的章节</string>
+    <string name="cache_progress_retry_done">已重新排队 %1$d 个失败章节</string>
+    <string name="cache_range_invalid">起止章节不合法</string>
+    <string name="cache_progress_clear">清空历史</string>
+    <string name="cache_progress_stop">终止下载</string>
+    <string name="cache_progress_running">正在缓存，剩余 %1$d 章</string>
+    <string name="cache_progress_idle">未在后台下载</string>
+    <string name="cache_progress_count">成功 %1$d / 计划 %2$d 章，失败 %3$d 章</string>
+    <string name="cache_progress_fails">失败章节：%1$s</string>
+    <string name="cache_progress_time">记录时间：%1$s</string>
+    <string name="cache_progress_none">暂无缓存记录</string>
+    <string name="cache_progress_cleared">已清空缓存进度记录</string>
+    <string name="cache_progress_stopped">已终止后台缓存，已下章节保留</string>
+    <string name="cache_progress_stop_none">当前没有正在进行的缓存任务</string>
     <string name="stop">停止</string>
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
