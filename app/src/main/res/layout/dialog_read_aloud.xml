@@ -12,20 +12,108 @@
     android:paddingBottom="6dp"
     android:orientation="vertical">
 
-    <!-- D 标准标题栏：17sp 加粗 -->
-    <TextView
+    <!--
+        D 标准标题栏：左侧 17sp 加粗标题；右侧是「音频缓冲状态位」。
+        状态位三件套：状态胶囊（缓冲 3/12 / 就绪 12/12 / 异常 3/12）+ 细进度条。
+        进度条双色：黑 = 本轮已播完，灰 = 已合成待播，空槽 = 还没合成。
+        本地系统 TTS 没有缓冲队列，进度条整条隐藏，胶囊显示「播报中」。
+    -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="32dp"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
-        android:text="@string/read_aloud"
-        android:textColor="@color/primaryText"
-        android:textSize="17sp"
-        android:textStyle="bold" />
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_aloud_title"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:includeFontPadding="false"
+            android:text="@string/read_aloud"
+            android:textColor="@color/primaryText"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <!-- 空白弹性占位：状态位始终贴右边，标题永远贴左边 -->
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tv_tts_buffer_state"
+            android:layout_width="wrap_content"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_tts_state_pill"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:minWidth="52dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:singleLine="true"
+            android:text="@string/tts_buffer_idle"
+            android:textColor="@color/primaryText"
+            android:textSize="14sp" />
+
+        <!-- 双色缓冲条：自绘一次成图，避免墨水屏上数字与灰条错位（见 AloudBufferBar 注释） -->
+        <io.legado.app.ui.widget.eink.AloudBufferBar
+            android:id="@+id/ab_tts_buffer"
+            android:layout_width="96dp"
+            android:layout_height="10dp"
+            android:layout_marginStart="8dp" />
+
+    </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="2dp"
         android:background="@drawable/bg_eink_title_underline" />
+
+    <!--
+        TTS 源异常提示条：只在合成失败时出现（默认 gone，不占高度）。
+        这条是本次改版的重点——以前源坏了会拿静音片段顶上去，界面上什么都看不到。
+    -->
+    <LinearLayout
+        android:id="@+id/ll_tts_buffer_error"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_tts_error_strip"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="4dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/tv_tts_buffer_error"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp"
+            tools:text="TTS 源异常，失败 5 段已用静音续播" />
+
+        <TextView
+            android:id="@+id/tv_tts_buffer_retry"
+            android:layout_width="72dp"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_touch_frame_inverse"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/tts_buffer_retry"
+            android:textColor="#FFFFFFFF"
+            android:textSize="16sp"
+            tools:ignore="TouchTargetSizeCheck" />
+
+    </LinearLayout>
 
     <!-- 播放控制行：两端文字等分，四个图标各 40dp 容器、24dp 图标居中不拉伸 -->
     <LinearLayout
@@ -172,6 +260,67 @@
             android:src="@drawable/ic_add"
             android:tint="@color/primaryText"
             tools:ignore="UnusedAttribute" />
+
+        <!--
+            引擎快捷切换 · A 连体框：「引擎」标签和值进同一个 24dp 框，中间竖线分隔。
+            整块就是一个控件，消除「文字 + 独立方框」的割裂感。
+            框 113dp=226px，从 weight 区域左沿 431 起 → 落在 431..657，
+            与下方「跟随系统」胶囊左沿 432、文字右沿 658 对齐。
+            外层 48dp 容器负责点按区（与开关等大），内层 24dp 框与胶囊等高。
+        -->
+        <LinearLayout
+            android:id="@+id/ll_engine_choose"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal"
+            tools:ignore="RtlHardcoded">
+
+            <LinearLayout
+                android:layout_width="115dp"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_tts_engine_union"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:id="@+id/tv_engine_label"
+                    android:layout_width="44dp"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="@string/tts_engine"
+                    android:textColor="@color/primaryText"
+                    android:textSize="14sp" />
+
+                <View
+                    android:layout_width="12dp"
+                    android:layout_height="10dp"
+                    android:background="@drawable/bg_tts_engine_caret_up" />
+
+                <TextView
+                    android:id="@+id/tv_engine_choose"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:ellipsize="middle"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:paddingLeft="2dp"
+                    android:paddingRight="2dp"
+                    android:singleLine="true"
+                    android:textColor="@color/primaryText"
+                    android:textSize="13sp"
+                    tools:text="晓晓" />
+
+            </LinearLayout>
+
+        </LinearLayout>
 
     </LinearLayout>
 

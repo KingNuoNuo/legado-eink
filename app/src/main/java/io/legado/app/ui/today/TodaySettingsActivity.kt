@@ -47,10 +47,11 @@ import java.util.Locale
  *
  * 原来的「阅读 App 设置」和「启动器设置」是两套并列入口，来回跳很割裂；
  * 这里按分组把两侧的设置合并成一张列表：
- *  - 桌面：全刷阈值、立即全刷、默认桌面
- *  - 阅读：阅读设置（字号/排版）、其他设置
- *  - 内容：书源、替换规则、字典、TXT 目录、书签、阅读记录
- *  - 同步与数据：飞牛同步、备份与恢复、传书服务、文件管理
+ *  - 桌面：全屏、手势、负一屏、分页条、快捷方式、默认桌面
+ *  - 内容：书源、替换规则、字典、TXT 目录、阅读记录（日常高频，紧跟桌面）
+ *  - 阅读：字号/排版、其他设置
+ *  - 电池（需 Root）：耗电记录、息屏断 WiFi
+ *  - 同步与数据：飞牛同步、备份与恢复
  *  - 关于
  * 全部沿用抽屉的纯文字行样式，点击即生效、无对话框动画。
  */
@@ -168,6 +169,37 @@ class TodaySettingsActivity : AppCompatActivity() {
                 )
             )
         ),
+        // 内容分组紧跟桌面：书源/规则/字典/目录/记录是日常最高频的维护入口
+        Section(
+            getString(R.string.today_section_content),
+            listOf(
+                SettingRow(
+                    getString(R.string.today_book_source),
+                    { "添加、分组、调试" },
+                    { startActivity(Intent(this, BookSourceActivity::class.java)) }
+                ),
+                SettingRow(
+                    getString(R.string.today_replace_rule),
+                    { "正文净化规则" },
+                    { startActivity(Intent(this, ReplaceRuleActivity::class.java)) }
+                ),
+                SettingRow(
+                    getString(R.string.today_dict_rule),
+                    { "查词词典" },
+                    { startActivity(Intent(this, DictRuleActivity::class.java)) }
+                ),
+                SettingRow(
+                    getString(R.string.today_txt_toc),
+                    { "TXT 分章规则" },
+                    { startActivity(Intent(this, TxtTocRuleActivity::class.java)) }
+                ),
+                SettingRow(
+                    getString(R.string.today_read_record),
+                    { "阅读时长统计" },
+                    { startActivity(Intent(this, ReadRecordActivity::class.java)) }
+                )
+            )
+        ),
         Section(
             getString(R.string.today_section_read),
             listOf(
@@ -204,36 +236,6 @@ class TodaySettingsActivity : AppCompatActivity() {
                         render()
                     }
                 ),
-            )
-        ),
-        Section(
-            getString(R.string.today_section_content),
-            listOf(
-                SettingRow(
-                    getString(R.string.today_book_source),
-                    { "添加、分组、调试" },
-                    { startActivity(Intent(this, BookSourceActivity::class.java)) }
-                ),
-                SettingRow(
-                    getString(R.string.today_replace_rule),
-                    { "正文净化规则" },
-                    { startActivity(Intent(this, ReplaceRuleActivity::class.java)) }
-                ),
-                SettingRow(
-                    getString(R.string.today_dict_rule),
-                    { "查词词典" },
-                    { startActivity(Intent(this, DictRuleActivity::class.java)) }
-                ),
-                SettingRow(
-                    getString(R.string.today_txt_toc),
-                    { "TXT 分章规则" },
-                    { startActivity(Intent(this, TxtTocRuleActivity::class.java)) }
-                ),
-                SettingRow(
-                    getString(R.string.today_read_record),
-                    { "阅读时长统计" },
-                    { startActivity(Intent(this, ReadRecordActivity::class.java)) }
-                )
             )
         ),
         Section(

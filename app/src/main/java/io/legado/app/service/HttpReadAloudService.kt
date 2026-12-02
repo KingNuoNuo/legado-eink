@@ -14,6 +14,7 @@ import io.legado.app.exception.ConcurrentException
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.model.AloudBuffer
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.model.analyzeRule.AnalyzeUrl
@@ -75,6 +76,16 @@ class HttpReadAloudService : BaseReadAloudService() {
         val isParagraphEnd: Boolean,
         /** 所属播放轮次；换页/换章后会自增，旧轮次的回调一律丢弃 */
         val generation: Int
+    )
+
+    /**
+     * 待合成片段：本轮开始前一次性排好，用来给缓冲进度位提供分母。
+     * [offset] 是该片段在所属段落内的起始偏移，[isParagraphEnd] 决定播完后是否推进段落。
+     */
+    private data class PiecePlan(
+        val text: String,
+        val offset: Int,
+        val isParagraphEnd: Boolean
     )
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
@@ -147,6 +158,11 @@ class HttpReadAloudService : BaseReadAloudService() {
 
     /**
      * 顺序合成整页文本，每完成一片就入队；播放器空闲时立即开始播。
+     *
+     * 面板标题右侧的「缓冲进度」分子分母都在这里产生：先用 [buildPiecePlan] 一次性
+     * 排出本轮全部片段（纯文本切分，不碰网络/磁盘），再逐段合成并把结果写进
+     * [AloudBuffer]。TTS 源坏掉时不再"静音继续、界面无声无息"——失败段会被计数，
+     * 面板随即翻成异常态并给出重试入口。
      */
     private fun downloadAndPlayAudios() {
         stopPlayback()
@@ -157,55 +173,80 @@ class HttpReadAloudService : BaseReadAloudService() {
                 val httpTts = ReadAloud.httpTTS ?: throw NoStackTraceException("tts is null")
                 // 本轮播放的轮次号：期间若换页/换章（stopPlayback 自增）则本批片段全部作废
                 val gen = generation
-                contentList.forEachIndexed { index, content ->
+                val plan = buildPiecePlan()
+                AloudBuffer.start(plan.size)
+                for (piece in plan) {
                     ensureActive()
-                    if (index < nowSpeak) return@forEachIndexed
-                    var text = content
-                    var offset = 0
-                    if (paragraphStartPos > 0 && index == nowSpeak) {
-                        text = text.substring(paragraphStartPos)
-                        offset = paragraphStartPos
-                    }
-                    val pieces = splitToPieces(text)
-                    pieces.forEachIndexed { pieceIndex, piece ->
-                        ensureActive()
-                        val speakText = piece.replace(AppPattern.notReadAloudRegex, "")
-                        val fileName = md5SpeakFileName(piece)
-                        if (speakText.isEmpty()) {
-                            AppLog.put("阅读段落内容为空，使用无声音频代替。\n朗读文本：$piece")
-                            createSilentSound(fileName)
-                        } else if (!hasSpeakFile(fileName)) {
-                            runCatching {
-                                val inputStream = getSpeakStream(httpTts, speakText)
-                                if (inputStream != null) {
-                                    createSpeakFile(fileName, inputStream)
-                                } else {
-                                    createSilentSound(fileName)
-                                }
-                            }.onFailure {
-                                when (it) {
-                                    is CancellationException -> Unit
-                                    else -> pauseReadAloud()
-                                }
-                                return@execute
+                    if (gen != generation) return@withLock
+                    val speakText = piece.text.replace(AppPattern.notReadAloudRegex, "")
+                    val fileName = md5SpeakFileName(piece.text)
+                    var silentReason: String? = null
+                    if (speakText.isEmpty()) {
+                        AppLog.put("阅读段落内容为空，使用无声音频代替。\n朗读文本：${piece.text}")
+                        createSilentSound(fileName)
+                    } else if (!hasSpeakFile(fileName)) {
+                        try {
+                            val inputStream = getSpeakStream(httpTts, speakText)
+                            if (inputStream != null) {
+                                createSpeakFile(fileName, inputStream)
+                            } else {
+                                createSilentSound(fileName)
+                                silentReason = "TTS 无音频返回，已用静音续播"
                             }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // 致命：连续失败已放弃本轮合成 → 面板提示条说"已暂停"
+                            AloudBuffer.fail(e.localizedMessage, fatal = true)
+                            pauseReadAloud()
+                            return@withLock
                         }
-                        enqueue(
-                            SpeakSegment(
-                                file = getSpeakFileAsMd5(fileName),
-                                textOffset = offset,
-                                textLength = piece.length,
-                                isParagraphEnd = pieceIndex == pieces.lastIndex,
-                                generation = gen
-                            )
-                        )
-                        offset += piece.length
                     }
+                    if (silentReason != null) {
+                        AloudBuffer.fail(silentReason)
+                    } else {
+                        AloudBuffer.readyOne()
+                    }
+                    enqueue(
+                        SpeakSegment(
+                            file = getSpeakFileAsMd5(fileName),
+                            textOffset = piece.offset,
+                            textLength = piece.text.length,
+                            isParagraphEnd = piece.isParagraphEnd,
+                            generation = gen
+                        )
+                    )
                 }
             }
         }.onError {
             AppLog.put("朗读下载出错\n${it.localizedMessage}", it, true)
         }
+    }
+
+    /**
+     * 排出本轮要合成/播放的全部片段（带段内字符偏移与"是否段末"）。
+     * 只做字符串切分，可直接在协程线程跑；段落偏移越界时跳过该段而不是崩。
+     */
+    private fun buildPiecePlan(): List<PiecePlan> {
+        val list = contentList
+        if (list.isEmpty()) return emptyList()
+        val start = nowSpeak.coerceIn(0, list.lastIndex)
+        val plan = ArrayList<PiecePlan>()
+        for (index in start until list.size) {
+            var text = list[index]
+            var offset = 0
+            if (paragraphStartPos > 0 && index == start) {
+                if (paragraphStartPos >= text.length) continue
+                text = text.substring(paragraphStartPos)
+                offset = paragraphStartPos
+            }
+            val pieces = splitToPieces(text)
+            pieces.forEachIndexed { pieceIndex, piece ->
+                plan.add(PiecePlan(piece, offset, pieceIndex == pieces.lastIndex))
+                offset += piece.length
+            }
+        }
+        return plan
     }
 
     /**
@@ -263,6 +304,7 @@ class HttpReadAloudService : BaseReadAloudService() {
                 currentSegment = null
                 progressJob?.cancel()
                 releasePlayer()
+                AloudBuffer.playedOne()
                 if (segment.isParagraphEnd) {
                     playNext()
                 }
@@ -313,6 +355,8 @@ class HttpReadAloudService : BaseReadAloudService() {
         // 先自增轮次：在途的 MediaPlayer 回调（onCompletion/onError）随即失效，
         // 避免它们拿到新页面的 contentList 却用旧的 nowSpeak 推进而越界
         generation++
+        // 缓冲快照属于「本轮」，换页/换章/停止后立刻清空，避免面板显示上一页的数字
+        AloudBuffer.reset()
         progressJob?.cancel()
         synchronized(queueLock) {
             segmentQueue.clear()

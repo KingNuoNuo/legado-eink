@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 朗读面板 · 标题右侧音频缓冲状态位（见 dialog_read_aloud.xml） -->
+<resources>
+    <string name="tts_buffer_idle">Idle</string>
+    <string name="tts_buffer_local">Speaking</string>
+    <string name="tts_buffer_local_paused">Paused</string>
+    <string name="tts_buffer_starting">Buffering…</string>
+    <string name="tts_buffer_progress">Buffer %1$d/%2$d</string>
+    <string name="tts_buffer_ready">Ready %1$d/%2$d</string>
+    <string name="tts_buffer_error">Error %1$d/%2$d</string>
+    <string name="tts_buffer_error_strip">TTS source failed: %1$d segment(s) played as silence</string>
+    <string name="tts_buffer_error_fatal">TTS source failed: paused after %1$d segment(s)</string>
+    <string name="tts_buffer_retry">Retry</string>
+</resources>

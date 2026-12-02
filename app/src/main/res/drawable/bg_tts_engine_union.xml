@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    朗读面板 · 定时行右侧「引擎 │ 值」连体框专用描边。
+    比 bg_tts_state_pill 的 1dp 略粗（1.5dp），因为这一块是整行可点的操作控件，
+    需要比标题栏那种"只读状态胶囊"更明确的边界。
+    单独成文件，避免影响共用 1dp 的标题状态胶囊。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <stroke
+        android:width="1.5dp"
+        android:color="#FF000000" />
+    <corners android:radius="3dp" />
+</shape>

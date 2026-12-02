@@ -24,6 +24,7 @@ import io.legado.app.constant.*
 import io.legado.app.help.MediaHelp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.model.AloudBuffer
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.receiver.MediaButtonReceiver
@@ -146,6 +147,8 @@ abstract class BaseReadAloudService : BaseService(),
         releaseWakeLockIfHeld()
         isRun = false
         pause = true
+        // 朗读停止后缓冲快照作废：面板标题右侧的状态位要回到「未朗读」
+        AloudBuffer.reset()
         abandonFocus()
         unregisterReceiver(broadcastReceiver)
         postEvent(EventBus.ALOUD_STATE, Status.STOP)

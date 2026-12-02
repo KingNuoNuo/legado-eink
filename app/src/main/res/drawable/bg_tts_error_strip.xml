@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 朗读面板 · 源异常提示条：整条黑底反白，压在标题下划线下方，正常朗读时不出现 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/today_ink" />
+    <corners android:radius="3dp" />
+</shape>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 朗读面板 · 标题右侧音频缓冲状态位（见 dialog_read_aloud.xml） -->
+<resources>
+    <string name="tts_buffer_idle">未朗读</string>
+    <string name="tts_buffer_local">播报中</string>
+    <string name="tts_buffer_local_paused">已暂停</string>
+    <string name="tts_buffer_starting">缓冲中…</string>
+    <string name="tts_buffer_progress">缓冲 %1$d/%2$d</string>
+    <string name="tts_buffer_ready">就绪 %1$d/%2$d</string>
+    <string name="tts_buffer_error">异常 %1$d/%2$d</string>
+    <string name="tts_buffer_error_strip">TTS 源异常，失败 %1$d 段已用静音续播</string>
+    <string name="tts_buffer_error_fatal">TTS 源异常，已暂停（失败 %1$d 段）</string>
+    <string name="tts_buffer_retry">重试</string>
+</resources>

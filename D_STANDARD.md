@@ -56,6 +56,23 @@
 | 触控反馈 | 按下 4dp 圆角黑框或整行反色，无 ripple/缩放 | `bg_touch_frame_d.xml` / `EinkRefresh` |
 | 遮罩 | 一律关掉（F20），无阴影、无渐变 | `window.setDimAmount(0f)` |
 
+### 标题栏右侧「状态位」（朗读面板起用）
+
+标题行从「一行标题」升级为「左标题 + 右状态位」时按这套走，别再各写一套：
+
+| 元素 | 规范 | 资源 |
+|---|---|---|
+| 标题行容器 | 32dp 高，横排，`gravity=center_vertical`，中间用 `Space weight=1` 顶开 | — |
+| 标题 | 仍为 17sp 加粗，贴左 | — |
+| 状态胶囊 | 22dp 高、1dp 纯黑描边、3dp 圆角、14sp、`minWidth=52dp`、左右内边距 8dp | `bg_tts_state_pill.xml` |
+| 状态胶囊（异常） | 同上换黑底反白，文字 14sp 白色 | `bg_tts_state_pill_error.xml` |
+| 细进度条 | 96×10dp，1dp 纯黑描边轨道，内里 6dp；黑＝已完成，灰＝已就绪，空槽＝未开始 | `AloudBufferBar`（自绘，单 Canvas 出图，避免墨水屏分块刷新错位） |
+| 异常提示条 | 36dp 高、黑底反白、圆角 3dp，压在标题下划线下方；默认 `gone`，仅异常时出现；右侧「重试」72×32dp、白描边 | `bg_tts_error_strip.xml` / `bg_touch_frame_inverse.xml` |
+
+> 现状实例：`dialog_read_aloud.xml` 的音频缓冲进度位（见 `朗读缓冲进度改版.md`）。
+> 关键约束：状态位只读内存快照 + 局部刷新（`EinkRefresh.partial`），不在观察者里扫盘或查库。
+
+
 ## 统一入口（改一处覆盖一大类）
 
 | 菜单/弹窗种类 | 统一入口 | 覆盖 |

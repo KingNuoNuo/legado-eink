@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 朗读面板 · 定时行右侧「引擎」快捷切换入口 -->
+<resources>
+    <string name="tts_engine">Engine</string>
+    <string name="tts_engine_switching">Switching…</string>
+    <string name="tts_engine_manage">Manage engines…</string>
+    <string name="tts_engine_system_default">System default</string>
+</resources>

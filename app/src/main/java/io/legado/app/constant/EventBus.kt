@@ -6,6 +6,8 @@ object EventBus {
     const val UP_BOOKSHELF = "upBookToc"
     const val BOOKSHELF_REFRESH = "bookshelfRefresh"
     const val ALOUD_STATE = "aloud_state"
+    /** 朗读音频缓冲快照变化（携带签名 Int，界面直接读 AloudBuffer 字段） */
+    const val ALOUD_BUFFER = "aloud_buffer"
     const val TTS_PROGRESS = "ttsStart"
     const val READ_ALOUD_DS = "readAloudDs"
     /** 朗读自动/手动跨章，桌面据此刷新「正在读」卡片 */

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 朗读面板 · 缓冲状态位（TTS 源异常）：黑底反白胶囊，墨水屏上最醒目的静态度 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/today_ink" />
+    <corners android:radius="3dp" />
+</shape>
