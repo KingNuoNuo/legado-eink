@@ -46,9 +46,12 @@ class AppDrawerActivity : AppCompatActivity() {
 
     /** 右边缘左滑返回桌面 */
     private val swipeBack by lazy { SwipeBackToHome(this) }
+    private val weekBarBindings = ArrayList<ItemWeekBarBinding>(7)
+    private var lastShortcutKey: String? = null
 
     companion object {
         private const val KEY_FULLSCREEN = "todayFullscreen"
+        private val WORD_NUM_REGEX = Regex("[\\d.]+")
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -71,16 +74,13 @@ class AppDrawerActivity : AppCompatActivity() {
         EinkRefresh.attachTap(binding.btnPlus) { openShortcutManager() }
         EinkRefresh.attachTap(binding.btnGoSetting) { openShortcutManager() }
 
-        renderStats()
-        renderShortcuts()
-
         observeEvent<String>(EventBus.RECREATE) { recreate() }
     }
 
     override fun onResume() {
         super.onResume()
         applyFullscreen()
-        // 从设置页添加/删除快捷方式返回后，重新渲染
+        // 从设置页添加/删除快捷方式返回后，仅在配置变化时重新渲染
         renderShortcuts()
         renderStats()
     }
@@ -136,8 +136,8 @@ class AppDrawerActivity : AppCompatActivity() {
     /** 各书 Book.wordCount（如"120万字"）解析求和，作为总字数近似值。 */
     private fun sumAllWords(): Long {
         var total = 0L
-        appDb.bookDao.all.forEach { book ->
-            total += parseWordCount(book.wordCount)
+        appDb.bookDao.allWordCounts.forEach { wordCount ->
+            total += parseWordCount(wordCount)
         }
         return total
     }
@@ -145,7 +145,7 @@ class AppDrawerActivity : AppCompatActivity() {
     private fun parseWordCount(text: String?): Long {
         if (text.isNullOrBlank()) return 0L
         val t = text.replace(",", "").trim()
-        val num = Regex("[\\d.]+").find(t)?.value?.toFloatOrNull() ?: return 0L
+        val num = WORD_NUM_REGEX.find(t)?.value?.toFloatOrNull() ?: return 0L
         return when {
             t.contains("万") -> (num * 10000).toLong()
             t.contains("亿") -> (num * 100000000).toLong()
@@ -155,7 +155,14 @@ class AppDrawerActivity : AppCompatActivity() {
     }
 
     private fun renderWeekBars(data: Stats) {
-        binding.weekBars.removeAllViews()
+        if (weekBarBindings.isEmpty()) {
+            binding.weekBars.removeAllViews()
+            repeat(7) {
+                val bar = ItemWeekBarBinding.inflate(layoutInflater, binding.weekBars, false)
+                weekBarBindings.add(bar)
+                binding.weekBars.addView(bar.root)
+            }
+        }
         val cal = Calendar.getInstance()
         val labels = arrayOf("一", "二", "三", "四", "五", "六", "日")
         // 让周一为一周起点：Calendar 的 DAY_OF_WEEK 周日=1
@@ -167,16 +174,18 @@ class AppDrawerActivity : AppCompatActivity() {
         repeat(7) { i ->
             val date = dayFormat.format(cal.time)
             val ms = data.byDate[date] ?: 0L
-            val bar = ItemWeekBarBinding.inflate(layoutInflater, binding.weekBars, false)
+            val bar = weekBarBindings[i]
             bar.tvDay.text = labels[i]
             bar.tvVal.text = formatHours(ms)
             val ratio = (ms.toFloat() / fullScale).coerceIn(0f, 1f)
             val p = bar.vFill.layoutParams
             //52dp × (当天/24h)；有数据但极短时保底 2dp，避免墨水屏上完全看不见
             val hDp = if (ms > 0) maxOf(2f, 52f * ratio) else 0f
-            p.height = (hDp * resources.displayMetrics.density + 0.5f).toInt()
-            bar.vFill.layoutParams = p
-            binding.weekBars.addView(bar.root)
+            val newH = (hDp * resources.displayMetrics.density + 0.5f).toInt()
+            if (p.height != newH) {
+                p.height = newH
+                bar.vFill.layoutParams = p
+            }
             cal.add(Calendar.DAY_OF_YEAR, 1)
         }
     }
@@ -185,6 +194,9 @@ class AppDrawerActivity : AppCompatActivity() {
 
     private fun renderShortcuts() {
         val packages = AppConfig.shortcutPackages
+        val shortcutKey = packages.joinToString("\n")
+        if (shortcutKey == lastShortcutKey) return
+        lastShortcutKey = shortcutKey
         if (packages.isEmpty()) {
             binding.emptyState.visibility = View.VISIBLE
             binding.shortcutGrid.visibility = View.GONE

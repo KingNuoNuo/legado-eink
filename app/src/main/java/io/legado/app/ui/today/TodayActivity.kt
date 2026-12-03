@@ -68,7 +68,7 @@ import java.util.Locale
  *  - 它的模板 onCreate 会做一堆与桌面无关的初始化
  *
  * 刷新分区（对应设计稿 05）：
- *  - 分钟级：tvDateBig / tvWeek / tvTime / 电量块 / WiFi 状态
+ *  - 分钟级：tvDateGong/tvDateNong（R4 日历行）/ tvTime / 电量块 / WiFi 状态
  *  - 事件级：「正在读」只在 onResume / onNewIntent（合上书回到桌面）时更新
  *  - 常驻静态：快捷入口、留白、底部状态，永不定时重绘
  */
@@ -95,8 +95,9 @@ class TodayActivity : AppCompatActivity() {
     private var fullscreenOn = false
     /** 数码管上次绘制的 HH:mm，避免每分钟重复 invalidate */
     private var lastClockText: String? = null
-    /** 阅读状态基文本（已读/最近阅读），与缓存后缀拼接 */
-    private var readFootBase: String = ""
+    /** 阅读状态脚注三段：最近阅读(左) / 缓存(右) / 已读(右)，各自独立刷新 */
+    private var footLastBase: String = ""
+    private var footReadBase: String = ""
     private var cacheSuffix: String = ""
     /** 当前主页显示的书，用于统计已缓存章节 */
     private var currentBook: Book? = null
@@ -693,21 +694,28 @@ class TodayActivity : AppCompatActivity() {
             // 分母以目录章数为准，且不小于分子，避免出现 644/1336 这种自相矛盾的数
             val total = book.totalChapterNum.coerceAtLeast(cached + pending).coerceAtLeast(1)
             cacheSuffix = when {
-                running && pending > 0 -> "  缓存${cached.coerceAtMost(total)}/${total}章"
-                running -> "  缓存中"
-                cached > 0 -> "  已缓存${cached}章"
+                running && pending > 0 -> "缓存${cached.coerceAtMost(total)}/${total}章"
+                running -> "缓存中"
+                cached > 0 -> "已缓存${cached}章"
                 else -> ""
             }
             renderReadFoot()
         }
     }
 
-    /** 把阅读状态基文本与缓存后缀拼成最终一行 */
+    /** 三段脚注各自按需刷新：左=最近阅读，右=缓存+已读（墨水屏按格局刷） */
     private fun renderReadFoot() {
-        val text = readFootBase + cacheSuffix
-        if (binding.tvReadFoot.text.toString() != text) {
-            binding.tvReadFoot.text = text
-            EinkRefresh.partial(binding.tvReadFoot)
+        if (binding.tvFootLast.text.toString() != footLastBase) {
+            binding.tvFootLast.text = footLastBase
+            EinkRefresh.partial(binding.tvFootLast)
+        }
+        if (binding.tvFootCache.text.toString() != cacheSuffix) {
+            binding.tvFootCache.text = cacheSuffix
+            EinkRefresh.partial(binding.tvFootCache)
+        }
+        if (binding.tvFootRead.text.toString() != footReadBase) {
+            binding.tvFootRead.text = footReadBase
+            EinkRefresh.partial(binding.tvFootRead)
         }
     }
 
@@ -724,24 +732,25 @@ class TodayActivity : AppCompatActivity() {
 
     private fun upClock() {
         val c = Calendar.getInstance()
-        val dateText = String.format(
-            Locale.CHINA, "%d年%d月%d日",
-            c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
-        )
         val week = "日一二三四五六"[c.get(Calendar.DAY_OF_WEEK) - 1]
-        val weekText = "星期$week"
         val lunar = ChineseCalendar.of(c)
-        val lunarDay = "农历" + ChineseCalendar.monthDayText(lunar)
-        val lunarYear = ChineseCalendar.yearZodiacText(lunar)
+        // 方案O + R4：星期+年份右上角右挂；日历行 = 公历(粗) + 1dp 竖线 + 农历(灰)
+        val gongText = String.format(
+            Locale.CHINA, "%d月%d日",
+            c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+        )
+        val nongText = "农历" + ChineseCalendar.monthDayText(lunar) + " · " + ChineseCalendar.yearZodiacText(lunar)
+        val weekText = "星期$week"
+        val yearText = String.format(Locale.CHINA, "%d", c.get(Calendar.YEAR))
         val timeText = String.format(
             Locale.CHINA, "%02d:%02d",
             c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)
         )
         // 值没变就不重绘：墨水屏上每次刷新都会触发一次重绘/局刷。
-        if (binding.tvDateBig.text.toString() != dateText) binding.tvDateBig.text = dateText
-        if (binding.tvWeek.text.toString() != weekText) binding.tvWeek.text = weekText
-        if (binding.tvLunarDay.text.toString() != lunarDay) binding.tvLunarDay.text = lunarDay
-        if (binding.tvLunarYear.text.toString() != lunarYear) binding.tvLunarYear.text = lunarYear
+        if (binding.tvDateGong.text.toString() != gongText) binding.tvDateGong.text = gongText
+        if (binding.tvDateNong.text.toString() != nongText) binding.tvDateNong.text = nongText
+        if (binding.tvDayOfWeek.text.toString() != weekText) binding.tvDayOfWeek.text = weekText
+        if (binding.tvYearTag.text.toString() != yearText) binding.tvYearTag.text = yearText
         if (lastClockText != timeText) {
             lastClockText = timeText
             binding.tvTime.typeface = segmentTypeface
@@ -812,22 +821,47 @@ class TodayActivity : AppCompatActivity() {
      * 墨水屏上不会出现内容整体位移与残影；右下角「上滑 · 全部应用」提示照常显示。
      */
     private fun applyStatusIcons() {
-        val target = if (fullscreenOn) View.VISIBLE else View.INVISIBLE
+        val statusTarget = if (fullscreenOn) View.VISIBLE else View.GONE
+        val readTarget = if (fullscreenOn) View.GONE else View.VISIBLE
         if (!fullscreenOn) binding.ivSignal.visibility = View.GONE
-        if (binding.llBattery.visibility == target && binding.ivWifi.visibility == target) return
-        binding.llBattery.visibility = target
-        binding.ivWifi.visibility = target
-        (binding.llBattery.parent as? View)?.let { EinkRefresh.partial(it) }
+        if (binding.llStatusIcons.visibility == statusTarget &&
+            binding.tvTodayReadFoot.visibility == readTarget
+        ) return
+        binding.llStatusIcons.visibility = statusTarget
+        binding.tvTodayReadFoot.visibility = readTarget
+        EinkRefresh.partial(binding.flBottomLeft)
     }
 
     // ---------- 事件级刷新区 ----------
 
     private fun refreshBook() {
         lifecycleScope.launch {
-            val book = runCatching {
-                withContext(Dispatchers.IO) { appDb.bookDao.lastReadBook }
-            }.getOrNull()
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
+            val (book, todayMs) = withContext(Dispatchers.IO) {
+                val b = runCatching { appDb.bookDao.lastReadBook }.getOrNull()
+                val ms = runCatching { appDb.readRecordDayDao.sumByDate(today) }.getOrDefault(0L)
+                b to ms
+            }
             showBook(book)
+            upTodayReadFoot(todayMs)
+        }
+    }
+
+    private fun upTodayReadFoot(todayMs: Long) {
+        val totalMin = (todayMs / 60_000L).toInt()
+        val text = when {
+            totalMin >= 60 -> {
+                val h = totalMin / 60
+                val m = totalMin % 60
+                if (m > 0) "今日已读 ${h}小时${m}分钟" else "今日已读 ${h}小时"
+            }
+            else -> "今日已读 ${totalMin} 分钟"
+        }
+        if (binding.tvTodayReadFoot.text != text) {
+            binding.tvTodayReadFoot.text = text
+            if (binding.tvTodayReadFoot.visibility == View.VISIBLE) {
+                EinkRefresh.partial(binding.tvTodayReadFoot)
+            }
         }
     }
 
@@ -836,7 +870,8 @@ class TodayActivity : AppCompatActivity() {
         if (book == null) {
             binding.tvBookTitle.setText(R.string.today_no_book_title)
             binding.tvContinueSub.setText(R.string.today_no_book)
-            readFootBase = ""
+            footLastBase = ""
+            footReadBase = ""
             cacheSuffix = ""
             renderReadFoot()
             setReadingProgress(0)
@@ -855,7 +890,8 @@ class TodayActivity : AppCompatActivity() {
             "第${book.durChapterIndex + 1}章"
         }
         binding.tvContinueSub.text = chapter
-        readFootBase = "已读${percent}%  最近阅读·${formatLastRead(book.durChapterTime)}"
+        footLastBase = "最近阅读·${formatLastRead(book.durChapterTime)}"
+        footReadBase = "已读${percent}%"
         upCacheProgress()
         setReadingProgress((percent / 10).coerceIn(0, 10))
         EinkRefresh.partial(binding.llProgress)

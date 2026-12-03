@@ -380,10 +380,16 @@ class TodaySettingsActivity : AppCompatActivity() {
     private fun showBatteryLogDialog() {
         val helper = io.legado.app.help.BatteryLogHelper
         val list = helper.loadRecent(this, 24)
+        val receiver = io.legado.app.receiver.BatteryLogReceiver
+        val enabled = receiver.isEnabled(this)
+        val toggleLabel = if (enabled) "暂停后台采样" else "恢复后台采样"
         if (list.isEmpty()) {
             AlertDialog.Builder(this)
                 .setTitle("耗电记录")
                 .setMessage("暂无采样数据。\n\n后台每 ${helper.SAMPLE_INTERVAL_MIN} 分钟自动记录一次，待机一会儿再来看。")
+                .setNeutralButton(toggleLabel) { _, _ ->
+                    receiver.setEnabled(this, !enabled)
+                }
                 .setPositiveButton("知道了", null)
                 .show()
             return
@@ -413,6 +419,9 @@ class TodaySettingsActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("耗电记录")
             .setMessage(sb.toString().trimEnd())
+            .setNeutralButton(toggleLabel) { _, _ ->
+                receiver.setEnabled(this, !enabled)
+            }
             .setPositiveButton("关闭", null)
             .show()
     }

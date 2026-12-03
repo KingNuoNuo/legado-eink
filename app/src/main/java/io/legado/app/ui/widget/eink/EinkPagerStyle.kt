@@ -38,6 +38,7 @@ object EinkPagerStyle {
 
     /** 只更新外观状态；每个方向自己的箭头独立变灰，胶囊边框保持稳定。 */
     fun setEnabled(view: TextView, enabled: Boolean) {
+        view.isEnabled = enabled
         val color = if (enabled) ENABLED else DISABLED
         view.setTextColor(color)
         // 箭头是背景 InsetDrawable；tint 最内层 vector，不影响外框

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import io.legado.app.base.AppContextWrapper
 import io.legado.app.constant.EventBus
 import io.legado.app.databinding.ActivityAllAppsBinding
@@ -14,6 +15,9 @@ import io.legado.app.databinding.ItemDrawerAppBinding
 import io.legado.app.ui.widget.eink.EinkPagerStyle
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.observeEvent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -31,6 +35,9 @@ class AllAppsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAllAppsBinding
     private val entries = ArrayList<AppEntry>()
+    private val rowPool = ArrayList<ItemDrawerAppBinding>()
+    private var rowPoolSortMode: Boolean? = null
+    private var appsLoaded = false
     private var page = 0
     private var pageSize = 7
 
@@ -61,12 +68,7 @@ class AllAppsActivity : AppCompatActivity() {
 
     private val packageReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: Intent) {
-            val before = entries.size
-            loadApps()
-            if (entries.size != before) {
-                page = 0
-                render()
-            }
+            loadAppsAsync(resetPageOnCountChange = true)
         }
     }
 
@@ -81,10 +83,8 @@ class AllAppsActivity : AppCompatActivity() {
         overridePendingTransition(0, 0)
         applyFullscreen()
 
-        loadApps()
         bindControls()
-        render()
-        binding.llRows.post { render() }
+        loadAppsAsync(resetPageOnCountChange = false)
 
         val filter = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -104,12 +104,6 @@ class AllAppsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyFullscreen()
-        val before = entries.size
-        loadApps()
-        if (entries.size != before) {
-            page = 0
-            render()
-        }
     }
 
     private fun applyFullscreen() {
@@ -121,12 +115,11 @@ class AllAppsActivity : AppCompatActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun loadApps() {
+    private fun scanApps(): List<AppEntry> {
         val pm = packageManager
         val probe = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = pm.queryIntentActivities(probe, 0)
-        entries.clear()
-        resolved.mapNotNull { ri ->
+        val list = resolved.mapNotNull { ri ->
             val info = ri.activityInfo ?: return@mapNotNull null
             val pkg = info.packageName
             if (pkg == packageName) return@mapNotNull null
@@ -138,8 +131,27 @@ class AllAppsActivity : AppCompatActivity() {
             AppEntry(label, pkg, launch)
         }
             .distinctBy { it.packageName }
-            .let { entries.addAll(it) }
-        applySavedOrder()
+            .toMutableList()
+        applySavedOrder(list)
+        return list
+    }
+
+    private fun loadAppsAsync(resetPageOnCountChange: Boolean) {
+        lifecycleScope.launch {
+            val scanned = withContext(Dispatchers.IO) { scanApps() }
+            val before = entries.size
+            entries.clear()
+            entries.addAll(scanned)
+            appsLoaded = true
+            if (resetPageOnCountChange && entries.size != before) {
+                page = 0
+            }
+            if (binding.llRows.height > 0) {
+                render()
+            } else {
+                binding.llRows.post { if (appsLoaded) render() }
+            }
+        }
     }
 
     private fun bindControls() {
@@ -199,15 +211,15 @@ class AllAppsActivity : AppCompatActivity() {
     private fun savedOrder(): List<String> =
         orderPrefs.getString("order", "").orEmpty().split('\n').filter { it.isNotBlank() }
 
-    private fun applySavedOrder() {
+    private fun applySavedOrder(list: MutableList<AppEntry>) {
         val order = savedOrder()
         if (order.isEmpty()) {
-            entries.sortBy { it.label }
+            list.sortBy { it.label }
             return
         }
         val index = HashMap<String, Int>(order.size)
         order.forEachIndexed { i, pkg -> index.putIfAbsent(pkg, i) }
-        entries.sortWith(compareBy({ index[it.packageName] ?: Int.MAX_VALUE }, { it.label }))
+        list.sortWith(compareBy({ index[it.packageName] ?: Int.MAX_VALUE }, { it.label }))
     }
 
     private fun saveOrder() {
@@ -236,36 +248,58 @@ class AllAppsActivity : AppCompatActivity() {
         EinkPagerStyle.setEnabled(binding.btnNext, page < pages - 1)
         binding.tvSort.text = if (sortMode) "完成" else "排序"
 
-        binding.llRows.removeAllViews()
+        if (rowPoolSortMode != sortMode || rowPool.size != pageSize) {
+            binding.llRows.removeAllViews()
+            rowPool.clear()
+            rowPoolSortMode = sortMode
+            repeat(pageSize) {
+                val row = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false)
+                if (sortMode) {
+                    val upBtn = buildMoveButton("↑") {}
+                    val downBtn = buildMoveButton("↓") {}
+                    row.root.addView(upBtn)
+                    row.root.addView(downBtn)
+                    row.root.tag = upBtn to downBtn
+                }
+                rowPool.add(row)
+                binding.llRows.addView(row.root)
+            }
+        }
+
         val start = page * pageSize
         val end = minOf(start + pageSize, entries.size)
-
-        for (i in start until end) {
-            val entry = entries[i]
-            val row = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false)
-            row.tvIdx.text = String.format(Locale.CHINA, "%02d", i + 1)
-            row.tvName.text = entry.label
-            row.tvSub.text = entry.packageName
-            if (!sortMode) {
-                EinkRefresh.attachTapWithLongPress(
-                    view = row.root,
-                    onClick = { runCatching { startActivity(entry.launchIntent) } },
-                    onLongClick = { confirmUninstall(entry) },
-                    feedback = EinkRefresh.Feedback.ROW
-                )
+        for (slot in 0 until pageSize) {
+            val row = rowPool[slot]
+            val idx = start + slot
+            if (idx < end) {
+                val entry = entries[idx]
+                row.tvIdx.text = String.format(Locale.CHINA, "%02d", idx + 1)
+                row.tvName.text = entry.label
+                row.tvSub.text = entry.packageName
+                row.root.visibility = android.view.View.VISIBLE
+                if (!sortMode) {
+                    EinkRefresh.attachTapWithLongPress(
+                        view = row.root,
+                        onClick = { runCatching { startActivity(entry.launchIntent) } },
+                        onLongClick = { confirmUninstall(entry) },
+                        feedback = EinkRefresh.Feedback.ROW
+                    )
+                } else {
+                    row.root.setOnTouchListener(null)
+                    row.root.isClickable = false
+                    @Suppress("UNCHECKED_CAST")
+                    val buttons = row.root.tag as Pair<android.widget.TextView, android.widget.TextView>
+                    EinkRefresh.attachTap(buttons.first) { moveEntry(idx, -1) }
+                    EinkRefresh.attachTap(buttons.second) { moveEntry(idx, 1) }
+                }
+            } else {
+                row.tvIdx.text = ""
+                row.tvName.text = ""
+                row.tvSub.text = ""
+                row.root.setOnTouchListener(null)
+                row.root.isClickable = false
+                row.root.visibility = android.view.View.INVISIBLE
             }
-            if (sortMode) {
-                row.root.addView(buildMoveButton("↑") { moveEntry(i, -1) })
-                row.root.addView(buildMoveButton("↓") { moveEntry(i, 1) })
-            }
-            binding.llRows.addView(row.root)
-        }
-        for (i in end until start + pageSize) {
-            val row = ItemDrawerAppBinding.inflate(layoutInflater, binding.llRows, false)
-            row.tvIdx.text = ""
-            row.tvName.text = ""
-            row.tvSub.text = ""
-            binding.llRows.addView(row.root)
         }
     }
 }

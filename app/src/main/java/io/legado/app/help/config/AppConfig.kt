@@ -462,7 +462,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var preDownloadNum
-        get() = appCtx.getPrefInt(PreferKey.preDownloadNum, 10)
+        get() = appCtx.getPrefInt(PreferKey.preDownloadNum, 3)
         set(value) {
             appCtx.putPrefInt(PreferKey.preDownloadNum, value)
         }
@@ -583,7 +583,10 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     }
 
     var bitmapCacheSize: Int
-        get() = appCtx.getPrefInt(PreferKey.bitmapCacheSize, 50)
+        get() = appCtx.getPrefInt(
+            PreferKey.bitmapCacheSize,
+            if (io.legado.app.ui.today.TodayGoMode.isGo(appCtx)) 16 else 50
+        )
         set(value) {
             appCtx.putPrefInt(PreferKey.bitmapCacheSize, value)
         }

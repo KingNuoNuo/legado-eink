@@ -76,11 +76,12 @@ class App : Application() {
             }
         )
         DefaultData.upVersion()
-        // 耗电日志：每次启动重新安排 15 分钟采样（AlarmManager 会随进程死亡丢失，
+        // 耗电日志：每次启动按开关重新安排 15 分钟采样（AlarmManager 会随进程死亡丢失，
         // 本 App 是 HOME 桌面，开机必启，所以在这里复位即可）。
-        // 同时立即采一次，这样启动后马上就有数据，不用等满一个周期。
-        io.legado.app.receiver.BatteryLogReceiver.schedule(this)
-        Thread { runCatching { io.legado.app.help.BatteryLogHelper.record(this) } }.start()
+        if (io.legado.app.receiver.BatteryLogReceiver.isEnabled(this)) {
+            io.legado.app.receiver.BatteryLogReceiver.schedule(this)
+            Thread { runCatching { io.legado.app.help.BatteryLogHelper.record(this) } }.start()
+        }
         Coroutine.async {
             URL.setURLStreamHandlerFactory(ObsoleteUrlFactory(okHttpClient))
             // 开机启用 doze：ROM 编译期禁用了深度空闲，需每次开机用 root 重新开启。
@@ -89,21 +90,45 @@ class App : Application() {
             val dozeOk = io.legado.app.help.DozeHelper.ensureEnabled()
             putPrefBoolean("dozeEnabledByApp", dozeOk)
             if (!go) {
-                // 非 Go 设备才做冷启动清理；低 RAM 设备改为按需/空闲时处理
-                appDb.cacheDao.clearDeadline(System.currentTimeMillis())
-                if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
-                    val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
-                    appDb.searchBookDao.clearExpired(clearTime)
-                }
-                RuleBigDataHelp.clearInvalid()
-                BookHelp.clearInvalidCache()
-                Backup.clearCache()
+                clearExpiredCaches()
                 // 调整排序序号
                 SourceHelp.adjustSortNumber()
                 // 阅读进度云同步已改为纯手动：冷启动不再自动全量下载，
                 // 需要时在「备份与恢复 → 拉取阅读进度」手动触发。
+            } else {
+                // Go 设备跳过冷启动重活，延后到空闲期按天清理，防止缓存表与磁盘无限膨胀
+                kotlinx.coroutines.delay(45_000L)
+                val lastClean = defaultSharedPreferences.getLong("goLastCacheCleanAt", 0L)
+                val now = System.currentTimeMillis()
+                if (now - lastClean >= TimeUnit.DAYS.toMillis(1)) {
+                    clearExpiredCaches()
+                    defaultSharedPreferences.edit().putLong("goLastCacheCleanAt", now).apply()
+                }
             }
         }
+    }
+
+    private suspend fun clearExpiredCaches() {
+        runCatching { appDb.cacheDao.clearDeadline(System.currentTimeMillis()) }
+        if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
+            val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+            runCatching { appDb.searchBookDao.clearExpired(clearTime) }
+        }
+        runCatching { RuleBigDataHelp.clearInvalid() }
+        runCatching { BookHelp.clearInvalidCache() }
+        runCatching { Backup.clearCache() }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        io.legado.app.model.ImageProvider.trimMemory(level)
+        runCatching { com.bumptech.glide.Glide.get(this).trimMemory(level) }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        io.legado.app.model.ImageProvider.bitmapLruCache.evictAll()
+        runCatching { com.bumptech.glide.Glide.get(this).clearMemory() }
     }
 
     override fun attachBaseContext(base: Context) {

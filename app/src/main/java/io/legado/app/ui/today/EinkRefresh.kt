@@ -149,54 +149,26 @@ object EinkRefresh {
         feedback: Feedback = Feedback.SMALL,
         onClick: () -> Unit
     ) {
-        val texts = ArrayList<Pair<TextView, Int>>()
-        val icons = ArrayList<Pair<ImageView, ColorStateList?>>()
-        collect(view, texts, icons)
-        val ink = ContextCompat.getColor(view.context, R.color.today_ink)
-        val paper = ContextCompat.getColor(view.context, R.color.today_paper)
-        var armed = false
-        var pressedBg: Drawable? = null
-        view.isClickable = true
-        view.setOnTouchListener { v, ev ->
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    armed = true
-                    pressedBg = v.background
-                    press(v, ink, paper, texts, icons, feedback)
-                    partial(v)
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (armed) {
-                        restore(v, pressedBg, texts, icons)
-                        partial(v)
-                        onClick()
-                    }
-                    armed = false
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    restore(v, pressedBg, texts, icons)
-                    armed = false
-                }
-            }
-            true
-        }
+        attachTouchInternal(view, feedback, onClick, onLongClick = null)
     }
 
-    /** 按按下类型施加反馈：ROW 整行反色，SMALL 叠 2dp 黑框；两者都把文字/图标转纸白。 */
+    /** 按按下类型施加反馈：ROW 整行反色，SMALL 叠黑框；仅 ROW 把文字/图标转纸白。 */
     private fun press(
         view: View,
         ink: Int,
         paper: Int,
-        texts: List<Pair<TextView, Int>>,
-        icons: List<Pair<ImageView, ColorStateList?>>,
+        texts: List<TextView>,
+        icons: List<ImageView>,
         feedback: Feedback
     ) {
         view.background = when (feedback) {
             Feedback.ROW -> ColorDrawable(ink)              // 整行黑底白字
             Feedback.SMALL -> pressedFrame(view, ink)       // 小按钮黑框
         }
-        texts.forEach { it.first.setTextColor(paper) }
-        icons.forEach { it.first.imageTintList = ColorStateList.valueOf(paper) }
+        if (feedback == Feedback.ROW) {
+            texts.forEach { it.setTextColor(paper) }
+            icons.forEach { it.imageTintList = ColorStateList.valueOf(paper) }
+        }
     }
 
     /**
@@ -238,51 +210,105 @@ object EinkRefresh {
         onLongClick: () -> Unit,
         feedback: Feedback = Feedback.SMALL
     ) {
-        val texts = ArrayList<Pair<TextView, Int>>()
-        val icons = ArrayList<Pair<ImageView, ColorStateList?>>()
-        collect(view, texts, icons)
+        attachTouchInternal(view, feedback, onClick, onLongClick)
+    }
+
+    private fun attachTouchInternal(
+        view: View,
+        feedback: Feedback,
+        onClick: () -> Unit,
+        onLongClick: (() -> Unit)?
+    ) {
+        val textViews = ArrayList<TextView>()
+        val iconViews = ArrayList<ImageView>()
+        collectViews(view, textViews, iconViews)
         val ink = ContextCompat.getColor(view.context, R.color.today_ink)
         val paper = ContextCompat.getColor(view.context, R.color.today_paper)
-        val handler = Handler(Looper.getMainLooper())
+        val handler = if (onLongClick != null) Handler(Looper.getMainLooper()) else null
         var armed = false
         var longFired = false
         var pressedBg: Drawable? = null
-        val longRunnable = Runnable {
-            if (armed) {
-                longFired = true
-                restore(view, pressedBg, texts, icons)
-                partial(view)
-                onLongClick()
+        var savedTexts: List<Pair<TextView, Int>> = emptyList()
+        var savedIcons: List<Pair<ImageView, ColorStateList?>> = emptyList()
+
+        val longRunnable = if (onLongClick != null) {
+            Runnable {
+                if (armed) {
+                    longFired = true
+                    restore(view, pressedBg, savedTexts, savedIcons)
+                    partial(view)
+                    onLongClick()
+                }
             }
+        } else {
+            null
         }
+
         view.isClickable = true
         view.setOnTouchListener { v, ev ->
+            if (!v.isEnabled) {
+                if (armed) {
+                    longRunnable?.let { handler?.removeCallbacks(it) }
+                    restore(v, pressedBg, savedTexts, savedIcons)
+                    armed = false
+                }
+                return@setOnTouchListener false
+            }
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     armed = true
                     longFired = false
                     pressedBg = v.background
-                    press(v, ink, paper, texts, icons, feedback)
+                    if (feedback == Feedback.ROW) {
+                        savedTexts = textViews.map { it to it.currentTextColor }
+                        savedIcons = iconViews.map { it to it.imageTintList }
+                    }
+                    press(v, ink, paper, textViews, iconViews, feedback)
                     partial(v)
-                    handler.postDelayed(longRunnable, 500L)
+                    longRunnable?.let { handler?.postDelayed(it, 500L) }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (armed && (ev.x < 0f || ev.x > v.width || ev.y < 0f || ev.y > v.height)) {
+                        longRunnable?.let { handler?.removeCallbacks(it) }
+                        restore(v, pressedBg, savedTexts, savedIcons)
+                        partial(v)
+                        armed = false
+                        longFired = false
+                    }
                 }
                 MotionEvent.ACTION_UP -> {
-                    handler.removeCallbacks(longRunnable)
+                    longRunnable?.let { handler?.removeCallbacks(it) }
                     if (armed) {
-                        restore(v, pressedBg, texts, icons)
+                        restore(v, pressedBg, savedTexts, savedIcons)
                         partial(v)
                         if (!longFired) onClick()
                     }
                     armed = false
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    handler.removeCallbacks(longRunnable)
-                    restore(v, pressedBg, texts, icons)
+                    longRunnable?.let { handler?.removeCallbacks(it) }
+                    if (armed) {
+                        restore(v, pressedBg, savedTexts, savedIcons)
+                    }
                     armed = false
                     longFired = false
                 }
             }
             true
+        }
+    }
+
+    private fun collectViews(
+        v: View,
+        texts: MutableList<TextView>,
+        icons: MutableList<ImageView>
+    ) {
+        when (v) {
+            is TextView -> texts.add(v)
+            is ImageView -> icons.add(v)
+            is ViewGroup -> for (i in 0 until v.childCount) {
+                collectViews(v.getChildAt(i), texts, icons)
+            }
         }
     }
 
@@ -295,19 +321,5 @@ object EinkRefresh {
         view.background = originBg
         texts.forEach { it.first.setTextColor(it.second) }
         icons.forEach { it.first.imageTintList = it.second }
-    }
-
-    private fun collect(
-        view: View,
-        texts: MutableList<Pair<TextView, Int>>,
-        icons: MutableList<Pair<ImageView, ColorStateList?>>
-    ) {
-        when (view) {
-            is TextView -> texts.add(view to view.currentTextColor)
-            is ImageView -> icons.add(view to view.imageTintList)
-            is ViewGroup -> for (i in 0 until view.childCount) {
-                collect(view.getChildAt(i), texts, icons)
-            }
-        }
     }
 }

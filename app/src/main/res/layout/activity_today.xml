@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     阅读EINK 主屏（重构版）
-    自上而下：时钟 / 日期+网络 / 主实线 / 正在读主卡片(整块可点=继续阅读) /
+    自上而下：时钟(左) + 星期年份(右挂, 方案O) / 日历单行 / 主实线 / 正在读主卡片(整块可点=继续阅读) /
     八宫格 2x4 / 留白 / 底部提示。纯黑白、无动画、无渐变、无 ripple。
     顺序：书架 书签 / 听书 传书 / 发现 文件 / 同步 设置。
 -->
@@ -13,7 +13,7 @@
     android:background="@color/today_paper"
     android:orientation="vertical"
     android:paddingStart="20dp"
-    android:paddingTop="18dp"
+    android:paddingTop="22dp"
     android:paddingEnd="20dp"
     android:paddingBottom="10dp">
 
@@ -23,86 +23,94 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- ===== 时钟区 ===== -->
-        <LinearLayout
+        <!-- ===== 时钟区（方案O）：钟左挂 15dp 基线，星期+年份右挂贴屏缘，底对齐 ===== -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="15dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginStart="15dp">
 
             <TextView
                 android:id="@+id/tvTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="start|bottom"
                 android:includeFontPadding="false"
+                android:layout_marginStart="-6dp"
                 android:text="08:05"
                 android:textColor="@color/today_ink"
                 android:textSize="68sp" />
-        </LinearLayout>
 
-        <!-- 日历两行：第一行 公历(粗) + 星期；第二行 农历月日 + 干支年·生肖 -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|bottom"
+                android:layout_marginBottom="22dp"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvDayOfWeek"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="星期四"
+                    android:textColor="@color/today_ink"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/tvYearTag"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:includeFontPadding="false"
+                    android:text="2026"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- 日历单行（R4）：公历 15sp 粗 + 1dp 竖线 + 农历 13sp 灰，左挂 15dp 基线 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="15dp"
             android:layout_marginTop="12dp"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:id="@+id/tvDateGong"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:maxLines="1"
+                android:text="12月3日"
+                android:textColor="@color/today_ink"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tvDateBig"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2026年11月18日"
-                    android:textColor="@color/today_ink"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+            <View
+                android:layout_width="1dp"
+                android:layout_height="14dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:background="@color/today_ink2" />
 
-                <TextView
-                    android:id="@+id/tvWeek"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="星期日"
-                    android:textColor="@color/today_ink2"
-                    android:textSize="13sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:id="@+id/tvDateNong"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tvLunarDay"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/today_ink2"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvLunarYear"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:textColor="@color/today_ink2"
-                    android:textSize="13sp" />
-            </LinearLayout>
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="农历十月廿五"
+                android:textColor="@color/today_ink2"
+                android:textSize="13sp" />
         </LinearLayout>
 
         <!-- 主实线 -->
         <View
             android:layout_width="match_parent"
             android:layout_height="2dp"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="16dp"
             android:background="@color/today_ink" />
 
         <!-- ===== 正在读：竖线锚点 + 裸书名 + 进度 + 双行按钮（A 均衡节奏） ===== -->
@@ -110,7 +118,7 @@
             android:id="@+id/qReadCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="14dp"
             android:orientation="vertical">
 
             <!-- 书名：去掉竖线，左边缘与日历对齐 -->
@@ -130,31 +138,70 @@
                 android:id="@+id/llProgress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="15dp"
+                android:layout_marginStart="15dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="15dp"
                 android:orientation="horizontal" />
 
-            <TextView
-                android:id="@+id/tvReadFoot"
+            <!-- 阅读脚注：最近阅读(最左) | 缓存 + 已读(最右) -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="15dp"
                 android:layout_marginTop="6dp"
-                android:fontFamily="monospace"
-                android:textColor="@color/today_ink2"
-                android:textSize="13sp" />
+                android:layout_marginEnd="15dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvFootLast"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="13sp" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/tvFootCache"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvFootRead"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:textColor="@color/today_ink2"
+                    android:textSize="13sp" />
+            </LinearLayout>
 
             <!-- 双行按钮：2dp 黑框 4dp 圆角，唯一点击区 -->
             <LinearLayout
                 android:id="@+id/btnContinue"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="14dp"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/today_continue_btn"
                 android:clickable="true"
                 android:focusable="true"
                 android:orientation="horizontal"
                 android:paddingStart="15dp"
                 android:paddingEnd="12dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
                 android:gravity="center_vertical">
 
                 <LinearLayout
@@ -184,13 +231,13 @@
                         tools:text="第1章 高大山" />
                 </LinearLayout>
 
-                <TextView
+                <ImageView
                     android:id="@+id/tvContinueArrow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@color/today_ink"
-                    android:textSize="22sp" />
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/today_ic_arrow_right"
+                    android:tint="@color/today_ink" />
             </LinearLayout>
         </LinearLayout>
 
@@ -198,7 +245,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="16dp"
             android:orientation="vertical">
         <LinearLayout
             android:layout_width="match_parent"
@@ -208,7 +255,7 @@
             <LinearLayout
                 android:id="@+id/qShelf"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -219,8 +266,8 @@
 
                 <ImageView
                     android:id="@+id/ivQuickShelf"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/today_ic_shelf"
                     android:tint="@color/today_ink" />
 
@@ -236,7 +283,7 @@
             <LinearLayout
                 android:id="@+id/qMark"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -247,8 +294,8 @@
 
                 <ImageView
                     android:id="@+id/ivQuickMark"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/today_ic_mark"
                     android:tint="@color/today_ink" />
 
@@ -265,12 +312,12 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
             android:orientation="horizontal">
             <LinearLayout
                 android:id="@+id/qAloud"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -281,8 +328,8 @@
 
                 <ImageView
                     android:id="@+id/ivQuickAloud"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/today_ic_voice"
                     android:tint="@color/today_ink" />
 
@@ -298,7 +345,7 @@
             <LinearLayout
                 android:id="@+id/qSend"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -319,8 +366,8 @@
 
                     <ImageView
                         android:id="@+id/ivQuickSend"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="21dp"
+                        android:layout_height="21dp"
                         android:src="@drawable/today_ic_send"
                         android:tint="@color/today_ink" />
 
@@ -350,12 +397,12 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
             android:orientation="horizontal">
             <LinearLayout
                 android:id="@+id/qExplore"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -366,8 +413,8 @@
 
                 <ImageView
                     android:id="@+id/ivQuickExplore"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/today_ic_explore"
                     android:tint="@color/today_ink" />
 
@@ -383,7 +430,7 @@
             <LinearLayout
                 android:id="@+id/qFile"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -394,8 +441,8 @@
 
                 <ImageView
                     android:id="@+id/ivQuickFile"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/today_ic_file"
                     android:tint="@color/today_ink" />
 
@@ -412,12 +459,12 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
             android:orientation="horizontal">
             <LinearLayout
                 android:id="@+id/qSync"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -428,8 +475,8 @@
 
                 <ImageView
                     android:id="@+id/ivQuickSync"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/today_ic_sync"
                     android:tint="@color/today_ink" />
 
@@ -445,7 +492,7 @@
             <LinearLayout
                 android:id="@+id/qSetting"
                 android:layout_width="0dp"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:background="@drawable/today_cell_line_r4"
                 android:gravity="center_vertical"
@@ -456,8 +503,8 @@
 
                 <ImageView
                     android:id="@+id/ivQuickSetting"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/today_ic_setting"
                     android:tint="@color/today_ink" />
 
@@ -500,37 +547,62 @@
         android:paddingTop="6dp"
         android:paddingBottom="6dp">
 
-        <LinearLayout
-            android:id="@+id/llBattery"
+        <FrameLayout
+            android:id="@+id/flBottomLeft"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="wrap_content">
 
-            <!-- 电池内嵌百分比数字（含充电闪电），无需独立文字 -->
-            <io.legado.app.ui.today.BatteryMeterView
-                android:id="@+id/ivBattery"
-                android:layout_width="36dp"
-                android:layout_height="16dp" />
-        </LinearLayout>
+            <LinearLayout
+                android:id="@+id/llStatusIcons"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-        <!-- 网络：仅图标，连接实心/断开灰显 -->
-        <ImageView
-            android:id="@+id/ivWifi"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="12dp"
-            android:contentDescription="@string/today_wifi_on"
-            android:src="@drawable/today_ic_wifi" />
+                <LinearLayout
+                    android:id="@+id/llBattery"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-        <ImageView
-            android:id="@+id/ivSignal"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="8dp"
-            android:contentDescription="@string/today_net_mobile"
-            android:src="@drawable/today_ic_signal"
-            android:visibility="gone" />
+                    <!-- 电池内嵌百分比数字（含充电闪电），无需独立文字 -->
+                    <io.legado.app.ui.today.BatteryMeterView
+                        android:id="@+id/ivBattery"
+                        android:layout_width="36dp"
+                        android:layout_height="16dp" />
+                </LinearLayout>
+
+                <!-- 网络：仅图标，连接实心/断开灰显 -->
+                <ImageView
+                    android:id="@+id/ivWifi"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginStart="12dp"
+                    android:contentDescription="@string/today_wifi_on"
+                    android:src="@drawable/today_ic_wifi" />
+
+                <ImageView
+                    android:id="@+id/ivSignal"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/today_net_mobile"
+                    android:src="@drawable/today_ic_signal"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvTodayReadFoot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:textColor="@color/today_ink2"
+                android:textSize="13sp"
+                android:visibility="gone"
+                tools:text="今日已读 12 分钟" />
+        </FrameLayout>
 
         <View
             android:layout_width="0dp"
@@ -543,6 +615,9 @@
             android:layout_height="wrap_content"
             android:clickable="true"
             android:focusable="true"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
             android:textColor="@color/today_ink2"
             android:textSize="13sp" />
     </LinearLayout>

@@ -21,9 +21,24 @@ class BatteryLogReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "BatteryLog"
         private const val REQ = 2001
+        private const val PREF_NAME = "battery_log_ctrl"
+        private const val KEY_ENABLED = "enabled"
+        private const val KEY_LAST_PRUNE = "last_prune_at"
+        private const val PRUNE_INTERVAL_MS = 24L * 60 * 60 * 1000
+
+        fun isEnabled(context: Context): Boolean =
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_ENABLED, true)
+
+        fun setEnabled(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_ENABLED, enabled).apply()
+            if (enabled) schedule(context) else cancel(context)
+        }
 
         /** 安排下一次采样；已安排过则覆盖（同 requestCode + UPDATE_CURRENT） */
         fun schedule(context: Context) {
+            if (!isEnabled(context)) return
             val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             val pi = pendingIntent(context)
             val triggerAt = SystemClock.elapsedRealtime() +
@@ -51,14 +66,17 @@ class BatteryLogReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (!isEnabled(context)) return
         Log.i(TAG, "sample tick")
         // 采样与清理都放后台，避免阻塞广播
         Thread {
             runCatching {
                 BatteryLogHelper.record(context)
-                // 每 96 次（约 24 小时）清理一次过期数据
-                if (System.currentTimeMillis() % 96 == 0L) {
+                val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                val now = System.currentTimeMillis()
+                if (now - sp.getLong(KEY_LAST_PRUNE, 0L) >= PRUNE_INTERVAL_MS) {
                     BatteryLogHelper.prune(context)
+                    sp.edit().putLong(KEY_LAST_PRUNE, now).apply()
                 }
             }.onFailure { Log.w(TAG, "tick failed: ${it.message}") }
             // 无论成功与否都排下一次，避免链条断掉

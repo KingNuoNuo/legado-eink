@@ -133,7 +133,9 @@ data class TextLine(
         set(value) {
             if (field == value) return
             invalidate()
-            columns.filterIsInstance<TextBaseColumn>().forEach { it.isReadAloud = value }
+            for (i in textColumns.indices) {
+                (textColumns[i] as? TextBaseColumn)?.isReadAloud = value
+            }
             if (value) {
                 textPage.hasReadAloudSpan = true
             }
@@ -265,6 +267,7 @@ data class TextLine(
     }
 
     private fun highlightUnderlineRenderBottom(): Float {
+        if (styledColumnCount <= 0 && !textPage.hasHighlightStyle) return height
         val baseline = lineBase - lineTop
         val baseTextSize = textPaint.textSize
         return columns.asSequence()
@@ -312,7 +315,7 @@ data class TextLine(
         if (styledColumnCount > 0) {
             drawHighlightRuns(canvas, underlineBeforeText = true)
         }
-        if (checkFastDraw() && (!isReadAloud || columns.filterIsInstance<TextBaseColumn>().all { it.isReadAloud })) {
+        if (checkFastDraw() && (!isReadAloud || allBaseColumnsReadAloud())) {
             fastDrawTextLine(view, canvas)
         } else {
             for (i in columns.indices) {
@@ -327,19 +330,31 @@ data class TextLine(
         if (AppConfig.isEInkMode && (isReadAloud || searchResultColumnCount > 0)) {
             val underlinePaint = PaintPool.obtain()
             underlinePaint.set(ChapterProvider.contentPaint)
-            underlinePaint.strokeWidth = 1.dpToPx().toFloat()
-            val lineY = height - 1.dpToPx()
+            val oneDp = 1.dpToPx().toFloat()
+            underlinePaint.strokeWidth = oneDp
+            val lineY = height - oneDp
             if (searchResultColumnCount > 0) {
                 canvas.drawLine(lineStart + indentWidth, lineY, lineEnd, lineY, underlinePaint)
             } else {
-                columns.filterIsInstance<TextBaseColumn>().filter { it.isReadAloud }.forEach {
-                    canvas.drawLine(it.start, lineY, it.end, lineY, underlinePaint)
+                for (i in textColumns.indices) {
+                    val col = textColumns[i] as? TextBaseColumn ?: continue
+                    if (col.isReadAloud) {
+                        canvas.drawLine(col.start, lineY, col.end, lineY, underlinePaint)
+                    }
                 }
             }
             PaintPool.recycle(underlinePaint)
         }
 
         activeUnderlineMode()?.let { drawUnderline(canvas, it) }
+    }
+
+    private fun allBaseColumnsReadAloud(): Boolean {
+        for (i in textColumns.indices) {
+            val col = textColumns[i] as? TextBaseColumn ?: continue
+            if (!col.isReadAloud) return false
+        }
+        return true
     }
 
     @SuppressLint("NewApi")

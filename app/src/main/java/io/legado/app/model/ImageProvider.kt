@@ -42,10 +42,22 @@ object ImageProvider {
     val cacheSize: Int
         get() {
             if (AppConfig.bitmapCacheSize <= 0) {
-                AppConfig.bitmapCacheSize = 50
+                AppConfig.bitmapCacheSize = if (io.legado.app.ui.today.TodayGoMode.isGo(appCtx)) 16 else 50
             }
             return AppConfig.bitmapCacheSize * M
         }
+
+    fun trimMemory(level: Int) {
+        when {
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE ||
+                level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                bitmapLruCache.evictAll()
+            }
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                bitmapLruCache.trimToSize(bitmapLruCache.maxSize() / 2)
+            }
+        }
+    }
     var triggerRecycled = false
     val bitmapLruCache = object : LruCache<String, Bitmap>(cacheSize) {
 
