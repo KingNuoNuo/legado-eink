@@ -10,20 +10,20 @@
       "description": "一隅阅读 · Kindle 原生阅读器：ARMv7 直绘墨水屏，独立后台 worker 进程运行书源/网络；支持 TXT/EPUB/HTML/MOBI/AZW3（含 EPUB 真实封面与内嵌图片、MOBI/AZW3 封面与章节重建、封面类型胶囊）、正文排版面板、前置灯亮度/暖光、书架、书签、夜间模式；内置 Web 传书/书架/书源/发现/文件管理与阅读页面（不含 MCP）。",
       "artifacts": [
         {
-          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.3.142/yiyu-reader_0.3.142_kindlehf-kindlepw2.kpkg",
+          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.3.143/yiyu-reader_0.3.143_kindlehf-kindlepw2.kpkg",
           "version": [
             0,
             3,
-            142
+            143
           ],
           "dependencies": [],
           "supported_platforms": [
             "kindlehf",
             "kindlepw2"
           ],
-          "sha256": "e9803b19671c2bfbf72155c0584aa973fbfe190b59ddd9578df934141ec87db2",
-          "size": 8767489,
-          "notes": "问题反馈与关于页焕新：去掉重复入口，新增开发者署名与感谢名单；设备信息卡拆为三行、字号加大并与右栏对齐；选区手柄与正文对齐更精准。"
+          "sha256": "2a35f02d5f5d84c4e567b98ffd7d06322bbdbb28c40491769f0f9dc0ace0e1a3",
+          "size": 8767550,
+          "notes": "修复 Web 阅读页打开书籍一直停在「加载中」的问题：书架、目录与正文阅读恢复正常。"
         }
       ]
     }
