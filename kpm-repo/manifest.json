@@ -10,20 +10,20 @@
       "description": "一隅阅读 · Kindle 原生阅读器：ARMv7 直绘墨水屏，独立后台 worker 进程运行书源/网络；支持 TXT/EPUB/HTML/MOBI/AZW3（含 EPUB 真实封面与内嵌图片、MOBI/AZW3 封面与章节重建、封面类型胶囊）、正文排版面板、前置灯亮度/暖光、书架、书签、夜间模式；内置 Web 传书/书架/书源/发现/文件管理与阅读页面（不含 MCP）。",
       "artifacts": [
         {
-          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.3.141/yiyu-reader_0.3.141_kindlehf-kindlepw2.kpkg",
+          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.3.142/yiyu-reader_0.3.142_kindlehf-kindlepw2.kpkg",
           "version": [
             0,
             3,
-            141
+            142
           ],
           "dependencies": [],
           "supported_platforms": [
             "kindlehf",
             "kindlepw2"
           ],
-          "sha256": "72a395f5a1468bc4001c48751ea54f2b1384d6a8b6b8a247c72d8437e94536fc",
-          "size": 8767998,
-          "notes": "设置 → 关于 新增「检查更新」：可在应用内直接下载并安装新版本，下载前自动校验，更新完成后退出重新打开即可生效。"
+          "sha256": "e9803b19671c2bfbf72155c0584aa973fbfe190b59ddd9578df934141ec87db2",
+          "size": 8767489,
+          "notes": "问题反馈与关于页焕新：去掉重复入口，新增开发者署名与感谢名单；设备信息卡拆为三行、字号加大并与右栏对齐；选区手柄与正文对齐更精准。"
         }
       ]
     }
