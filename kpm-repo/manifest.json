@@ -10,20 +10,20 @@
       "description": "一隅阅读 · Kindle 原生阅读器：ARMv7 直绘墨水屏，独立后台 worker 进程运行书源/网络；支持 TXT/EPUB/HTML/MOBI/AZW3（含 EPUB 真实封面与内嵌图片、MOBI/AZW3 封面与章节重建、封面类型胶囊）、正文排版面板、前置灯亮度/暖光、书架、书签、夜间模式；内置 Web 传书/书架/书源/发现/文件管理与阅读页面（不含 MCP）。",
       "artifacts": [
         {
-          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.4.0/yiyu-reader_0.4.0_kindlehf-kindlepw2.kpkg",
+          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.4.1/yiyu-reader_0.4.1_kindlehf-kindlepw2.kpkg",
           "version": [
             0,
             4,
-            0
+            1
           ],
           "dependencies": [],
           "supported_platforms": [
             "kindlehf",
             "kindlepw2"
           ],
-          "sha256": "951b69d499fd602c92306c3f4723750f19c8ba3631c3e335efb6f3fc243f5fc5",
-          "size": 8767840,
-          "notes": "设备信息卡改版：三行对齐、去掉电量显示、WiFi 图标重绘并与蓝牙等高；问题反馈与关于页焕新，新增开发者署名与感谢名单；修复 Web 阅读页无法打开书籍、继续阅读书名换行重叠与选区手柄对齐。"
+          "sha256": "347fedcc09913207ed9b21eaa3ee3280502422a19f2639045d73275e428cd608",
+          "size": 8876374,
+          "notes": "远程书籍加载弹窗：下载与取目录时显示进度、已用时与阶段提示；OPDS / BookOrbit 流式下载并持续回报进度；喜爱与收藏夹对全部来源生效，支持本地与远程书新建/选择收藏夹并在书架显示标签。"
         }
       ]
     }
