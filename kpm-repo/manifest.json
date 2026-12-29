@@ -7,23 +7,23 @@
     "legado-kindle": {
       "name": "一隅阅读",
       "author": "一隅阅读",
-      "description": "一隅阅读 · Kindle 原生阅读器：ARMv7 直绘墨水屏，独立后台 worker 进程运行书源/网络；支持 TXT/EPUB/HTML/MOBI/AZW3（含 EPUB 真实封面与内嵌图片、MOBI/AZW3 封面与章节重建、封面类型胶囊）、正文排版面板、前置灯亮度/暖光、书架、书签、夜间模式；内置 Web 传书/书架/书源/发现/文件管理与阅读页面（不含 MCP）。",
+      "description": "一隅阅读 · Kindle 原生阅读器：ARMv7 直绘墨水屏，独立后台 worker 进程运行书源/网络；支持 TXT/EPUB/HTML/MOBI/AZW3/PDF（含 EPUB 真实封面与内嵌图片、MOBI/AZW3 封面与章节重建、PDF 裁白边/旋转/双页并排/拖动平移）、正文排版面板、5 档界面字号、九宫格点击区域、前置灯亮度/暖光、书架、书签、夜间模式；内置 Web 传书/书架/书源/发现/文件管理与阅读页面（不含 MCP）。",
       "artifacts": [
         {
-          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.4.2/yiyu-reader_0.4.2_kindlehf-kindlepw2.kpkg",
+          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.5.0/yiyu-reader_0.5.0_kindlehf-kindlepw2.kpkg",
           "version": [
             0,
-            4,
-            2
+            5,
+            0
           ],
           "dependencies": [],
           "supported_platforms": [
             "kindlehf",
             "kindlepw2"
           ],
-          "sha256": "35eab4db94865ffb001c4d6fa5a15ce85f0bca7952278ba602bb749855482cf9",
-          "size": 9099080,
-          "notes": "新增固定版式 EPUB 整页显示；高亮与净化规则启停后立即生效；书源搜索更快、兼容更多书源，校验失败可按原因筛选；问题反馈页可查看所有人未解决的问题与客服回复；修复从 KUAL 启动时 USB 状态误判停在提示的问题。"
+          "sha256": "a3b91a38e83827de7e159b6365d7d92002b73b426e7a320e801ba691dffbc962",
+          "size": 11567245,
+          "notes": "新增 PDF 阅读：支持适合屏幕 / 适合宽度 / 原始尺寸与拖动平移、页面旋转、自动裁白边、画面调节、邻页预渲染、横屏双页并排与主题；界面字号新增 5 档并统一全页面排版，大字不重叠；正文更多新增九宫格点击区域设置；导入时按目录自动归类；优化正文图片懒加载与缓存、翻页动画与软件更新。"
         }
       ]
     }
