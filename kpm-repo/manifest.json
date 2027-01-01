@@ -10,10 +10,10 @@
       "description": "一隅阅读 · Kindle 原生阅读器：ARMv7 直绘墨水屏，独立后台 worker 进程运行书源/网络；支持 TXT/EPUB/HTML/MOBI/AZW3/PDF（含 EPUB 真实封面与内嵌图片、MOBI/AZW3 封面与章节重建、PDF 裁白边/旋转/双页并排/拖动平移）、正文排版面板、5 档界面字号、九宫格点击区域、前置灯亮度/暖光、书架、书签、夜间模式；内置 Web 传书/书架/书源/发现/文件管理与阅读页面（不含 MCP）。",
       "artifacts": [
         {
-          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v0.5.1/yiyu-reader_0.5.1_kindlehf-kindlepw2.kpkg",
+          "url": "https://github.com/KingNuoNuo/legado-kindle/releases/download/v2027.1.1/yiyu-reader_2027.1.1_kindlehf-kindlepw2.kpkg",
           "version": [
-            0,
-            5,
+            2027,
+            1,
             1
           ],
           "dependencies": [],
@@ -21,9 +21,9 @@
             "kindlehf",
             "kindlepw2"
           ],
-          "sha256": "fcc5942b8e53c98827a3925128d213fc47301c64d05bfc4885902c687b8d1733",
-          "size": 11569695,
-          "notes": "默认更新源改为 GitHub Release 最新更新清单，发布新版本后可直接检测到更新；正文选区工具栏新增「替换」入口，可按选中文本快速新建或编辑替换规则。"
+          "sha256": "a302950cfa140272b48aacd3d46a29268cf930222e766e212e4693076701b115",
+          "size": 14701565,
+          "notes": "新增 PDF 矢量文字层与整页模式全文搜索；正文缺字自动回退系统字体；本地词典支持 Kindle 自带 .mobi / .azw / .azw3 / .prc 字典及 JSON / TXT / TSV 词表导入，查词优先本地再回退网络；重做字体选择弹窗（后台异步预览、每页 12 项、精简重复说明）；优化打开书籍、切换章节与字体、字体列表等场景的卡顿，并为耗时操作补上统一等待提示；修正更多菜单、排版面板、书籍操作、更换封面、自动翻页、键盘与规则设置等处的文字贴边与重叠。"
         }
       ]
     }
